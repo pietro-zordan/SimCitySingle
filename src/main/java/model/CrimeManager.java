@@ -8,6 +8,7 @@ public class CrimeManager {
     private static final double CRIME_ECONOMY_FACTOR = 0.00008;
     private static final double MAX_CRIME_PROBABILITY = 0.25;
     private static final int CRIME_UNLOCK_TICK = 20;
+    private static final double DISGUISE_PROBABILITY = 0.30;
 
     private final Random random = new Random();
     private final City city;
@@ -65,6 +66,9 @@ public class CrimeManager {
         CriminalActivity criminalActivity = (CriminalActivity) ConstructionFactory.create(ConstructionType.CRIMINAL_ACTIVITY);
 
         criminalActivity.setCreationTick(currentTick);
+
+        tryToDisguise(criminalActivity);
+        
         grid.placeConstruction(criminalActivity, randomCell.getRow(), randomCell.getColumn());
         city.refreshStatistics();
 
@@ -260,6 +264,22 @@ public class CrimeManager {
     // Restituisce il numero di gruppi terroristici rimossi dalle basi militari durante l'ultimo aggiornamento.
     public int getRemovedTerroristicGroupsByMilitary() {
         return removedTerroristicGroupsByMilitary;
+    }
+
+    // Decide se camuffare l'attività criminale e quale aspetto assegnarle.
+    private void tryToDisguise(CriminalActivity criminalActivity)
+    {
+        if (random.nextDouble() < DISGUISE_PROBABILITY)
+        {
+            if (random.nextBoolean())
+            {
+                criminalActivity.disguiseAs(ConstructionType.COMMERCIAL);
+            }
+            else
+            {
+                criminalActivity.disguiseAs(ConstructionType.INDUSTRIAL);
+            }
+        }
     }
 
 

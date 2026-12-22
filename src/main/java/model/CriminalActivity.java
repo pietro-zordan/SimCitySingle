@@ -5,6 +5,7 @@ public class CriminalActivity extends Construction
     private static final int MIN_LIFETIME = 3;
 
     private int creationTick;
+    private ConstructionType disguise;
 
     // Crea un'attività criminale con i relativi parametri.
     public CriminalActivity()
@@ -26,6 +27,18 @@ public class CriminalActivity extends Construction
         return -400;
     }
 
+    // Le attività di riciclaggio non producono denaro.
+    @Override
+    public int getMoneyProduction()
+    {
+        if (isDisguised())
+        {
+            return 0;
+        }
+
+        return super.getMoneyProduction();
+    }
+
     // Memorizza il tick in cui è comparsa l'attività criminale.
     public void setCreationTick(int creationTick)
     {
@@ -42,6 +55,28 @@ public class CriminalActivity extends Construction
     public boolean canBeRemovedByPolice(int currentTick)
     {
         return currentTick - creationTick >= MIN_LIFETIME;
+    }
+
+    // Camuffa l'attività criminale da edificio commerciale o industriale.
+    public void disguiseAs(ConstructionType type)
+    {
+        if (type != ConstructionType.COMMERCIAL &&
+                type != ConstructionType.INDUSTRIAL)
+        {
+            throw new IllegalArgumentException("Invalid disguise");
+        }
+
+        disguise = type;
+    }
+
+    public ConstructionType getDisguise()
+    {
+        return disguise;
+    }
+
+    public boolean isDisguised()
+    {
+        return disguise != null;
     }
 
 }

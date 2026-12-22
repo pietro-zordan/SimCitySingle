@@ -403,44 +403,16 @@ public class Grid
         return false;
     }
 
+    // Conta le imprese di costruzione alimentate.
     public int getNumberOfPoweredCC()
     {
-        int count = 0;
-
-        for (int row = 0; row < numberOfRows; row++)
-        {
-            for (int column = 0; column < numberOfColumns; column++)
-            {
-                Cell cell = cells[row][column];
-
-                if (!cell.isEmpty())
-                {
-                    Construction construction = cell.getConstruction();
-
-                    if (construction.getType() == ConstructionType.CONSTRUCTION_COMPANY && construction.isPowered())
-                    {
-                        count++;
-                    }
-                }
-            }
-        }
-
-        return count;
+        return countConstructions(ConstructionType.CONSTRUCTION_COMPANY, true);
     }
 
+    // Conta tutte le banche, anche quelle non alimentate.
     public int getNumberOfBanks()
     {
-        int numberOfBanks = 0;
-
-        for (Construction construction : getConstructions())
-        {
-            if (construction.getType() == ConstructionType.BANK)
-            {
-                numberOfBanks++;
-            }
-        }
-
-        return numberOfBanks;
+        return countConstructions(ConstructionType.BANK, false);
     }
 
     public boolean hasMilitaryBase()
@@ -471,44 +443,38 @@ public class Grid
         return count;
     }
 
+    // Conta soltanto le banche alimentate.
     public int getNumberOfPoweredBanks()
     {
-        int numberOfPoweredBanks = 0;
-
-        for (Construction construction : getConstructions())
-        {
-            if (construction.getType() == ConstructionType.BANK && construction.isPowered())
-            {
-                numberOfPoweredBanks++;
-            }
-        }
-
-        return numberOfPoweredBanks;
+        return countConstructions(ConstructionType.BANK, true);
     }
 
+    // Conta le centrali nucleari alimentate.
     public int getNumOfNuclearPlants()
     {
-        int numberOfNuclearPlants = 0;
+        return countConstructions(ConstructionType.NUCLEAR_PLANT, true);
+    }
+
+    // Conta le costruzioni del tipo indicato, considerando solo quelle alimentate se richiesto.
+    private int countConstructions(ConstructionType type, boolean onlyPowered)
+    {
+        int count = 0;
 
         for (int row = 0; row < numberOfRows; row++)
         {
             for (int column = 0; column < numberOfColumns; column++)
             {
-                Cell cell = cells[row][column];
+                Construction construction = cells[row][column].getConstruction();
 
-                if (!cell.isEmpty())
+                if (construction != null && construction.getType() == type
+                        && (!onlyPowered || construction.isPowered()))
                 {
-                    Construction construction = cell.getConstruction();
-
-                    if (construction.getType() == ConstructionType.NUCLEAR_PLANT && construction.isPowered())
-                    {
-                        numberOfNuclearPlants++;
-                    }
+                    count++;
                 }
             }
         }
 
-        return numberOfNuclearPlants;
+        return count;
     }
 
     // Ricalcola il collegamento stradale di tutte le costruzioni.
@@ -652,40 +618,10 @@ public class Grid
         return numberOfColumns;
     }
 
-    // Conta le celle vuote adiacenti ad almeno una strada.
+    // Conta le celle edificabili, senza creare una lista aggiuntiva.
     public int countBuildableCells()
     {
-        Set<Cell> buildable = new HashSet<>();
-
-        for (int row = 0; row < numberOfRows; row++)
-        {
-            for (int column = 0; column < numberOfColumns; column++)
-            {
-                Cell cell = cells[row][column];
-
-                if (!cell.isEmpty() && cell.getConstruction().getType() == ConstructionType.ROAD)
-                {
-                    for (int[] direction : ORTHOGONAL_DIRECTIONS)
-                    {
-                        int newRow = row + direction[0];
-
-                        int newColumn = column + direction[1];
-
-                        if (isInside(newRow, newColumn))
-                        {
-                            Cell neighbor = getCell(newRow, newColumn);
-
-                            if (neighbor.isEmpty() && !isCellReservedForReconstruction(newRow, newColumn))
-                            {
-                                buildable.add(neighbor);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        return buildable.size();
+        return findBuildableCells().size();
     }
 
     /* Inserisce una costruzione salvata senza applicare nuovamente
@@ -777,9 +713,16 @@ public class Grid
         energyManager.updatePowerConnections();
     }
 
+    // Restituisce la lista delle celle edificabili.
     public List<Cell> getBuildableCells()
     {
+        return new ArrayList<>(findBuildableCells());
+    }
 
+    // Raccoglie le celle vuote adiacenti alle strade, escludendo quelle riservate alla ricostruzione.
+    // L'insieme evita di contare più volte una cella adiacente a diverse strade.
+    private Set<Cell> findBuildableCells()
+    {
         Set<Cell> buildable = new HashSet<>();
 
         for (int row = 0; row < numberOfRows; row++)
@@ -809,7 +752,7 @@ public class Grid
             }
         }
 
-        return new ArrayList<>(buildable);
+        return buildable;
     }
 
 

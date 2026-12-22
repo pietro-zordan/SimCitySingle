@@ -90,17 +90,9 @@ public class InsuranceManager
     {
         int baseCost = 0;
 
-        for (int row = 0; row < grid.getNumberOfRows(); row++)
+        for (Construction construction : getBuildingsNeedingTsunamiCoverage())
         {
-            for (int column = 0; column < grid.getNumberOfColumns(); column++)
-            {
-                Construction construction = grid.getCell(row, column).getConstruction();
-
-                if (needsTsunamiCoverage(construction, row, column))
-                {
-                    baseCost += getBuildingInsuranceCost(construction.getType());
-                }
-            }
+            baseCost += getBuildingInsuranceCost(construction.getType());
         }
 
         return applyBankDiscount(baseCost, grid.getNumberOfBanks());
@@ -112,22 +104,7 @@ public class InsuranceManager
      */
     public int getTsunamiInsuranceBuildingCount()
     {
-        int count = 0;
-
-        for (int row = 0; row < grid.getNumberOfRows(); row++)
-        {
-            for (int column = 0; column < grid.getNumberOfColumns(); column++)
-            {
-                Construction construction = grid.getCell(row, column).getConstruction();
-
-                if (needsTsunamiCoverage(construction, row, column))
-                {
-                    count++;
-                }
-            }
-        }
-
-        return count;
+        return getBuildingsNeedingTsunamiCoverage().size();
     }
 
     public int getBankDiscountPercentage()
@@ -138,7 +115,13 @@ public class InsuranceManager
     // Restituisce quante centrali nucleari non hanno ancora la protezione avanzata contro gli incendi.
     public int getNuclearPlantsNeedingFireProtectionCount()
     {
-        int count = 0;
+        return getNuclearPlantsNeedingFireProtection().size();
+    }
+
+    // Raccoglie soltanto le centrali nucleari ancora prive di protezione antincendio.
+    private List<NuclearPlant> getNuclearPlantsNeedingFireProtection()
+    {
+        List<NuclearPlant> plants = new ArrayList<>();
 
         for (Construction construction : grid.getConstructions())
         {
@@ -148,12 +131,12 @@ public class InsuranceManager
 
                 if (!nuclearPlant.isFireProtected())
                 {
-                    count++;
+                    plants.add(nuclearPlant);
                 }
             }
         }
 
-        return count;
+        return plants;
     }
 
     // La protezione è acquistabile solo se esistono una banca e almeno una centrale nucleare non protetta.
@@ -186,17 +169,9 @@ public class InsuranceManager
 
         city.updateBudget(-cost);
 
-        for (Construction construction : grid.getConstructions())
+        for (NuclearPlant nuclearPlant : getNuclearPlantsNeedingFireProtection())
         {
-            if (construction instanceof NuclearPlant)
-            {
-                NuclearPlant nuclearPlant = (NuclearPlant) construction;
-
-                if (!nuclearPlant.isFireProtected())
-                {
-                    nuclearPlant.setFireProtected(true);
-                }
-            }
+            nuclearPlant.setFireProtected(true);
         }
 
         return true;
@@ -309,6 +284,17 @@ public class InsuranceManager
 
     private void insureCurrentlyUncoveredBuildings()
     {
+        for (Construction construction : getBuildingsNeedingTsunamiCoverage())
+        {
+            construction.setTsunamiInsured(true);
+        }
+    }
+
+    // Raccoglie gli edifici a rischio tsunami che possono essere assicurati e non lo sono ancora.
+    private List<Construction> getBuildingsNeedingTsunamiCoverage()
+    {
+        List<Construction> buildings = new ArrayList<>();
+
         for (int row = 0; row < grid.getNumberOfRows(); row++)
         {
             for (int column = 0; column < grid.getNumberOfColumns(); column++)
@@ -317,10 +303,12 @@ public class InsuranceManager
 
                 if (needsTsunamiCoverage(construction, row, column))
                 {
-                    construction.setTsunamiInsured(true);
+                    buildings.add(construction);
                 }
             }
         }
+
+        return buildings;
     }
 
     private boolean needsTsunamiCoverage(Construction construction, int row, int column)

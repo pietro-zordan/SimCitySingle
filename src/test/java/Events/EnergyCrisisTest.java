@@ -49,18 +49,17 @@ class EnergyCrisisTest
 
         when(construction.getPowerConsumption()).thenReturn(100);
         when(construction.isPowered()).thenReturn(true);
-        when(city.getBudget()).thenReturn(1000);
 
         energyCrisis.updateOfOneTick();
 
-        verify(city, times(1)).updateBudget(-50);
+        verify(city, times(1)).updateBudgetAllowNegative(-35);
     }
 
     // Verifica che la crisi possa iniziare quando sono presenti edifici alimentati.
     @Test
     void testCanStartWithPoweredBuildings()
     {
-        energyCrisis.setProbability(21);
+        energyCrisis.setProbability(energyCrisis.launchNumber - 1);
         when(grid.getNumberOfRows()).thenReturn(1);
         when(grid.getNumberOfColumns()).thenReturn(1);
         when(grid.getCell(0, 0)).thenReturn(cell);

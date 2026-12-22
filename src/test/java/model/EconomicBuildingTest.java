@@ -70,25 +70,12 @@ class EconomicBuildingTest {
     // Verifica la crescita della produzione a ogni tick fino al limite.
     @Test
     void testProgressiveGrowthTickByTickUntilCap() {
-        building.updateOfOneTick();
-        assertEquals(100, building.getMoneyProduction());
-        assertEquals(1.1, building.getEconomyGrowthRate(), 0.001);
-
-        building.updateOfOneTick();
-        assertEquals(110, building.getMoneyProduction());
-        assertEquals(1.2, building.getEconomyGrowthRate(), 0.001);
-
-        building.updateOfOneTick();
-        assertEquals(120, building.getMoneyProduction());
-        assertEquals(1.3, building.getEconomyGrowthRate(), 0.001);
-
-        building.updateOfOneTick();
-        assertEquals(130, building.getMoneyProduction());
-        assertEquals(1.4, building.getEconomyGrowthRate(), 0.001);
-
-        building.updateOfOneTick();
-        assertEquals(140, building.getMoneyProduction());
-        assertEquals(1.5, building.getEconomyGrowthRate(), 0.001);
+        // La produzione usa il tasso del tick precedente. Il tasso sale di 0,03 fino a 1,50.
+        for (int tick = 1; tick <= 17; tick++) {
+            building.updateOfOneTick();
+            assertEquals(100 + (tick - 1) * 3, building.getMoneyProduction());
+            assertEquals(Math.min(1.5, 1.0 + tick * 0.03), building.getEconomyGrowthRate(), 0.001);
+        }
 
         building.updateOfOneTick();
         assertEquals(150, building.getMoneyProduction());
@@ -118,7 +105,7 @@ class EconomicBuildingTest {
         building.removeEconomicBoost();
         building.updateOfOneTick();
 
-        assertEquals(110, building.getMoneyProduction());
+        assertEquals(103, building.getMoneyProduction());
     }
 
     // Verifica il rifiuto di un bonus economico non valido.

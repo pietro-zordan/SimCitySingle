@@ -66,6 +66,6 @@ class TsunamiTest {
 
         tsunami.updateOfOneTick();
 
-        assertEquals(initialHappiness - 50, city.getGlobalHappiness());
+        assertEquals(initialHappiness - 150, city.getGlobalHappiness());
     }
 }

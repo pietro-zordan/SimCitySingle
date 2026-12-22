@@ -3,6 +3,7 @@ package Events;
 import model.City;
 import model.Grid;
 import model.NuclearPlant;
+import model.Park;
 import model.Construction;
 import model.ConstructionType;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +41,7 @@ class FireTest {
     // Verifica che un incendio non inizi senza celle incendiabili, anche quando la probabilità è soddisfatta.
     @Test
     void testCanStartFalseWithoutBurnableCellsEvenWithCorrectProbability() {
-        fire.setProbability(12);
+        fire.setProbability(fire.launchNumber - 1);
 
         assertFalse(fire.canStart());
     }
@@ -51,7 +52,7 @@ class FireTest {
         TestBuilding building = new TestBuilding();
         grid.restoreConstruction(building, 5, 5);
 
-        fire.setProbability(12);
+        fire.setProbability(fire.launchNumber - 1);
 
         assertTrue(fire.canStart());
     }
@@ -74,7 +75,7 @@ class FireTest {
         nuclearPlant.setFireProtected(true);
         grid.restoreConstruction(nuclearPlant, 5, 5);
 
-        fire.setProbability(12);
+        fire.setProbability(fire.launchNumber - 1);
 
         assertFalse(fire.canStart());
 
@@ -83,11 +84,12 @@ class FireTest {
         assertSame(nuclearPlant, grid.getCell(5, 5).getConstruction());
     }
 
-    // Verifica l'avvio e la propagazione dell'incendio.
+    // L'incendio elimina il bonus di felicità del parco e si esaurisce se non ci sono vicini.
     @Test
-    void testStartAndFirePropagation() {
-        TestBuilding building = new TestBuilding();
-        grid.restoreConstruction(building, 5, 5);
+    void fireRemovesParkAndRefreshesHappiness() {
+        Park park = new Park();
+        grid.restoreConstruction(park, 5, 5);
+        city.refreshStatistics();
 
         fire.start();
 
@@ -98,6 +100,7 @@ class FireTest {
         fire.updateOfOneTick();
 
         assertTrue(grid.getCell(5, 5).isEmpty());
-        assertEquals(initialHappiness - 5, city.getGlobalHappiness());
+        assertTrue(fire.isFinished(1));
+        assertEquals(initialHappiness - park.getHappinessImpact(), city.getGlobalHappiness());
     }
 }

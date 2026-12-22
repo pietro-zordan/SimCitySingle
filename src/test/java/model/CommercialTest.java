@@ -43,7 +43,7 @@ class CommercialTest {
         commercial.updateOfOneTick();
 
         assertEquals(50, commercial.getMoneyProduction());
-        assertEquals(1.1, commercial.getEconomyGrowthRate(), 0.0001);
+        assertEquals(1.03, commercial.getEconomyGrowthRate(), 0.0001);
 
         assertEquals(150, commercial.getPollutionImpact());
         assertEquals(150, commercial.getHappinessImpact());
@@ -67,7 +67,7 @@ class CommercialTest {
     void growthRateRespectsMaximum() {
         connectToActivePowerPlant();
 
-        for (int tick = 0; tick < 30; tick++) {
+        for (int tick = 0; tick < 70; tick++) {
             commercial.updateOfOneTick();
         }
 
@@ -89,7 +89,7 @@ class CommercialTest {
         commercial.removeEconomicBoost();
         commercial.updateOfOneTick();
 
-        assertEquals(55, commercial.getMoneyProduction());
+        assertEquals(51, commercial.getMoneyProduction());
     }
 
     // Verifica il rifiuto di un bonus economico negativo.

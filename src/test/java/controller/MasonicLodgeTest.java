@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -86,19 +87,24 @@ class MasonicLodgeTest
         grid.placeConstruction(new Road(), 10, 10);
         grid.placeConstruction(new PowerPlant(), 10, 11);
         grid.placeConstruction(new ConstructionCompany(), 11, 10);
-        Controller controller = new Controller(grid, new StandardPolicy(), 10000, 500, 0);
+        // I tick 508 e 509 sono liberi da eventi per chi accetta la loggia.
+        Controller controller = new Controller(grid, new StandardPolicy(), 10000, 507, 0);
         assertTrue(controller.chooseFreemasonry(FreemasonryChoice.ACCEPTED));
         assertEquals(1, grid.getNumberOfPoweredCC());
 
         MasonicLodge first = (MasonicLodge) grid.getCell(9, 10).getConstruction();
         controller.removeConstructionByPlayer(9, 10);
+        assertEquals(0, countLodges(grid));
+        controller.updateOfOneTick();
         assertEquals(1, countLodges(grid));
         MasonicLodge afterDemolition = (MasonicLodge) grid.getCell(9, 10).getConstruction();
-        assertFalse(first == afterDemolition);
+        assertNotSame(first, afterDemolition);
 
         controller.removeConstruction(9, 10);
+        assertEquals(0, countLodges(grid));
+        controller.updateOfOneTick();
         assertEquals(1, countLodges(grid));
-        assertFalse(afterDemolition == grid.getCell(9, 10).getConstruction());
+        assertNotSame(afterDemolition, grid.getCell(9, 10).getConstruction());
     }
 
     // Verifica che l'assicurazione contro lo tsunami non copra la loggia.

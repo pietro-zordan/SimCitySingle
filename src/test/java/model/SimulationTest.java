@@ -82,6 +82,11 @@ class SimulationTest {
 
         assertFalse(before.isFreemasonryInvitationPending());
         assertFalse(before.chooseFreemasonry(FreemasonryChoice.ACCEPTED));
+
+        // Evita di estrarre un evento casuale sulla griglia simulata durante il passaggio al tick 500.
+        when(event.canBeChosen(499)).thenReturn(true);
+        when(event.canStart()).thenReturn(true);
+        before.startEvent(event);
         before.updateOfOneTick();
         assertEquals(500, before.getCurrentTick());
         assertTrue(before.isFreemasonryInvitationPending());
@@ -232,6 +237,7 @@ class SimulationTest {
     // Verifica l'avvio di un evento valido.
     @Test
     void testStartEvent_Success() {
+        when(event.canBeChosen(0)).thenReturn(true);
         when(event.canStart()).thenReturn(true);
 
         simulation.startEvent(event);
@@ -244,6 +250,7 @@ class SimulationTest {
     @Test
     void testUpdateOfOneTick_WithActiveEvent_FinishesEvent() {
         // Configuriamo l'evento in modo che possa iniziare e poi finisca dopo 1 tick
+        when(event.canBeChosen(0)).thenReturn(true);
         when(event.canStart()).thenReturn(true);
         when(event.isFinished(1)).thenReturn(true);
 

@@ -36,7 +36,7 @@ class HackerAttackTest {
     // Verifica che l'attacco possa iniziare in presenza di centrali elettriche.
     @Test
     void testCanStart_WithPowerPlants_ReturnsTrue() {
-        hackerAttack.setProbability(21); // Forza canStart() a true tramite probability == launchNumber - 1
+        hackerAttack.setProbability(hackerAttack.launchNumber - 1);
         when(grid.getAllPowerPlants()).thenReturn(List.of(powerPlant));
 
         assertTrue(hackerAttack.canStart(), "L'evento deve poter iniziare se ci sono centrali");
@@ -45,7 +45,7 @@ class HackerAttackTest {
     // Verifica che l'attacco non inizi senza centrali elettriche.
     @Test
     void testCanStart_WithoutPowerPlants_ReturnsFalse() {
-        hackerAttack.setProbability(21);
+        hackerAttack.setProbability(hackerAttack.launchNumber - 1);
         when(grid.getAllPowerPlants()).thenReturn(Collections.emptyList());
 
         assertFalse(hackerAttack.canStart(), "L'evento non deve iniziare senza centrali");

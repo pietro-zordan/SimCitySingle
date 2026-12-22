@@ -10,6 +10,7 @@ import model.ConstructionType;
 import model.CriminalActivity;
 import model.Grid;
 import model.Grass;
+import model.Mailbox;
 import model.Park;
 import model.PoliceStation;
 import model.PowerPlant;
@@ -72,6 +73,7 @@ class ProgressTest {
         when(policy.getType()).thenReturn(PolicyType.ENVIRONMENTAL);
         when(simulation.getCurrentTick()).thenReturn(20);
         when(simulation.getLastPolicyChangeTick()).thenReturn(14);
+        when(simulation.getMailbox()).thenReturn(new Mailbox());
 
         Progress progress = Progress.fromGame(grid, city, simulation);
 

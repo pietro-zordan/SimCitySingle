@@ -28,7 +28,7 @@ class IndustrialTest {
         assertEquals(1000, industrial.getPowerConsumption());
         assertEquals(-600, industrial.getPlacementPrice());
         assertEquals(100, industrial.getNumberOfEmployee());
-        assertEquals(5.0, industrial.getMaxEconomyGrowthRate(), 0.0001);
+        assertEquals(3.5, industrial.getMaxEconomyGrowthRate(), 0.0001);
 
         assertFalse(industrial.isPowered());
         assertEquals(0, industrial.getPollutionImpact());
@@ -42,8 +42,8 @@ class IndustrialTest {
 
         industrial.updateOfOneTick();
 
-        assertEquals(150, industrial.getMoneyProduction());
-        assertEquals(1.1, industrial.getEconomyGrowthRate(), 0.0001);
+        assertEquals(120, industrial.getMoneyProduction());
+        assertEquals(1.03, industrial.getEconomyGrowthRate(), 0.0001);
 
         assertEquals(600, industrial.getPollutionImpact());
         assertEquals(-200, industrial.getHappinessImpact());
@@ -67,13 +67,13 @@ class IndustrialTest {
     void growthRateRespectsMaximum() {
         connectToActivePowerPlant();
 
-        for (int tick = 0; tick < 50; tick++) {
+        for (int tick = 0; tick < 90; tick++) {
             industrial.updateOfOneTick();
         }
 
-        assertEquals(5.0, industrial.getEconomyGrowthRate(), 0.0001);
+        assertEquals(3.5, industrial.getEconomyGrowthRate(), 0.0001);
 
-        assertEquals(750, industrial.getMoneyProduction());
+        assertEquals(420, industrial.getMoneyProduction());
     }
 
     // Verifica il tipo della costruzione industriale.
@@ -85,10 +85,18 @@ class IndustrialTest {
     // Verifica il ripristino dei valori salvati dell'industria.
     @Test
     void restoreStateRestoresValues() {
+        industrial.restoreState(0, 0, 0, 3.2, 384);
+
+        assertEquals(3.2, industrial.getEconomyGrowthRate(), 0.0001);
+
+        assertEquals(384, industrial.getMoneyProduction());
+    }
+
+    // Un vecchio tasso oltre il limite non deve sovrascrivere quello valido.
+    @Test
+    void restoreStateRejectsGrowthAboveCurrentLimit() {
         industrial.restoreState(0, 0, 0, 4.2, 800);
-
-        assertEquals(4.2, industrial.getEconomyGrowthRate(), 0.0001);
-
+        assertEquals(1.0, industrial.getEconomyGrowthRate(), 0.0001);
         assertEquals(800, industrial.getMoneyProduction());
     }
 

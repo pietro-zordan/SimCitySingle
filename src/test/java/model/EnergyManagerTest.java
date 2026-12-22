@@ -86,7 +86,7 @@ class EnergyManagerTest
     {
         Grid grid = new Grid();
 
-        assertEquals(24000, grid.getMaxEnergyServed());
+        assertEquals(10000, grid.getMaxEnergyServed());
     }
 
     // Verifica che una centrale nucleare estenda la capacità della rete.
@@ -95,11 +95,11 @@ class EnergyManagerTest
     {
         Grid grid = new Grid();
 
-        assertEquals(24000, grid.getMaxEnergyServed());
+        assertEquals(10000, grid.getMaxEnergyServed());
 
         grid.restoreConstruction(new NuclearPlant(), 10, 10);
 
-        assertEquals(34000, grid.getMaxEnergyServed());
+        assertEquals(20000, grid.getMaxEnergyServed());
     }
 
     // Verifica che il limite della rete impedisca un nuovo consumatore.
@@ -108,14 +108,9 @@ class EnergyManagerTest
     {
         Grid grid = new Grid();
 
-        for (int i = 0; i < 24; i++)
-        {
-            int row = i / 20;
-            int column = i % 20;
-            grid.restoreConstruction(new Industrial(), row, column);
-        }
+        createIndustrials(grid, 10);
 
-        assertEquals(24000, grid.getTotalEnergyDemand());
+        assertEquals(10000, grid.getTotalEnergyDemand());
         assertFalse(grid.canSupportConstruction(new Residential()));
         assertTrue(grid.canSupportConstruction(new NuclearPlant()));
     }
@@ -141,17 +136,14 @@ class EnergyManagerTest
     {
         Grid grid = new Grid();
 
-        for (int i = 0; i < 23; i++)
-        {
-            grid.restoreConstruction(new Industrial(), i / 20, i % 20);
-        }
+        createIndustrials(grid, 9);
 
-        assertEquals(23000, grid.getTotalEnergyDemand());
+        assertEquals(9000, grid.getTotalEnergyDemand());
         assertFalse(grid.shouldShowNuclearPlant());
 
         grid.restoreConstruction(new Residential(), 2, 10);
 
-        assertEquals(23100, grid.getTotalEnergyDemand());
+        assertEquals(9100, grid.getTotalEnergyDemand());
         assertTrue(grid.shouldShowNuclearPlant());
     }
 

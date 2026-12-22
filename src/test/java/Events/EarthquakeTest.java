@@ -4,26 +4,24 @@ import model.*;
 import org.junit.jupiter.api.Test;
 import policies.StandardPolicy;
 
+import java.util.Random;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class EarthquakeTest
 {
     // Crea un terremoto deterministico per verificare sempre la stessa linea.
     private Earthquake fixedEarthquake(City city, Grid grid, String direction)
     {
-        return new Earthquake(city, grid)
+        Earthquake earthquake = new Earthquake(city, grid)
         {
-            // Restituisce la direzione fissata dal test.
+            // Simula un'estrazione vincente solo nel test, lasciando a canStart() il controllo.
             @Override
-            public String getRandomDirection()
+            public void randomProbability()
             {
-                String selected;
-                do
-                {
-                    selected = super.getRandomDirection();
-                }
-                while (!direction.equals(selected));
-                return selected;
+                setProbability(launchNumber - 1);
             }
 
             // Restituisce la cella iniziale fissata dal test.
@@ -33,6 +31,16 @@ class EarthquakeTest
                 return target.getCell(2, 3);
             }
         };
+
+        // Il metodo originale memorizza la direzione estratta per la GUI.
+        earthquake.random = mock(Random.class);
+        int directionIndex = 0;
+        if ("vertical".equals(direction))
+        {
+            directionIndex = 1;
+        }
+        when(earthquake.random.nextInt(2)).thenReturn(directionIndex);
+        return earthquake;
     }
 
     // Verifica che una scossa orizzontale distrugga soltanto la riga interessata su una griglia rettangolare.

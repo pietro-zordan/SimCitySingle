@@ -104,6 +104,7 @@ public final class GridView
     private final Tooltip cellTooltip = new Tooltip();
     private final PauseTransition tooltipDelay = new PauseTransition(Duration.millis(100));
     private CellPosition hoveredCell;
+    private CellPosition pressedCell;
     private double tooltipX;
     private double tooltipY;
 
@@ -152,7 +153,7 @@ public final class GridView
     {
         clearEarthquake();
         stop();
-        hideTooltip();
+        pressedCell = null;
         roadDragActive = false;
         roadPreviewVisible = false;
 
@@ -212,7 +213,7 @@ public final class GridView
         int column = (int) (point.getX() / (CELL_SIZE + view.getHgap()));
         int row = (int) (point.getY() / (CELL_SIZE + view.getVgap()));
         if (renderedStates == null || row >= renderedStates.length || column >= renderedStates[0].length
-                || point.getX() - cellX(column) >= CELL_SIZE || point.getY() - cellY(row) >= CELL_SIZE)
+                || point.getX() - cellX(column) > CELL_SIZE || point.getY() - cellY(row) > CELL_SIZE)
         {
             return null;
         }
@@ -224,8 +225,12 @@ public final class GridView
     {
         buildingsCanvas.setOnMouseClicked(event ->
         {
+            // Tutta la griglia è un solo Canvas. Un trascinamento può generare un clic anche su un'altra cella.
+            CellPosition start = pressedCell;
+            pressedCell = null;
             CellPosition cell = cellAt(event);
-            if (cell != null && (selectedType != ConstructionType.ROAD || demolitionActive))
+            if (start != null && start.equals(cell) && event.isStillSincePress()
+                    && (selectedType != ConstructionType.ROAD || demolitionActive))
             {
                 handleCellClick(cell.row(), cell.column());
             }
@@ -235,9 +240,11 @@ public final class GridView
         {
             hideTooltip();
             CellPosition cell = cellAt(event);
+            pressedCell = cell;
             if (cell != null && selectedType == ConstructionType.ROAD
                     && !demolitionActive && event.getButton() == MouseButton.PRIMARY)
             {
+                pressedCell = null;
                 startRoadDrag(cell.row(), cell.column());
                 event.consume();
             }
@@ -886,6 +893,7 @@ public final class GridView
             roadDragActive = false;
         }
 
+        pressedCell = null;
         this.selectedType = selectedType;
 
         // Se seleziono una costruzione esco dalla modalità demolizione
@@ -905,6 +913,7 @@ public final class GridView
         }
 
         earthquakeActive = true;
+        pressedCell = null;
         earthquakeProgress = 0;
         mouseTransparentBeforeEarthquake = view.isMouseTransparent();
         view.setMouseTransparent(true);
@@ -1132,6 +1141,7 @@ public final class GridView
     // Attiva la demolizione e annulla un eventuale trascinamento stradale.
     public void activateDemolition()
     {
+        pressedCell = null;
         if (roadDragActive)
         {
             showRoadPreview(false);
@@ -1143,6 +1153,7 @@ public final class GridView
     // Disattiva la modalità demolizione.
     public void cancelDemolition()
     {
+        pressedCell = null;
         demolitionActive = false;
     }
 

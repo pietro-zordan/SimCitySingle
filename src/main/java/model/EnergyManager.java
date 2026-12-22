@@ -7,6 +7,7 @@ import java.util.*;
    senza affidare queste responsabilità alle singole centrali. */
 public class EnergyManager {
     private static final int BASE_MAX_ENERGY_SERVED = 10000;
+    private static final int HIGHEST_POWER_CONSUMPTION = new Industrial().getPowerConsumption();
     private int maxEnergyServed = BASE_MAX_ENERGY_SERVED;
 
     private final Grid grid;
@@ -92,13 +93,15 @@ public class EnergyManager {
             }
         }
 
-        while (calculateUsedPower(powerPlant) > powerPlant.getPowerCapacity() && !served.isEmpty()) {
-            unplug(powerPlant);
+        // Il consumo è costante per ciascun edificio: non serve risommare tutta la coda a ogni rimozione.
+        int usedPower = calculateUsedPower(powerPlant);
+        while (usedPower > powerPlant.getPowerCapacity() && !served.isEmpty()) {
+            usedPower -= unplug(powerPlant);
         }
     }
 
     // Quando una centrale è sovraccarica, scollega la costruzione servita da più tempo e la mette tra i candidati al riaggancio.
-    private void unplug(PowerPlant powerPlant) {
+    private int unplug(PowerPlant powerPlant) {
         Queue<Construction> served = servedConstructions.get(powerPlant);
         PriorityQueue<Construction> candidates = candidatesForReconnection.get(powerPlant);
         Construction unpluggedConstruction = served.poll();
@@ -109,7 +112,10 @@ public class EnergyManager {
             }
 
             candidates.add(unpluggedConstruction);
+            return unpluggedConstruction.getPowerConsumption();
         }
+
+        return 0;
     }
 
     // Usa l'energia rimasta per ricollegare gli edifici, dando priorità a quelli che consumano meno.
@@ -126,11 +132,7 @@ public class EnergyManager {
         while (!candidates.isEmpty()) {
             Construction candidate = candidates.peek();
 
-            if (!isStillNearby(powerPlant, candidate)) {
-                candidates.remove();
-            }
-
-            else if (candidate.isPowerPlantConnected()) {
+            if (!isStillNearby(powerPlant, candidate) || candidate.isPowerPlantConnected()) {
                 candidates.remove();
             }
 
@@ -333,8 +335,7 @@ public class EnergyManager {
 
     // Mostra la centrale nucleare quando aggiungere l'edificio che consuma di più manderebbe la rete oltre il limite.
     public boolean shouldShowNuclearPlant() {
-        int highestPowerConsumption = new Industrial().getPowerConsumption();
-        return getTotalEnergyDemand() + highestPowerConsumption > getMaxEnergyServed();
+        return getTotalEnergyDemand() + HIGHEST_POWER_CONSUMPTION > getMaxEnergyServed();
     }
 
     // Restituisce il limite massimo attuale della rete, aggiornandolo in base alle centrali nucleari presenti.

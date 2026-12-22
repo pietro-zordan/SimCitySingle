@@ -1,5 +1,7 @@
 package model;
 
+import util.PerformanceMonitor;
+
 import Events.*;
 import policies.Policy;
 
@@ -353,19 +355,20 @@ public class Simulation{
     // Crea casualmente uno degli eventi disponibili.
     private Event createRandomEvent()
     {
-        Event[] possibleEvents = {
-                new HackerAttack(city, grid),
-                new EnergyCrisis(city, grid),
-                new Fire(city, grid),
-                new Tsunami(city, grid),
-                new EconomicBoom(city, grid),
-                new Earthquake(city, grid),
-                new MissileAttack(city, grid, missileDefense)
+        // Estrae prima il tipo, poi crea soltanto l'evento selezionato.
+        // L'ordine e la probabilità di scelta rimangono quelli dell'array originale.
+        int selectedEvent = random.nextInt(7);
+
+        return switch (selectedEvent)
+        {
+            case 0 -> new HackerAttack(city, grid);
+            case 1 -> new EnergyCrisis(city, grid);
+            case 2 -> new Fire(city, grid);
+            case 3 -> new Tsunami(city, grid);
+            case 4 -> new EconomicBoom(city, grid);
+            case 5 -> new Earthquake(city, grid);
+            default -> new MissileAttack(city, grid, missileDefense);
         };
-
-        int selectedEvent = random.nextInt(possibleEvents.length);
-
-        return possibleEvents[selectedEvent];
     }
 
     /* Aggiorna la città e l'evento attivo.
@@ -382,6 +385,7 @@ public class Simulation{
             throw new IllegalStateException("Choose an answer to the invitation before continuing");
         }
 
+        long phaseStarted = PerformanceMonitor.start();
         List<Construction> poweredBeforeTick = getPoweredConstructions();
 
         blackoutOccurredThisTick = false;
@@ -396,7 +400,11 @@ public class Simulation{
             eventTicksPassed = 0;
         }
 
+        PerformanceMonitor.end("Tick: preparazione", phaseStarted);
+        phaseStarted = PerformanceMonitor.start();
         city.updateOfOneTick();
+        PerformanceMonitor.end("Tick: citta", phaseStarted);
+        phaseStarted = PerformanceMonitor.start();
 
         if (!quietPeriod && isEventActive())
         {
@@ -415,7 +423,11 @@ public class Simulation{
             startEventForTick(createRandomEvent(), currentTick + 1);
         }
 
+        PerformanceMonitor.end("Tick: eventi", phaseStarted);
+        phaseStarted = PerformanceMonitor.start();
         insuranceManager.updateReconstruction();
+        PerformanceMonitor.end("Tick: ricostruzione", phaseStarted);
+        phaseStarted = PerformanceMonitor.start();
 
         // Prima agiscono le stazioni di polizia.
         int removedThreats = crimeManager.tryToDestroyCriminalActivities(currentTick);
@@ -431,6 +443,8 @@ public class Simulation{
 
         // Solo dopo può comparire una nuova attività criminale
         boolean criminalActivityCreated = crimeManager.tryToCreateCriminalActivity(currentTick);
+        PerformanceMonitor.end("Tick: criminalita", phaseStarted);
+        phaseStarted = PerformanceMonitor.start();
 
         currentTick++;
         expireDemolitions();
@@ -444,6 +458,7 @@ public class Simulation{
         tryToPlaceMasonicLodge();
 
         blackoutOccurredThisTick = hasNewBlackout(poweredBeforeTick);
+        PerformanceMonitor.end("Tick: altri sistemi", phaseStarted);
 
         return criminalActivityCreated;
     }

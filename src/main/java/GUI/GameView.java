@@ -13,6 +13,8 @@ import audio.SoundManager;
 import controller.Controller;
 import controller.GameObserver;
 import javafx.animation.PauseTransition;
+import javafx.animation.AnimationTimer;
+import util.PerformanceMonitor;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.concurrent.WorkerStateEvent;
@@ -111,6 +113,7 @@ public final class GameView implements GameObserver
     private boolean defeatSoundPlayed;
     private volatile boolean tickInProgress;
     private final AtomicBoolean refreshScheduled = new AtomicBoolean(false);
+    private AnimationTimer performanceTimer;
 
     // Inizializza la vista di gioco istanziando le sotto-viste, configurando i componenti di controllo e registrandosi come observer.
     public GameView(Controller controller, GameNavigation navigation, ProgressManager progressManager,
@@ -248,6 +251,26 @@ public final class GameView implements GameObserver
 
         controller.addObserver(this);
         observerRegistered = true;
+        startPerformanceMonitoring();
+    }
+
+    // Il profiler è opzionale: la partita normale non avvia un timer aggiuntivo.
+    private void startPerformanceMonitoring()
+    {
+        if (PerformanceMonitor.isEnabled())
+        {
+            PerformanceMonitor.resetPulses();
+            performanceTimer = new AnimationTimer()
+            {
+                // Registra gli impulsi del thread grafico.
+                @Override
+                public void handle(long now)
+                {
+                    PerformanceMonitor.pulse(now);
+                }
+            };
+            performanceTimer.start();
+        }
     }
 
     // Configura lo stile grafico e lo stato iniziale dell'etichetta toast usata per le notifiche temporanee.
@@ -313,7 +336,15 @@ public final class GameView implements GameObserver
             @Override
             protected Boolean call()
             {
-                return controller.updateOfOneTick();
+                long started = PerformanceMonitor.start();
+                try
+                {
+                    return controller.updateOfOneTick();
+                }
+                finally
+                {
+                    PerformanceMonitor.end("Tick: totale modello e controller", started);
+                }
             }
         };
 
@@ -1176,6 +1207,7 @@ public final class GameView implements GameObserver
             return;
         }
 
+        long started = PerformanceMonitor.start();
         statusView.updateBudget();
 
         boolean gameOver = controller.isGameOver();
@@ -1225,6 +1257,7 @@ public final class GameView implements GameObserver
         showGameOverIfNeeded();
 
         showInvitationIfNeeded();
+        PerformanceMonitor.end("GUI: aggiornamento totale", started);
     }
 
     // Aggiorna visibilità e disponibilità del pulsante dell'assicurazione.
@@ -1288,6 +1321,10 @@ public final class GameView implements GameObserver
     public void close()
     {
         closed = true;
+        if (performanceTimer != null)
+        {
+            performanceTimer.stop();
+        }
         tickExecutor.shutdown();
 
         if (observerRegistered)

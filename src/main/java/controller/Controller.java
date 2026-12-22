@@ -28,6 +28,8 @@ public final class Controller
      * Informazioni sufficienti alla GUI per disegnare una cella,
      * senza permetterle di modificare direttamente model.Cell o model.Grid.
      */
+    private static final CellState EMPTY_CELL_STATE = new CellState(true, null, false, false, false);
+
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered, boolean boosted)
     {
     }
@@ -403,7 +405,7 @@ public final class Controller
 
         if (construction == null)
         {
-            return new CellState(true, null, false, false, false);
+            return EMPTY_CELL_STATE;
         }
 
         boolean powered = construction.isPowered();

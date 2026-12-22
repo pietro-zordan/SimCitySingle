@@ -1,5 +1,7 @@
 package model;
 
+import util.PerformanceMonitor;
+
 import java.util.*;
 
 /* Gestisce le celle della griglia e le operazioni sulle costruzioni.
@@ -24,6 +26,11 @@ public class Grid
             };
 
     private Cell[][] cells;
+
+    // Indici ordinati per riga e colonna: evitano di visitare le celle vuote.
+    // Sono aggiornati dalla cella stessa anche durante caricamento, demolizioni ed esplosioni.
+    private final NavigableMap<Integer, Cell> occupiedCells = new TreeMap<>();
+    private final NavigableMap<Integer, PowerPlant> powerPlants = new TreeMap<>();
     private boolean[][] reconstructionReserved;
     private final EnergyManager energyManager;
     private final GrassGenerator grassGenerator;
@@ -63,11 +70,36 @@ public class Grid
         {
             for (int column = 0; column < numberOfColumns; column++)
             {
-                cells[row][column] = new Cell(row, column);
+                cells[row][column] = new Cell(row, column, this::updateCellIndexes);
             }
         }
 
         grassGenerator = new GrassGenerator(this);
+    }
+
+    // Aggiorna gli indici usando una chiave che resta stabile anche quando la griglia si espande.
+    private void updateCellIndexes(Cell cell)
+    {
+        int position = cell.getRow() * MAX_GRID_SIZE + cell.getColumn();
+        Construction construction = cell.getConstruction();
+
+        if (construction == null)
+        {
+            occupiedCells.remove(position);
+        }
+        else
+        {
+            occupiedCells.put(position, cell);
+        }
+
+        if (construction instanceof PowerPlant powerPlant)
+        {
+            powerPlants.put(position, powerPlant);
+        }
+        else
+        {
+            powerPlants.remove(position);
+        }
     }
 
     // Verifica se la posizione indicata si trova nella griglia.
@@ -204,28 +236,20 @@ public class Grid
     // Conta le celle occupate da strade o costruzioni reali.
     public int getOccupiedCellCount()
     {
-        int occupiedCells = 0;
+        int count = 0;
 
-        for (int row = 0; row < numberOfRows; row++)
+        for (Cell cell : occupiedCells.values())
         {
-            for (int column = 0; column < numberOfColumns; column++)
+            ConstructionType type = cell.getConstruction().getType();
+
+            if (type != ConstructionType.GRASS && type != ConstructionType.CRIMINAL_ACTIVITY
+                    && type != ConstructionType.TERRORISTIC_GROUP)
             {
-                Cell cell = cells[row][column];
-
-                if (!cell.isEmpty())
-                {
-                    ConstructionType type = cell.getConstruction().getType();
-
-                    if (type != ConstructionType.GRASS && type != ConstructionType.CRIMINAL_ACTIVITY
-                            && type != ConstructionType.TERRORISTIC_GROUP)
-                    {
-                        occupiedCells++;
-                    }
-                }
+                count++;
             }
         }
 
-        return occupiedCells;
+        return count;
     }
 
 
@@ -284,7 +308,7 @@ public class Grid
                 else
                 {
                     // Crea le nuove celle aggiunte.
-                    newCells[row][column] = new Cell(row, column);
+                    newCells[row][column] = new Cell(row, column, this::updateCellIndexes);
                 }
             }
         }
@@ -388,16 +412,11 @@ public class Grid
        Serve per permettere il piazzamento libero della prima strada. */
     public boolean hasAnyRoad()
     {
-        for (int row = 0; row < numberOfRows; row++)
+        for (Cell cell : occupiedCells.values())
         {
-            for (int column = 0; column < numberOfColumns; column++)
+            if (cell.getConstruction().getType() == ConstructionType.ROAD)
             {
-                Construction construction = cells[row][column].getConstruction();
-
-                if (construction != null && construction.getType() == ConstructionType.ROAD)
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
@@ -463,17 +482,13 @@ public class Grid
     {
         int count = 0;
 
-        for (int row = 0; row < numberOfRows; row++)
+        for (Cell cell : occupiedCells.values())
         {
-            for (int column = 0; column < numberOfColumns; column++)
-            {
-                Construction construction = cells[row][column].getConstruction();
+            Construction construction = cell.getConstruction();
 
-                if (construction != null && construction.getType() == type
-                        && (!onlyPowered || construction.isPowered()))
-                {
-                    count++;
-                }
+            if (construction.getType() == type && (!onlyPowered || construction.isPowered()))
+            {
+                count++;
             }
         }
 
@@ -483,19 +498,9 @@ public class Grid
     // Ricalcola il collegamento stradale di tutte le costruzioni.
     public void updateRoadConnections()
     {
-        for (int row = 0; row < numberOfRows; row++)
+        for (Cell cell : occupiedCells.values())
         {
-            for (int column = 0; column < numberOfColumns; column++)
-            {
-                Cell cell = cells[row][column];
-
-                if (!cell.isEmpty())
-                {
-                    Construction construction = cell.getConstruction();
-
-                    construction.setRoadConnected(hasAdjacentRoad(cell));
-                }
-            }
+            cell.getConstruction().setRoadConnected(hasAdjacentRoad(cell));
         }
     }
 
@@ -503,7 +508,10 @@ public class Grid
        Rimuove quelle che non possono più rimanere nella griglia. */
     public void updateOfOneTick()
     {
+        long started = PerformanceMonitor.start();
         energyManager.updatePowerConnections();
+        PerformanceMonitor.end("Griglia: rete elettrica", started);
+        started = PerformanceMonitor.start();
 
         // Prima fase: aggiorna tutte le centrali elettriche.
         for (int row = 0; row < numberOfRows; row++)
@@ -544,27 +552,13 @@ public class Grid
         }
 
         fillTrappedCellsWithGrass();
+        PerformanceMonitor.end("Griglia: aggiornamento costruzioni", started);
     }
 
     // Restituisce tutte le centrali presenti nella griglia.
     public List<PowerPlant> getAllPowerPlants()
     {
-        List<PowerPlant> powerPlants = new ArrayList<>();
-
-        for (int row = 0; row < numberOfRows; row++)
-        {
-            for (int column = 0; column < numberOfColumns; column++)
-            {
-                Cell cell = cells[row][column];
-
-                if (!cell.isEmpty() && cell.getConstruction() instanceof PowerPlant powerPlant)
-                {
-                    powerPlants.add(powerPlant);
-                }
-            }
-        }
-
-        return powerPlants;
+        return new ArrayList<>(powerPlants.values());
     }
 
     // Restituisce l'energia realmente utilizzata dalla centrale indicata.
@@ -666,19 +660,11 @@ public class Grid
     // Restituisce tutte le costruzioni presenti nella griglia.
     public List<Construction> getConstructions()
     {
-        List<Construction> constructions = new ArrayList<>();
+        List<Construction> constructions = new ArrayList<>(occupiedCells.size());
 
-        for (int row = 0; row < numberOfRows; row++)
+        for (Cell cell : occupiedCells.values())
         {
-            for (int column = 0; column < numberOfColumns; column++)
-            {
-                Cell cell = cells[row][column];
-
-                if (!cell.isEmpty())
-                {
-                    constructions.add(cell.getConstruction());
-                }
-            }
+            constructions.add(cell.getConstruction());
         }
 
         return constructions;
@@ -717,6 +703,39 @@ public class Grid
         energyManager.updatePowerConnections();
     }
 
+    // Distrugge una linea di celle senza ricalcolare i collegamenti stradali per ogni posizione.
+    // Le strade restano intatte; l'energia viene invece aggiornata nello stesso ordine di prima
+    // per non modificare le priorità di riconnessione delle centrali sovrapposte.
+    public void destroyCells(Cell[] affectedCells)
+    {
+        boolean roadsUpdated = false;
+
+        for (Cell affectedCell : affectedCells)
+        {
+            if (affectedCell == null)
+            {
+                continue;
+            }
+
+            int row = affectedCell.getRow();
+            int column = affectedCell.getColumn();
+            Cell cell = getCell(row, column);
+
+            if (!cell.isEmpty() && !(cell.getConstruction() instanceof Road))
+            {
+                removeConstructionInternal(row, column, true);
+            }
+
+            if (!roadsUpdated)
+            {
+                updateRoadConnections();
+                roadsUpdated = true;
+            }
+
+            energyManager.updatePowerConnections();
+        }
+    }
+
     // Restituisce la lista delle celle edificabili.
     public List<Cell> getBuildableCells()
     {
@@ -729,27 +748,22 @@ public class Grid
     {
         Set<Cell> buildable = new HashSet<>();
 
-        for (int row = 0; row < numberOfRows; row++)
+        for (Cell cell : occupiedCells.values())
         {
-            for (int column = 0; column < numberOfColumns; column++)
+            if (cell.getConstruction().getType() == ConstructionType.ROAD)
             {
-                Cell cell = cells[row][column];
-
-                if (!cell.isEmpty() && cell.getConstruction().getType() == ConstructionType.ROAD)
+                for (int[] direction : ORTHOGONAL_DIRECTIONS)
                 {
-                    for (int[] direction : ORTHOGONAL_DIRECTIONS)
+                    int newRow = cell.getRow() + direction[0];
+                    int newColumn = cell.getColumn() + direction[1];
+
+                    if (isInside(newRow, newColumn))
                     {
-                        int newRow = row + direction[0];
-                        int newColumn = column + direction[1];
+                        Cell neighbor = getCell(newRow, newColumn);
 
-                        if (isInside(newRow, newColumn))
+                        if (neighbor.isEmpty() && !isCellReservedForReconstruction(newRow, newColumn))
                         {
-                            Cell neighbor = getCell(newRow, newColumn);
-
-                            if (neighbor.isEmpty() && !isCellReservedForReconstruction(newRow, newColumn))
-                            {
-                                buildable.add(neighbor);
-                            }
+                            buildable.add(neighbor);
                         }
                     }
                 }

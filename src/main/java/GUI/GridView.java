@@ -6,15 +6,17 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
 
 import Events.EventType;
 import controller.Controller;
 import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
-import javafx.event.EventHandler;
-import javafx.geometry.Bounds;
+import javafx.geometry.VPos;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
@@ -25,18 +27,21 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
 import javafx.scene.paint.Paint;
-import javafx.scene.shape.Rectangle;
-import javafx.scene.shape.Polygon;
-import javafx.scene.shape.StrokeType;
 import javafx.util.Duration;
 import model.ConstructionType;
 
-// La classe GridView gestisce la rappresentazione grafica della griglia di gioco 2D.
-// Si occupa di renderizzare le singole celle, mostrare icone di stato (mancanza energia, boost, incendi, tsunami) e gestire l'interazione da mouse.
+// Rappresenta la griglia con due Canvas: uno per gli edifici, uno per gli effetti temporanei.
+// Il modello e il controller restano separati dalla rappresentazione grafica.
 public final class GridView
 {
     private static final int CELL_SIZE = 30; // pixel
@@ -53,39 +58,54 @@ public final class GridView
     private Runnable expansionViewAction;
     private final GridPane view;
     private final Label infoLabel;
-    private StackPane[][] cells;
-    private Rectangle[][] graphicCells;
-    private Rectangle[][] roadPreviewOverlays;
-    private Rectangle[][] crisisOverlays;
-    private Label[][] crisisSparkIcons;
-    private Label[][] noPowerIcons;
-    private Label[][] boostIcons;
-    private Label[][] tsunamiIcons;
-    private Rectangle[][] tsunamiOverlays;
-    private Rectangle[][] explosionOverlays;
-    private final List<Rectangle> visibleTsunamiOverlays = new ArrayList<>();
-    private final List<Label> visibleTsunamiIcons = new ArrayList<>();
-    private final List<Rectangle> visibleExplosionOverlays = new ArrayList<>();
-    private Label[][] grassIcons;
-    private StackPane[][] lodgeIcons;
-    private Tooltip[][] grassTooltips;
-    private Tooltip[][] lodgeTooltips;
-    private Tooltip[][] powerPlantTooltips;
+    private static final Color CRISIS_BORDER = Color.web("#a76cdd");
+    private static final Color CRISIS_FILL = Color.web("#171326");
+    private static final Color GRASS_BORDER = Color.web("#6F8F55");
+    private static final Color GRASS_ICON = Color.web("#2F5D31");
+    private static final Color LODGE_BORDER = Color.web("#483414");
+    private static final Color ROAD_PREVIEW = Color.rgb(60, 185, 230, 0.42);
+    private static final Color SPARK_COLOR = Color.web("#f0d7ff");
+    private static final Font POWER_FONT = Font.font("System", 16);
+    private static final Font BOOST_FONT = Font.font("System", FontWeight.BOLD, 22);
+    private static final Font GRASS_FONT = Font.font("System", FontWeight.BOLD, 21);
+    private static final Font SPARK_FONT = Font.font("System", FontWeight.BOLD, 13);
+
+    private final Canvas buildingsCanvas = new Canvas();
+    private final Canvas effectsCanvas = new Canvas();
+    private final StackPane canvasLayer = new StackPane(buildingsCanvas, effectsCanvas);
     private Controller.CellState[][] renderedStates;
+    private boolean[][] crisisCells;
+    private boolean[][] tsunamiCells;
+    private Color[][] explosionColors;
+    private double[][] explosionOpacities;
     private boolean hasRenderedFrame;
     private boolean lastRenderedCrisisState;
-    private final List<Label> crisisEligibleSparks = new ArrayList<>();
-    private final List<Label> crisisVisibleSparks = new ArrayList<>();
+    private boolean roadPreviewVisible;
+    private boolean effectsVisible;
+    private final List<CellPosition> visibleTsunamiCells = new ArrayList<>();
+    private final List<CellPosition> visibleExplosionCells = new ArrayList<>();
+
+    private record CellPosition(int row, int column) { }
+    private final List<CellPosition> crisisEligibleSparks = new ArrayList<>();
+    private final List<CellPosition> crisisVisibleSparks = new ArrayList<>();
     private final Random crisisRandom = new Random();
     private Timeline crisisSparkTimeline;
     private boolean energyCrisisActive;
+
     private boolean earthquakeActive;
     private boolean mouseTransparentBeforeEarthquake;
-    private final List<StackPane> earthquakeCells = new ArrayList<>();
-    private final List<EarthquakeGhost> earthquakeGhosts = new ArrayList<>();
+    private final List<CellPosition> earthquakeCells = new ArrayList<>();
+    private final Map<CellPosition, EarthquakeGhost> earthquakeGhosts = new HashMap<>();
+    private record EarthquakeGhost(double delay, double duration) { }
+    private WritableImage earthquakeSnapshot;
+    private double earthquakeProgress;
 
-    private record EarthquakeGhost(StackPane cell, StackPane overlay,
-            ImageView image, double delay, double duration) { }
+    // Un solo tooltip viene riutilizzato per tutta la griglia.
+    private final Tooltip cellTooltip = new Tooltip();
+    private final PauseTransition tooltipDelay = new PauseTransition(Duration.millis(100));
+    private CellPosition hoveredCell;
+    private double tooltipX;
+    private double tooltipY;
 
     private ConstructionType selectedType = ConstructionType.COMMERCIAL;
     private boolean demolitionActive = false;
@@ -95,7 +115,7 @@ public final class GridView
     private int roadEndRow;
     private int roadEndColumn;
 
-    // Inizializza la griglia di gioco, allocando le matrici di componenti grafici per le celle e impostando il layout del GridPane.
+    // Inizializza i due livelli grafici e i gestori del mouse.
     public GridView(Controller controller, Consumer<String> errorHandler,
             Runnable demolitionSound, Runnable placementSound, Runnable expansionSound)
     {
@@ -121,6 +141,9 @@ public final class GridView
         infoLabel = new Label("Clicca su una casella per colorarla");
         infoLabel.setPadding(new Insets(5));
 
+        effectsCanvas.setMouseTransparent(true);
+        view.add(canvasLayer, 0, 0);
+        configureMouse();
         rebuildCells();
     }
 
@@ -128,217 +151,210 @@ public final class GridView
     private void rebuildCells()
     {
         clearEarthquake();
+        stop();
+        hideTooltip();
         roadDragActive = false;
+        roadPreviewVisible = false;
+
         int rows = controller.getNumberOfRows();
         int columns = controller.getNumberOfColumns();
-
-        stop();
-        crisisEligibleSparks.clear();
-        visibleTsunamiOverlays.clear();
-        visibleTsunamiIcons.clear();
-        visibleExplosionOverlays.clear();
-        view.getChildren().clear();
-
-        cells = new StackPane[rows][columns];
-        graphicCells = new Rectangle[rows][columns];
-        roadPreviewOverlays = new Rectangle[rows][columns];
-        crisisOverlays = new Rectangle[rows][columns];
-        crisisSparkIcons = new Label[rows][columns];
-        noPowerIcons = new Label[rows][columns];
-        boostIcons = new Label[rows][columns];
-        tsunamiIcons = new Label[rows][columns];
-        tsunamiOverlays = new Rectangle[rows][columns];
-        explosionOverlays = new Rectangle[rows][columns];
-        grassIcons = new Label[rows][columns];
-        lodgeIcons = new StackPane[rows][columns];
-        grassTooltips = new Tooltip[rows][columns];
-        lodgeTooltips = new Tooltip[rows][columns];
-        powerPlantTooltips = new Tooltip[rows][columns];
         renderedStates = new Controller.CellState[rows][columns];
+        crisisCells = new boolean[rows][columns];
+        tsunamiCells = new boolean[rows][columns];
+        explosionColors = new Color[rows][columns];
+        explosionOpacities = new double[rows][columns];
+        crisisEligibleSparks.clear();
+        visibleTsunamiCells.clear();
+        visibleExplosionCells.clear();
+        effectsVisible = false;
         hasRenderedFrame = false;
 
-        createCells();
+        double width = getGridVisualWidth();
+        double height = getGridVisualHeight();
+        buildingsCanvas.setWidth(width);
+        buildingsCanvas.setHeight(height);
+        effectsCanvas.setWidth(width);
+        effectsCanvas.setHeight(height);
+        canvasLayer.setMinSize(width, height);
+        canvasLayer.setPrefSize(width, height);
+        canvasLayer.setMaxSize(width, height);
+
+        // Le celle vuote sono già visibili anche prima del primo aggiornamento del modello.
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), null, false);
+            }
+        }
+        drawEffects();
     }
 
     // Mantiene sincronizzate le dimensioni della GUI con quelle del modello.
     public void ensureGridSize()
     {
-        int rows = controller.getNumberOfRows();
-        int columns = controller.getNumberOfColumns();
-
-        if (cells == null || cells.length != rows || cells[0].length != columns)
+        if (renderedStates == null || renderedStates.length != controller.getNumberOfRows()
+                || renderedStates[0].length != controller.getNumberOfColumns())
         {
             rebuildCells();
         }
     }
 
-    // Instanzia e sovrappone le componenti grafiche per ciascuna cella della griglia agganciando i relativi listener per i click del mouse.
-    private void createCells()
+    // Converte le coordinate del mouse in una cella, ignorando lo spazio fra le celle.
+    private CellPosition cellAt(MouseEvent event)
     {
-        for (int row = 0; row < controller.getNumberOfRows(); row++)
+        Point2D point = buildingsCanvas.sceneToLocal(event.getSceneX(), event.getSceneY());
+        if (point.getX() < 0 || point.getY() < 0)
         {
-            for (int column = 0; column < controller.getNumberOfColumns(); column++)
+            return null;
+        }
+
+        int column = (int) (point.getX() / (CELL_SIZE + view.getHgap()));
+        int row = (int) (point.getY() / (CELL_SIZE + view.getVgap()));
+        if (renderedStates == null || row >= renderedStates.length || column >= renderedStates[0].length
+                || point.getX() - cellX(column) >= CELL_SIZE || point.getY() - cellY(row) >= CELL_SIZE)
+        {
+            return null;
+        }
+        return new CellPosition(row, column);
+    }
+
+    // I due Canvas condividono un solo gruppo di gestori del mouse.
+    private void configureMouse()
+    {
+        buildingsCanvas.setOnMouseClicked(event ->
+        {
+            CellPosition cell = cellAt(event);
+            if (cell != null && (selectedType != ConstructionType.ROAD || demolitionActive))
             {
-                Rectangle graphicCell = new Rectangle(CELL_SIZE, CELL_SIZE);
-                graphicCell.setFill(Color.WHITESMOKE);
-                graphicCell.setStroke(Color.LIGHTGRAY);
-                // Il bordo resta dentro i 30x30: eventi come Energy Crisis
-                // possono aumentare lo spessore senza cambiare i layout bounds.
-                graphicCell.setStrokeType(StrokeType.INSIDE);
+                handleCellClick(cell.row(), cell.column());
+            }
+        });
 
-                Rectangle crisisOverlay = new Rectangle(CELL_SIZE - 4, CELL_SIZE - 4);
-                crisisOverlay.setFill(Color.web("#171326"));
-                crisisOverlay.setVisible(false);
-                crisisOverlay.setMouseTransparent(true);
+        buildingsCanvas.setOnMousePressed(event ->
+        {
+            hideTooltip();
+            CellPosition cell = cellAt(event);
+            if (cell != null && selectedType == ConstructionType.ROAD
+                    && !demolitionActive && event.getButton() == MouseButton.PRIMARY)
+            {
+                startRoadDrag(cell.row(), cell.column());
+                event.consume();
+            }
+        });
 
-                Label crisisSpark = new Label("✦");
-                crisisSpark.setStyle("-fx-text-fill: #f0d7ff;" + "-fx-font-size: 13px;" + "-fx-font-weight: bold;");
-                crisisSpark.setVisible(false);
-                crisisSpark.setMouseTransparent(true);
-                StackPane.setAlignment(crisisSpark, Pos.TOP_RIGHT);
-                crisisSpark.setTranslateX(-2);
-                crisisSpark.setTranslateY(1);
+        buildingsCanvas.setOnMouseDragged(event ->
+        {
+            if (roadDragActive)
+            {
+                updateRoadDrag(event);
+                event.consume();
+            }
+        });
 
-                Label noPowerIcon = new Label("⚡");
-                noPowerIcon.setStyle("-fx-text-fill: red;" + "-fx-font-size: 16px;");
-                noPowerIcon.setVisible(false);
-                noPowerIcon.setMouseTransparent(true);
+        buildingsCanvas.setOnMouseReleased(event ->
+        {
+            if (roadDragActive && event.getButton() == MouseButton.PRIMARY)
+            {
+                updateRoadDrag(event);
+                finishRoadDrag();
+                event.consume();
+            }
+        });
 
-                Label boostIcon = new Label("⬆");
-                boostIcon.setStyle("-fx-text-fill: #32CD32;" + "-fx-font-weight: bold;" + "-fx-font-size: 22px;");
-                boostIcon.setVisible(false);
-                boostIcon.setMouseTransparent(true);
+        buildingsCanvas.setOnMouseMoved(this::updateHoveredCell);
+        buildingsCanvas.setOnMouseExited(event -> hideTooltip());
+        tooltipDelay.setOnFinished(event ->
+        {
+            if (hoveredCell != null && !earthquakeActive && !cellTooltip.getText().isEmpty()
+                    && buildingsCanvas.getScene() != null
+                    && buildingsCanvas.getScene().getWindow() != null
+                    && buildingsCanvas.getScene().getWindow().isShowing())
+            {
+                cellTooltip.show(buildingsCanvas, tooltipX + 10, tooltipY + 12);
+            }
+        });
+    }
 
-                Rectangle tsunamiOverlay = new Rectangle(CELL_SIZE, CELL_SIZE);
-                tsunamiOverlay.setFill(Color.LIGHTBLUE);
-                tsunamiOverlay.setVisible(false);
-                tsunamiOverlay.setMouseTransparent(true);
+    // Calcola le coordinate locali di una cella sui Canvas.
+    private double cellX(int column)
+    {
+        return column * (CELL_SIZE + view.getHgap());
+    }
 
-                Rectangle explosionOverlay = new Rectangle(CELL_SIZE, CELL_SIZE);
-                explosionOverlay.setFill(Color.ORANGERED);
-                explosionOverlay.setOpacity(0.75);
-                explosionOverlay.setVisible(false);
-                explosionOverlay.setMouseTransparent(true);
+    private double cellY(int row)
+    {
+        return row * (CELL_SIZE + view.getVgap());
+    }
 
-                Label tsunamiIcon = new Label("∿");
-                tsunamiIcon.setStyle("-fx-text-fill: white;" + "-fx-font-size: 22px;" + "-fx-font-weight: bold;");
-                tsunamiIcon.setVisible(false);
-                tsunamiIcon.setMouseTransparent(true);
+    // Aggiorna il tooltip condiviso quando il puntatore cambia cella.
+    private void updateHoveredCell(MouseEvent event)
+    {
+        CellPosition cell = cellAt(event);
+        tooltipX = event.getScreenX();
+        tooltipY = event.getScreenY();
+        if (Objects.equals(cell, hoveredCell))
+        {
+            return;
+        }
 
-                Label grassIcon = new Label("❧");
-                grassIcon.setStyle("-fx-text-fill: #2F5D31;" + "-fx-font-size: 21px;" + "-fx-font-weight: bold;");
-                grassIcon.setVisible(false);
-                grassIcon.setMouseTransparent(true);
+        hideTooltip();
+        hoveredCell = cell;
+        refreshTooltip();
+    }
 
-                StackPane lodgeIcon = createLodgeIcon();
-                lodgeIcon.setVisible(false);
+    // Mostra informazioni soltanto per le costruzioni che avevano un tooltip nella vista originale.
+    private void refreshTooltip()
+    {
+        if (hoveredCell == null || earthquakeActive)
+        {
+            return;
+        }
 
-                StackPane cell = new StackPane(graphicCell, crisisOverlay, noPowerIcon,
-                        boostIcon, grassIcon, lodgeIcon, crisisSpark, tsunamiOverlay, tsunamiIcon, explosionOverlay);
+        int row = hoveredCell.row();
+        int column = hoveredCell.column();
+        Controller.CellState state = renderedStates[row][column];
+        String message = "";
 
-                // Ogni cella deve avere sempre esattamente la stessa dimensione.
-                // Icone e overlay degli eventi non possono quindi modificare
-                // nemmeno di un pixel la dimensione complessiva della griglia.
-                cell.setMinSize(CELL_SIZE, CELL_SIZE);
-                cell.setPrefSize(CELL_SIZE, CELL_SIZE);
-                cell.setMaxSize(CELL_SIZE, CELL_SIZE);
-
-                Rectangle roadPreview = new Rectangle(CELL_SIZE, CELL_SIZE);
-                roadPreview.setFill(Color.rgb(60, 185, 230, 0.42));
-                roadPreview.setVisible(false);
-                roadPreview.setMouseTransparent(true);
-                cell.getChildren().add(roadPreview);
-
-                final int selectedRow = row;
-                final int selectedColumn = column;
-
-                cell.setOnMouseClicked(
-                        new EventHandler<MouseEvent>()
-                        {
-                            // Gestisce il clic sulla cella quando non è in corso il piazzamento delle strade tramite trascinamento.
-                            @Override
-                            public void handle(MouseEvent event)
-                            {
-                                if (selectedType != ConstructionType.ROAD || demolitionActive)
-                                {
-                                    handleCellClick(selectedRow, selectedColumn);
-                                }
-                            }
-                        }
-                );
-
-                cell.setOnMousePressed(
-                        new EventHandler<MouseEvent>()
-                        {
-                            // Avvia il trascinamento per piazzare una strada con il pulsante principale.
-                            @Override
-                            public void handle(MouseEvent event)
-                            {
-                                if (selectedType == ConstructionType.ROAD
-                                        && !demolitionActive && event.getButton() == MouseButton.PRIMARY)
-                                {
-                                    startRoadDrag(selectedRow, selectedColumn);
-                                    event.consume();
-                                }
-                            }
-                        }
-                );
-
-                cell.setOnMouseDragged(
-                        new EventHandler<MouseEvent>()
-                        {
-                            // Aggiorna l'anteprima delle strade durante il trascinamento.
-                            @Override
-                            public void handle(MouseEvent event)
-                            {
-                                if (roadDragActive)
-                                {
-                                    updateRoadDrag(event);
-                                    event.consume();
-                                }
-                            }
-                        }
-                );
-
-                cell.setOnMouseReleased(
-                        new EventHandler<MouseEvent>()
-                        {
-                            // Conclude il trascinamento e tenta di piazzare le strade.
-                            @Override
-                            public void handle(MouseEvent event)
-                            {
-                                if (roadDragActive && event.getButton() == MouseButton.PRIMARY)
-                                {
-                                    updateRoadDrag(event);
-                                    finishRoadDrag();
-                                    event.consume();
-                                }
-                            }
-                        }
-                );
-
-                cells[row][column] = cell;
-                graphicCells[row][column] = graphicCell;
-                roadPreviewOverlays[row][column] = roadPreview;
-                crisisOverlays[row][column] = crisisOverlay;
-                crisisSparkIcons[row][column] = crisisSpark;
-                noPowerIcons[row][column] = noPowerIcon;
-                boostIcons[row][column] = boostIcon;
-                tsunamiIcons[row][column] = tsunamiIcon;
-                tsunamiOverlays[row][column] = tsunamiOverlay;
-                explosionOverlays[row][column] = explosionOverlay;
-                grassIcons[row][column] = grassIcon;
-                lodgeIcons[row][column] = lodgeIcon;
-                // I tooltip vengono creati soltanto quando la cella ne ha
-                // realmente bisogno. Su una 30x30 evitiamo migliaia di
-                // oggetti JavaFX inutilizzati.
-                grassTooltips[row][column] = null;
-                lodgeTooltips[row][column] = null;
-                powerPlantTooltips[row][column] = null;
-
-                view.add(cell, column, row);
+        if (state != null && !state.empty())
+        {
+            if (state.type() == ConstructionType.MASONIC_LODGE)
+            {
+                message = "Masonic Lodge";
+            }
+            else if (state.type() == ConstructionType.GRASS)
+            {
+                message = "Grass";
+            }
+            else if (state.type() == ConstructionType.POWER_PLANT)
+            {
+                message = "Energy: " + controller.getPowerPlantEnergyConsumed(row, column)
+                        + " / " + controller.getPowerPlantEnergyCapacity(row, column);
             }
         }
+
+        if (message.isEmpty())
+        {
+            tooltipDelay.stop();
+            cellTooltip.hide();
+            cellTooltip.setText("");
+            return;
+        }
+
+        cellTooltip.setText(message);
+        if (!cellTooltip.isShowing() && tooltipDelay.getStatus() != javafx.animation.Animation.Status.RUNNING)
+        {
+            tooltipDelay.playFromStart();
+        }
+    }
+
+    // Nasconde il tooltip e annulla la sua eventuale apertura ritardata.
+    private void hideTooltip()
+    {
+        tooltipDelay.stop();
+        cellTooltip.hide();
+        cellTooltip.setText("");
+        hoveredCell = null;
     }
 
     // Memorizza la cella iniziale del trascinamento delle strade.
@@ -352,36 +368,17 @@ public final class GridView
         showRoadPreview(true);
     }
 
-    // Converte direttamente la posizione del mouse nella cella corrispondente:
-    // il costo resta costante anche su griglie 30x30.
+    // Aggiorna l'anteprima mantenendo le strade lungo una riga o una colonna.
     private void updateRoadDrag(MouseEvent event)
     {
-        Point2D localPoint = view.sceneToLocal(event.getSceneX(), event.getSceneY());
-        Bounds firstCell = cells[0][0].getBoundsInParent();
-        double relativeX = localPoint.getX() - firstCell.getMinX();
-        double relativeY = localPoint.getY() - firstCell.getMinY();
-        double stepX = CELL_SIZE + view.getHgap();
-        double stepY = CELL_SIZE + view.getVgap();
-
-        if (relativeX < 0 || relativeY < 0)
+        CellPosition cell = cellAt(event);
+        if (cell == null)
         {
             return;
         }
 
-        int column = (int) Math.floor(relativeX / stepX);
-        int row = (int) Math.floor(relativeY / stepY);
-
-        if (row < 0 || row >= cells.length || column < 0 || column >= cells[0].length)
-        {
-            return;
-        }
-
-        // Se il cursore è nello spazio di 1 px tra due celle, manteniamo l'ultima cella valida.
-        if (relativeX - column * stepX > CELL_SIZE || relativeY - row * stepY > CELL_SIZE)
-        {
-            return;
-        }
-
+        int row = cell.row();
+        int column = cell.column();
         int endRow = row;
         int endColumn = column;
         if (Math.abs(column - roadStartColumn) >= Math.abs(row - roadStartRow))
@@ -395,25 +392,17 @@ public final class GridView
 
         if (endRow != roadEndRow || endColumn != roadEndColumn)
         {
-            showRoadPreview(false);
             roadEndRow = endRow;
             roadEndColumn = endColumn;
             showRoadPreview(true);
         }
     }
 
-    // Mostra o nasconde l'anteprima delle strade sul percorso selezionato.
+    // Mostra o nasconde l'anteprima delle strade sul livello degli effetti.
     private void showRoadPreview(boolean visible)
     {
-        int rowStep = Integer.compare(roadEndRow, roadStartRow);
-        int columnStep = Integer.compare(roadEndColumn, roadStartColumn);
-        int length = Math.max(Math.abs(roadEndRow - roadStartRow), Math.abs(roadEndColumn - roadStartColumn));
-
-        for (int i = 0; i <= length; i++)
-        {
-            roadPreviewOverlays[roadStartRow + i * rowStep]
-                    [roadStartColumn + i * columnStep].setVisible(visible);
-        }
+        roadPreviewVisible = visible;
+        drawEffects();
     }
 
     // Conclude il trascinamento e prova a piazzare le strade del percorso.
@@ -474,26 +463,6 @@ public final class GridView
             }
             infoLabel.setText("Roads built: " + placed);
         }
-    }
-
-    // Crea l'icona grafica della loggia massonica.
-    private static StackPane createLodgeIcon()
-    {
-        Polygon triangle = new Polygon(15.0, 2.0, 27.0, 26.0, 3.0, 26.0);
-        triangle.setFill(Color.TRANSPARENT);
-        triangle.setStroke(Color.web("#483414"));
-        triangle.setStrokeWidth(2);
-
-        ImageView eye = new ImageView(LODGE_EYE);
-        eye.setFitWidth(13);
-        eye.setPreserveRatio(true);
-        eye.setSmooth(true);
-        eye.setTranslateY(4);
-
-        StackPane icon = new StackPane(triangle, eye);
-        icon.setPrefSize(CELL_SIZE, CELL_SIZE);
-        icon.setMouseTransparent(true);
-        return icon;
     }
 
     // Gestisce il click su una cella provando a posizionare l'edificio selezionato o mostrando le informazioni di riga e colonna.
@@ -583,46 +552,42 @@ public final class GridView
 
 
 
-    // Controlla tutte le celle, ma ridisegna soltanto quelle il cui stato visivo è cambiato.
+    // Aggiorna soltanto le celle il cui aspetto è cambiato dall'ultimo tick.
     public void refresh()
     {
         ensureGridSize();
-        // Mantiene il fotogramma precedente finché i colori non si sono dissolti.
         if (earthquakeActive)
         {
             return;
         }
+
+        long started = util.PerformanceMonitor.start();
         boolean crisisNowActive = controller.getActiveEventType() == EventType.ENERGY_CRISIS;
         boolean crisisModeChanged = !hasRenderedFrame || crisisNowActive != lastRenderedCrisisState;
-
-        clearCrisisSparks();
+        crisisVisibleSparks.clear();
         crisisEligibleSparks.clear();
 
-        for (int row = 0; row < controller.getNumberOfRows(); row++)
+        for (int row = 0; row < renderedStates.length; row++)
         {
-            for (int column = 0; column < controller.getNumberOfColumns(); column++)
+            for (int column = 0; column < renderedStates[0].length; column++)
             {
                 Controller.CellState state = controller.getCellState(row, column);
-
-                if (crisisNowActive && isCrisisAffected(row, column, state))
+                boolean crisisAffected = crisisNowActive && isCrisisAffected(row, column, state);
+                if (crisisAffected)
                 {
-                    crisisEligibleSparks.add(crisisSparkIcons[row][column]);
+                    crisisEligibleSparks.add(new CellPosition(row, column));
                 }
 
-                if (crisisModeChanged || !Objects.equals(renderedStates[row][column], state))
+                if (crisisModeChanged || !Objects.equals(renderedStates[row][column], state)
+                        || crisisCells[row][column] != crisisAffected)
                 {
                     renderCell(row, column, state, crisisNowActive);
-                }
-                else if (!state.empty() && state.type() == ConstructionType.POWER_PLANT)
-                {
-                    updatePowerPlantTooltip(row, column);
                 }
             }
         }
 
         lastRenderedCrisisState = crisisNowActive;
         hasRenderedFrame = true;
-
         if (crisisNowActive && !energyCrisisActive)
         {
             energyCrisisActive = true;
@@ -632,6 +597,10 @@ public final class GridView
         {
             stop();
         }
+
+        refreshTooltip();
+        drawEffects();
+        util.PerformanceMonitor.end("Griglia: aggiornamento", started);
     }
 
     // Avvia la comparsa periodica delle scintille della crisi energetica.
@@ -643,41 +612,33 @@ public final class GridView
         crisisSparkTimeline.play();
     }
 
-    // Mostra le scintille su alcune celle interessate dalla crisi energetica.
+    // Estrae le celle sulle quali mostrare temporaneamente le scintille.
     private void showCrisisSparks()
     {
-        clearCrisisSparks();
+        crisisVisibleSparks.clear();
         int count = crisisEligibleSparks.size();
-        if (count == 0)
+        if (count > 0)
         {
-            return;
-        }
+            int first = crisisRandom.nextInt(count);
+            crisisVisibleSparks.add(crisisEligibleSparks.get(first));
 
-        int first = crisisRandom.nextInt(count);
-        Label spark = crisisEligibleSparks.get(first);
-        spark.setVisible(true);
-        crisisVisibleSparks.add(spark);
-
-        if (count > 6)
-        {
-            int second = (first + 1 + crisisRandom.nextInt(count - 1)) % count;
-            Label secondSpark = crisisEligibleSparks.get(second);
-            secondSpark.setVisible(true);
-            crisisVisibleSparks.add(secondSpark);
+            if (count > 6)
+            {
+                int second = (first + 1 + crisisRandom.nextInt(count - 1)) % count;
+                crisisVisibleSparks.add(crisisEligibleSparks.get(second));
+            }
         }
+        drawEffects();
     }
 
-    // Nasconde le scintille attualmente visibili.
+    // Rimuove le scintille dal livello degli effetti.
     private void clearCrisisSparks()
     {
-        for (Label spark : crisisVisibleSparks)
-        {
-            spark.setVisible(false);
-        }
         crisisVisibleSparks.clear();
+        drawEffects();
     }
 
-    // Interrompe gli effetti grafici periodici della griglia.
+    // Interrompe gli effetti periodici e il tooltip.
     public void stop()
     {
         energyCrisisActive = false;
@@ -686,143 +647,17 @@ public final class GridView
             crisisSparkTimeline.stop();
             crisisSparkTimeline = null;
         }
+        hideTooltip();
         clearCrisisSparks();
     }
 
-    // Applica i colori di sfondo, l'evidenziazione di crisi energetica e visibilita delle icone (incendi, alimentazione, boost) per una specifica cella.
-    private void renderCell(int row, int column, Controller.CellState state, boolean energyCrisisActive)
+    // Aggiorna lo stato grafico di una cella e la ridisegna sul Canvas degli edifici.
+    private void renderCell(int row, int column, Controller.CellState state, boolean crisisActive)
     {
-        Rectangle graphicCell = graphicCells[row][column];
-
-        if (state.onFire())
-        {
-            graphicCell.setFill(Color.RED);
-        }
-        else if (state.empty())
-        {
-            graphicCell.setFill(Color.WHITESMOKE);
-        }
-        else
-        {
-            graphicCell.setFill(getConstructionColor(state.type()));
-        }
-
-        if (!state.empty())
-        {
-            noPowerIcons[row][column].setVisible(!state.powered());
-        }
-        else
-        {
-            // Cella vuota: nessuna icona da mostrare
-            noPowerIcons[row][column].setVisible(false);
-        }
-
-        boostIcons[row][column].setVisible(!state.empty() && state.boosted());
-
-        boolean grassPresent = !state.empty() && state.type() == ConstructionType.GRASS;
-
-        grassIcons[row][column].setVisible(grassPresent);
-
-        boolean lodgePresent = !state.empty() && state.type() == ConstructionType.MASONIC_LODGE;
-        lodgeIcons[row][column].setVisible(lodgePresent);
-
-        if (lodgePresent)
-        {
-            if (lodgeTooltips[row][column] == null)
-            {
-                Tooltip lodgeTooltip = new Tooltip("Masonic Lodge");
-
-                lodgeTooltip.setShowDelay(Duration.millis(100));
-
-                lodgeTooltip.setHideDelay(Duration.ZERO);
-
-                lodgeTooltips[row][column] = lodgeTooltip;
-            }
-
-            Tooltip.uninstall(cells[row][column], lodgeTooltips[row][column]);
-
-            Tooltip.install(cells[row][column], lodgeTooltips[row][column]);
-        }
-        else if (lodgeTooltips[row][column] != null)
-        {
-            Tooltip.uninstall(cells[row][column], lodgeTooltips[row][column]);
-        }
-
-        if (grassPresent)
-        {
-            if (grassTooltips[row][column] == null)
-            {
-                Tooltip grassTooltip = new Tooltip("Grass");
-
-                grassTooltip.setShowDelay(Duration.millis(100));
-
-                grassTooltip.setHideDelay(Duration.ZERO);
-
-                grassTooltips[row][column] = grassTooltip;
-            }
-
-            Tooltip.uninstall(cells[row][column], grassTooltips[row][column]);
-
-            Tooltip.install(cells[row][column], grassTooltips[row][column]);
-        }
-        else if (grassTooltips[row][column] != null)
-        {
-            Tooltip.uninstall(cells[row][column], grassTooltips[row][column]);
-        }
-
-        boolean powerPlantPresent = !state.empty() && state.type() == ConstructionType.POWER_PLANT;
-
-        if (powerPlantPresent)
-        {
-            if (powerPlantTooltips[row][column] == null)
-            {
-                Tooltip powerPlantTooltip = new Tooltip();
-
-                powerPlantTooltip.setShowDelay(Duration.millis(100));
-
-                powerPlantTooltip.setHideDelay(Duration.ZERO);
-
-                powerPlantTooltips[row][column] = powerPlantTooltip;
-            }
-
-            Tooltip.uninstall(cells[row][column], powerPlantTooltips[row][column]);
-
-            updatePowerPlantTooltip(row, column);
-
-            Tooltip.install(cells[row][column], powerPlantTooltips[row][column]);
-        }
-        else if (powerPlantTooltips[row][column] != null)
-        {
-            Tooltip.uninstall(cells[row][column], powerPlantTooltips[row][column]);
-        }
-
-        // --- EFFETTO GRAFICO ENERGY CRISIS ---
-
-        boolean crisisAffected = energyCrisisActive && isCrisisAffected(row, column, state);
-        crisisOverlays[row][column].setVisible(crisisAffected);
-
-        if (crisisAffected)
-        {
-            crisisOverlays[row][column].setOpacity(CRISIS_OVERLAY_OPACITY);
-            graphicCell.setStroke(Color.web("#a76cdd"));
-            graphicCell.setEffect(null);
-            graphicCell.setStrokeWidth(2.2);
-        }
-        else if (grassPresent)
-        {
-            graphicCell.setEffect(null);
-            graphicCell.setStroke(Color.web("#6F8F55"));
-            graphicCell.setStrokeWidth(1.5);
-        }
-        else
-        {
-            graphicCell.setEffect(null);
-            // Altrimenti ripristiniamo il bordo grigio standard
-            graphicCell.setStroke(Color.LIGHTGRAY);
-            graphicCell.setStrokeWidth(1.0);
-        }
-
+        boolean affected = crisisActive && isCrisisAffected(row, column, state);
         renderedStates[row][column] = state;
+        crisisCells[row][column] = affected;
+        drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), state, affected);
     }
 
     // Verifica se la cella deve mostrare l'effetto della crisi energetica.
@@ -831,11 +666,210 @@ public final class GridView
         return !state.empty() && state.powered() && controller.cellConsumesPower(row, column);
     }
 
-    // Aggiorna il tooltip con consumo e capacità della centrale elettrica.
-    private void updatePowerPlantTooltip(int row, int column)
+    // Disegna una singola cella riutilizzando gli stessi colori, simboli e texture della GUI originale.
+    private void drawCell(GraphicsContext gc, double x, double y, Controller.CellState state, boolean crisis)
     {
-        powerPlantTooltips[row][column].setText("Energy: " + controller.getPowerPlantEnergyConsumed(row, column)
-                + " / " + controller.getPowerPlantEnergyCapacity(row, column));
+        gc.save();
+        gc.translate(x, y);
+
+        boolean empty = state == null || state.empty();
+        boolean grass = !empty && state.type() == ConstructionType.GRASS;
+        Paint fill = Color.WHITESMOKE;
+        if (!empty)
+        {
+            fill = getConstructionColor(state.type());
+            if (state.onFire())
+            {
+                fill = Color.RED;
+            }
+        }
+
+        gc.setFill(fill);
+        gc.fillRect(0, 0, CELL_SIZE, CELL_SIZE);
+
+        Color border = Color.LIGHTGRAY;
+        double strokeWidth = 1.0;
+        if (crisis)
+        {
+            border = CRISIS_BORDER;
+            strokeWidth = 2.2;
+            gc.setGlobalAlpha(CRISIS_OVERLAY_OPACITY);
+            gc.setFill(CRISIS_FILL);
+            gc.fillRect(2, 2, CELL_SIZE - 4, CELL_SIZE - 4);
+            gc.setGlobalAlpha(1.0);
+        }
+        else if (grass)
+        {
+            border = GRASS_BORDER;
+            strokeWidth = 1.5;
+        }
+
+        gc.setStroke(border);
+        gc.setLineWidth(strokeWidth);
+        gc.strokeRect(strokeWidth / 2, strokeWidth / 2, CELL_SIZE - strokeWidth, CELL_SIZE - strokeWidth);
+
+        if (!empty)
+        {
+            if (!state.powered())
+            {
+                drawSymbol(gc, "⚡", POWER_FONT, Color.RED, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
+            }
+            if (state.boosted())
+            {
+                drawSymbol(gc, "⬆", BOOST_FONT, Color.LIMEGREEN, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
+            }
+            if (grass)
+            {
+                drawSymbol(gc, "❧", GRASS_FONT, GRASS_ICON, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
+            }
+            if (state.type() == ConstructionType.MASONIC_LODGE)
+            {
+                gc.setStroke(LODGE_BORDER);
+                gc.setLineWidth(2);
+                gc.strokePolygon(new double[]{15, 27, 3}, new double[]{3, 27, 27}, 3);
+                double eyeHeight = 13 * LODGE_EYE.getHeight() / LODGE_EYE.getWidth();
+                gc.drawImage(LODGE_EYE, 8.5, 19 - eyeHeight / 2, 13, eyeHeight);
+            }
+        }
+        gc.restore();
+    }
+
+    // Disegna un simbolo centrato senza creare una Label.
+    private void drawSymbol(GraphicsContext gc, String symbol, Font font, Color color, double x, double y)
+    {
+        gc.setFont(font);
+        gc.setFill(color);
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        gc.fillText(symbol, x, y);
+    }
+
+    // Ridisegna soltanto gli effetti presenti, senza scorrere tutte le celle della griglia.
+    private void drawEffects()
+    {
+        if (renderedStates == null)
+        {
+            return;
+        }
+
+        boolean active = earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty()
+                || !visibleTsunamiCells.isEmpty() || !visibleExplosionCells.isEmpty();
+        if (!active && !effectsVisible)
+        {
+            return;
+        }
+
+        long started = util.PerformanceMonitor.start();
+        effectsVisible = active;
+        GraphicsContext gc = effectsCanvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, effectsCanvas.getWidth(), effectsCanvas.getHeight());
+
+        for (CellPosition cell : crisisVisibleSparks)
+        {
+            if (!isEarthquakeCell(cell.row(), cell.column()))
+            {
+                drawSpark(gc, cellX(cell.column()), cellY(cell.row()));
+            }
+        }
+
+        for (CellPosition cell : visibleTsunamiCells)
+        {
+            if (!isEarthquakeCell(cell.row(), cell.column()))
+            {
+                drawTsunamiEffect(gc, cellX(cell.column()), cellY(cell.row()));
+            }
+        }
+
+        for (CellPosition cell : visibleExplosionCells)
+        {
+            if (!isEarthquakeCell(cell.row(), cell.column()))
+            {
+                drawExplosionEffect(gc, cell.row(), cell.column(), cellX(cell.column()), cellY(cell.row()));
+            }
+        }
+
+        if (roadPreviewVisible)
+        {
+            int rowStep = Integer.compare(roadEndRow, roadStartRow);
+            int columnStep = Integer.compare(roadEndColumn, roadStartColumn);
+            int length = Math.max(Math.abs(roadEndRow - roadStartRow), Math.abs(roadEndColumn - roadStartColumn));
+            gc.setFill(ROAD_PREVIEW);
+
+            for (int i = 0; i <= length; i++)
+            {
+                int row = roadStartRow + i * rowStep;
+                int column = roadStartColumn + i * columnStep;
+                if (!isEarthquakeCell(row, column))
+                {
+                    gc.fillRect(cellX(column), cellY(row), CELL_SIZE, CELL_SIZE);
+                }
+            }
+        }
+
+        if (earthquakeActive)
+        {
+            drawEarthquake(gc);
+        }
+        util.PerformanceMonitor.end("Griglia: effetti", started);
+    }
+
+    // Disegna una scintilla della crisi energetica.
+    private void drawSpark(GraphicsContext gc, double x, double y)
+    {
+        drawSymbol(gc, "✦", SPARK_FONT, SPARK_COLOR, x + CELL_SIZE - 8, y + 9);
+    }
+
+    // Disegna l'acqua e il simbolo dello tsunami.
+    private void drawTsunamiEffect(GraphicsContext gc, double x, double y)
+    {
+        gc.setFill(Color.LIGHTBLUE);
+        gc.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+        drawSymbol(gc, "∿", BOOST_FONT, Color.WHITE, x + CELL_SIZE / 2.0, y + CELL_SIZE / 2.0);
+    }
+
+    // Disegna l'effetto dell'esplosione con il colore e l'opacità della cella.
+    private void drawExplosionEffect(GraphicsContext gc, int row, int column, double x, double y)
+    {
+        gc.setGlobalAlpha(explosionOpacities[row][column]);
+        gc.setFill(explosionColors[row][column]);
+        gc.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+        gc.setGlobalAlpha(1.0);
+    }
+
+    // Disegna gli effetti che devono seguire lo spostamento della cella durante la scossa.
+    private void drawCellEffects(GraphicsContext gc, int row, int column, double x, double y)
+    {
+        for (CellPosition spark : crisisVisibleSparks)
+        {
+            if (spark.row() == row && spark.column() == column)
+            {
+                drawSpark(gc, x, y);
+            }
+        }
+
+        if (tsunamiCells[row][column])
+        {
+            drawTsunamiEffect(gc, x, y);
+        }
+
+        if (explosionColors[row][column] != null)
+        {
+            drawExplosionEffect(gc, row, column, x, y);
+        }
+
+        if (roadPreviewVisible && isRoadPreviewCell(row, column))
+        {
+            gc.setFill(ROAD_PREVIEW);
+            gc.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+        }
+    }
+
+    // Verifica se la cella appartiene alla linea di anteprima delle strade.
+    private boolean isRoadPreviewCell(int row, int column)
+    {
+        return row >= Math.min(roadStartRow, roadEndRow) && row <= Math.max(roadStartRow, roadEndRow)
+                && column >= Math.min(roadStartColumn, roadEndColumn)
+                && column <= Math.max(roadStartColumn, roadEndColumn);
     }
 
     // Imposta il tipo di costruzione corrente da piazzare al momento del click sulla griglia.
@@ -858,38 +892,30 @@ public final class GridView
         demolitionActive = false;
     }
 
-    /** Conserva l'aspetto delle costruzioni già distrutte nel modello.
-     *  Gli snapshot includono anche texture e simboli; il fondo vuoto resta fermo. */
+    // Conserva l'aspetto delle costruzioni distrutte e prepara la linea che deve tremare.
     public void prepareEarthquake(String direction, int lineIndex)
     {
         clearEarthquake();
         boolean vertical = "vertical".equals(direction);
-        int lineCount = cells.length;
-        int length = cells[0].length;
-        if (vertical)
-        {
-            lineCount = cells[0].length;
-            length = cells.length;
-        }
+        int lineCount = vertical ? renderedStates[0].length : renderedStates.length;
+        int length = vertical ? renderedStates.length : renderedStates[0].length;
         if (lineIndex < 0 || lineIndex >= lineCount)
         {
             return;
         }
 
         earthquakeActive = true;
+        earthquakeProgress = 0;
         mouseTransparentBeforeEarthquake = view.isMouseTransparent();
         view.setMouseTransparent(true);
-        List<StackPane> destroyedCells = new ArrayList<>();
+        hideTooltip();
+
+        List<CellPosition> destroyedCells = new ArrayList<>();
         for (int i = 0; i < length; i++)
         {
-            int row = lineIndex;
-            int column = i;
-            if (vertical)
-            {
-                row = i;
-                column = lineIndex;
-            }
-            StackPane cell = cells[row][column];
+            int row = vertical ? i : lineIndex;
+            int column = vertical ? lineIndex : i;
+            CellPosition cell = new CellPosition(row, column);
             earthquakeCells.add(cell);
             Controller.CellState previous = renderedStates[row][column];
             if (previous != null && !previous.empty() && previous.type() != ConstructionType.ROAD
@@ -899,217 +925,208 @@ public final class GridView
             }
         }
 
+        // Una sola fotografia dell'intera griglia sostituisce gli snapshot separati per cella.
+        if (!destroyedCells.isEmpty())
+        {
+            SnapshotParameters parameters = new SnapshotParameters();
+            parameters.setFill(Color.TRANSPARENT);
+            earthquakeSnapshot = buildingsCanvas.snapshot(parameters, null);
+        }
+
         Collections.shuffle(destroyedCells);
         Random random = new Random();
         for (int i = 0; i < destroyedCells.size(); i++)
         {
-            StackPane cell = destroyedCells.get(i);
-            ImageView ghost = new ImageView(cell.snapshot(null, null));
-            ghost.setFitWidth(CELL_SIZE);
-            ghost.setFitHeight(CELL_SIZE);
-            Rectangle emptyCell = new Rectangle(CELL_SIZE, CELL_SIZE);
-            emptyCell.setFill(Color.WHITESMOKE);
-            emptyCell.setStroke(Color.LIGHTGRAY);
-            emptyCell.setStrokeType(StrokeType.INSIDE);
-            StackPane overlay = new StackPane(emptyCell, ghost);
-            overlay.setMouseTransparent(true);
-            cell.getChildren().add(overlay);
-            // I ritardi occupano solo la prima metà della scossa; ogni dissolvenza
-            // dura oltre due secondi e si conclude prima del termine dell'animazione.
+            CellPosition cell = destroyedCells.get(i);
             double delay = 0.12 + 0.36 * i / Math.max(1, destroyedCells.size() - 1);
             double duration = 0.40 + random.nextDouble() * 0.10;
-            earthquakeGhosts.add(new EarthquakeGhost(cell, overlay, ghost, delay, duration));
+            earthquakeGhosts.put(cell, new EarthquakeGhost(delay, duration));
         }
+
+        // Durante la scossa le sole celle colpite sono disegnate sul livello mobile.
+        GraphicsContext gc = buildingsCanvas.getGraphicsContext2D();
+        for (CellPosition cell : earthquakeCells)
+        {
+            gc.clearRect(cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
+        }
+        drawEffects();
     }
 
-    /** Scuote esclusivamente la linea colpita, con una scossa che si attenua. */
+    // Aggiorna la frazione di animazione trascorsa.
     public void renderEarthquake(double progress)
     {
+        earthquakeProgress = Math.max(0, Math.min(1, progress));
+        drawEffects();
+    }
+
+    // Controlla se una cella è sulla linea interessata dal terremoto.
+    private boolean isEarthquakeCell(int row, int column)
+    {
+        if (earthquakeCells.isEmpty())
+        {
+            return false;
+        }
+        CellPosition first = earthquakeCells.get(0);
+        CellPosition last = earthquakeCells.get(earthquakeCells.size() - 1);
+        return row >= first.row() && row <= last.row()
+                && column >= first.column() && column <= last.column();
+    }
+
+    // Scuote la linea e dissolve gradualmente gli edifici distrutti, senza allargare la griglia.
+    private void drawEarthquake(GraphicsContext gc)
+    {
+        double progress = earthquakeProgress;
         double attack = Math.min(1.0, progress / 0.06);
         double release = Math.min(1.0, (1.0 - progress) / 0.25);
         double amplitude = 4.8 * attack * release;
         double phase = progress * Math.PI * 2 * 58;
         double x = amplitude * (0.72 * Math.sin(phase) + 0.28 * Math.sin(phase * 1.73));
         double y = amplitude * 0.55 * Math.sin(phase * 1.29);
-        for (StackPane cell : earthquakeCells)
-        {
-            int row = GridPane.getRowIndex(cell);
-            int column = GridPane.getColumnIndex(cell);
-            double cellX = x;
-            double cellY = y;
 
-            // I bordi esterni restano nella posizione originale: la scossa
-            // non allarga i bounds della mappa e non attiva le scrollbar.
-            if (column == 0 || column == cells[0].length - 1)
+        for (CellPosition cell : earthquakeCells)
+        {
+            int row = cell.row();
+            int column = cell.column();
+            double cellX = cellX(column);
+            double cellY = cellY(row);
+            if (column != 0 && column != renderedStates[0].length - 1)
             {
-                cellX = 0;
+                cellX += x;
             }
-            if (row == 0 || row == cells.length - 1)
+            if (row != 0 && row != renderedStates.length - 1)
             {
-                cellY = 0;
+                cellY += y;
             }
 
-            cell.setTranslateX(cellX);
-            cell.setTranslateY(cellY);
-        }
-        for (EarthquakeGhost ghost : earthquakeGhosts)
-        {
-            double fadeProgress = (progress - ghost.delay()) / ghost.duration();
-            double fade = Math.max(0, Math.min(1, fadeProgress));
-            // Smoothstep evita uno scatto all'inizio e alla fine della dissolvenza.
-            double smoothFade = fade * fade * (3.0 - 2.0 * fade);
-            ghost.image().setOpacity(1.0 - smoothFade);
+            EarthquakeGhost ghost = earthquakeGhosts.get(cell);
+            if (ghost == null)
+            {
+                drawCell(gc, cellX, cellY, renderedStates[row][column], crisisCells[row][column]);
+            }
+            else
+            {
+                drawCell(gc, cellX, cellY, null, false);
+                double fade = Math.max(0, Math.min(1, (progress - ghost.delay()) / ghost.duration()));
+                double smoothFade = fade * fade * (3.0 - 2.0 * fade);
+                gc.setGlobalAlpha(1.0 - smoothFade);
+                gc.drawImage(earthquakeSnapshot, cellX(column), cellY(row), CELL_SIZE, CELL_SIZE,
+                        cellX, cellY, CELL_SIZE, CELL_SIZE);
+                gc.setGlobalAlpha(1.0);
+            }
+            drawCellEffects(gc, row, column, cellX, cellY);
         }
     }
 
-    // Rimuove le immagini temporanee e ripristina la posizione delle celle e lo stato del mouse.
+    // Ripristina la linea sulla superficie principale e riabilita il mouse.
     public void clearEarthquake()
     {
-        for (StackPane cell : earthquakeCells)
+        GraphicsContext gc = buildingsCanvas.getGraphicsContext2D();
+        for (CellPosition cell : earthquakeCells)
         {
-            cell.setTranslateX(0);
-            cell.setTranslateY(0);
-        }
-        for (EarthquakeGhost ghost : earthquakeGhosts)
-        {
-            ghost.cell().getChildren().remove(ghost.overlay());
+            int row = cell.row();
+            int column = cell.column();
+            drawCell(gc, cellX(column), cellY(row), renderedStates[row][column], crisisCells[row][column]);
         }
         earthquakeCells.clear();
         earthquakeGhosts.clear();
+        earthquakeSnapshot = null;
         if (earthquakeActive)
         {
             view.setMouseTransparent(mouseTransparentBeforeEarthquake);
         }
         earthquakeActive = false;
+        drawEffects();
     }
 
-    // Mostra l'effetto Tsunami su un'intera riga della griglia.
+    // Mostra lo tsunami su un'intera riga.
     public void showTsunamiRow(int row)
     {
         ensureGridSize();
-        for (int column = 0; column < controller.getNumberOfColumns(); column++)
+        for (int column = 0; column < renderedStates[0].length; column++)
         {
-            showTsunamiCell(row, column);
+            if (!tsunamiCells[row][column])
+            {
+                tsunamiCells[row][column] = true;
+                visibleTsunamiCells.add(new CellPosition(row, column));
+            }
         }
+        drawEffects();
     }
 
-    // Mostra l'effetto Tsunami su un'intera colonna della griglia.
+    // Mostra lo tsunami su un'intera colonna.
     public void showTsunamiColumn(int column)
     {
         ensureGridSize();
-        for (int row = 0; row < controller.getNumberOfRows(); row++)
+        for (int row = 0; row < renderedStates.length; row++)
         {
-            showTsunamiCell(row, column);
+            if (!tsunamiCells[row][column])
+            {
+                tsunamiCells[row][column] = true;
+                visibleTsunamiCells.add(new CellPosition(row, column));
+            }
         }
+        drawEffects();
     }
 
-    /*
-     * Mostra lo tsunami con un overlay sopra l'intera cella.
-     * In questo modo anche l'erba viene coperta correttamente
-     * dall'animazione senza modificarne lo stato o il colore reale.
-     */
-    private void showTsunamiCell(int row, int column)
-    {
-        Rectangle overlay = tsunamiOverlays[row][column];
-
-        Label icon = tsunamiIcons[row][column];
-
-        if (!overlay.isVisible())
-        {
-            overlay.setVisible(true);
-            visibleTsunamiOverlays.add(overlay);
-        }
-
-        if (!icon.isVisible())
-        {
-            icon.setVisible(true);
-            visibleTsunamiIcons.add(icon);
-        }
-    }
-
-    // Nasconde l'icona dello Tsunami da tutte le celle della griglia al termine dell'evento.
+    // Rimuove gli effetti dello tsunami senza cambiare lo stato degli edifici.
     public void clearTsunami()
     {
         ensureGridSize();
-
-        for (Rectangle overlay : visibleTsunamiOverlays)
+        for (CellPosition cell : visibleTsunamiCells)
         {
-            overlay.setVisible(false);
+            tsunamiCells[cell.row()][cell.column()] = false;
         }
-
-        for (Label icon : visibleTsunamiIcons)
-        {
-            icon.setVisible(false);
-        }
-
-        visibleTsunamiOverlays.clear();
-        visibleTsunamiIcons.clear();
+        visibleTsunamiCells.clear();
+        drawEffects();
     }
 
-    // Mostra un anello dell'esplosione e aggiorna le celle solo quando l'onda le raggiunge.
+    // Mostra un anello dell'esplosione e aggiorna le costruzioni soltanto quando l'onda le raggiunge.
     public void showExplosionRing(int centerRow, int centerColumn, int radius, int maxRadius)
     {
         ensureGridSize();
-        double progress = 0.0;
-
+        double progress = 0;
         if (maxRadius > 0)
         {
             progress = (double) radius / maxRadius;
         }
-
-        Color explosionColor = Color.YELLOW.interpolate(Color.DARKRED, progress);
-
-        double opacity = 0.9 - (0.4 * progress);
-
-        boolean energyCrisisActive = controller.getActiveEventType() == EventType.ENERGY_CRISIS;
+        Color color = Color.YELLOW.interpolate(Color.DARKRED, progress);
+        double opacity = 0.9 - 0.4 * progress;
+        boolean crisisActive = controller.getActiveEventType() == EventType.ENERGY_CRISIS;
 
         int startRow = Math.max(0, centerRow - radius);
-
-        int endRow = Math.min(controller.getNumberOfRows() - 1, centerRow + radius);
-
+        int endRow = Math.min(renderedStates.length - 1, centerRow + radius);
         int startColumn = Math.max(0, centerColumn - radius);
-
-        int endColumn = Math.min(controller.getNumberOfColumns() - 1, centerColumn + radius);
+        int endColumn = Math.min(renderedStates[0].length - 1, centerColumn + radius);
 
         for (int row = startRow; row <= endRow; row++)
         {
             for (int column = startColumn; column <= endColumn; column++)
             {
-                int rowDistance = Math.abs(row - centerRow);
-
-                int columnDistance = Math.abs(column - centerColumn);
-
-                if (Math.max(rowDistance, columnDistance) == radius)
+                if (Math.max(Math.abs(row - centerRow), Math.abs(column - centerColumn)) == radius)
                 {
-                    renderCell(row, column, controller.getCellState(row, column), energyCrisisActive);
-
-                    Rectangle overlay = explosionOverlays[row][column];
-
-                    overlay.setFill(explosionColor);
-
-                    overlay.setOpacity(opacity);
-
-                    if (!overlay.isVisible())
+                    renderCell(row, column, controller.getCellState(row, column), crisisActive);
+                    if (explosionColors[row][column] == null)
                     {
-                        overlay.setVisible(true);
-                        visibleExplosionOverlays.add(overlay);
+                        visibleExplosionCells.add(new CellPosition(row, column));
                     }
+                    explosionColors[row][column] = color;
+                    explosionOpacities[row][column] = opacity;
                 }
             }
         }
+        drawEffects();
     }
 
-    // Nasconde l'effetto grafico dell'esplosione da tutta la griglia.
+    // Rimuove tutti gli anelli dell'esplosione dal livello degli effetti.
     public void clearExplosion()
     {
         ensureGridSize();
-
-        for (Rectangle overlay : visibleExplosionOverlays)
+        for (CellPosition cell : visibleExplosionCells)
         {
-            overlay.setVisible(false);
+            explosionColors[cell.row()][cell.column()] = null;
         }
-
-        visibleExplosionOverlays.clear();
+        visibleExplosionCells.clear();
+        drawEffects();
     }
 
     // Attiva la demolizione e annulla un eventuale trascinamento stradale.
@@ -1182,7 +1199,7 @@ public final class GridView
             throw new IllegalArgumentException("Cell outside the grid");
         }
 
-        return cells[row][column].localToScene(CELL_SIZE / 2.0, CELL_SIZE / 2.0);
+        return buildingsCanvas.localToScene(cellX(column) + CELL_SIZE / 2.0, cellY(row) + CELL_SIZE / 2.0);
     }
 
     // Calcola la posizione orizzontale del centro della colonna nella griglia.

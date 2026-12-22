@@ -105,15 +105,7 @@ public class Earthquake extends Event{
     // Distrugge le costruzioni lungo la linea colpita, lasciando alla griglia gli eventuali effetti a catena.
     public void getDestruction()
     {
-        Cell[] earthquakeCells = getEarthquakeCells(grid);
-
-        for (Cell cell: earthquakeCells)
-        {
-            if (cell != null)
-            {
-                grid.destroyArea(cell.getRow(), cell.getColumn(), 0);
-            }
-        }
+        grid.destroyCells(getEarthquakeCells(grid));
     }
 
     // Sceglie la direzione della scossa, distrugge le costruzioni colpite e aggiorna le statistiche.

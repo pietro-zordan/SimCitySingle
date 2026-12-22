@@ -1,5 +1,7 @@
 package model;
 
+import java.util.function.Consumer;
+
 /* Rappresenta una singola posizione della griglia.
    Memorizza le proprie coordinate e l'eventuale costruzione presente. */
 public class Cell {
@@ -7,12 +9,26 @@ public class Cell {
     private final int row;
     private final int column;
     private Construction construction;
+    private final Consumer<Cell> onChange;
 
     // Crea una cella vuota nelle coordinate indicate.
     public Cell(int row, int column) {
+        this(row, column, null);
+    }
+
+    // Le celle appartenenti a una griglia notificano ogni modifica dell'occupazione.
+    Cell(int row, int column, Consumer<Cell> onChange) {
         this.row = row;
         this.column = column;
+        this.onChange = onChange;
         this.construction = null;
+    }
+
+    // Aggiorna gli indici della griglia dopo una modifica, anche se la cella viene usata direttamente.
+    private void notifyChange() {
+        if (onChange != null) {
+            onChange.accept(this);
+        }
     }
 
     // Restituisce la riga della cella.
@@ -49,6 +65,7 @@ public class Cell {
         }
 
         this.construction = construction;
+        notifyChange();
     }
 
     // Rimuove e restituisce la costruzione presente nella cella.
@@ -56,6 +73,7 @@ public class Cell {
     {
         Construction removedConstruction = construction;
         construction = null;
+        notifyChange();
 
         return removedConstruction;
     }

@@ -22,7 +22,7 @@ public class Earthquake extends Event{
         super(3, city,500 );
         this.grid=grid;
 
-        launchNumber = 1; //25;
+        launchNumber = 25; //25;
     }
 
     @Override

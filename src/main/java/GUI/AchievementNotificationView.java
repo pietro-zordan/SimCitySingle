@@ -29,6 +29,7 @@ public final class AchievementNotificationView
     private final Rectangle reveal;
     private Timeline animation;
 
+    // Crea la vista delle notifiche degli obiettivi e configura il relativo audio.
     public AchievementNotificationView(SoundManager soundManager)
     {
         if (soundManager == null)
@@ -68,11 +69,13 @@ public final class AchievementNotificationView
         view.setVisible(false);
     }
 
+    // Restituisce il contenitore grafico delle notifiche.
     public HBox getView()
     {
         return view;
     }
 
+    // Accoda un obiettivo sbloccato e avvia la visualizzazione quando possibile.
     public void show(Achievement achievement)
     {
         if (achievement == null)
@@ -87,6 +90,7 @@ public final class AchievementNotificationView
         }
     }
 
+    // Mostra la prossima notifica in coda e ne avvia l'animazione.
     private void playNext()
     {
         Achievement achievement = pending.poll();
@@ -108,6 +112,7 @@ public final class AchievementNotificationView
                 new KeyFrame(Duration.seconds(2.80), new KeyValue(reveal.heightProperty(), 0, Interpolator.EASE_IN)));
         animation.setOnFinished(new EventHandler<ActionEvent>()
         {
+            // Passa alla notifica successiva al termine dell'animazione.
             @Override
             public void handle(ActionEvent event)
             {
@@ -117,6 +122,7 @@ public final class AchievementNotificationView
         animation.play();
     }
 
+    // Interrompe l'animazione e chiude le notifiche in corso.
     public void stop()
     {
         pending.clear();

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MasonicLodgeTest
 {
+    // Verifica che l'accettazione dell'invito crei una sola loggia e che il caricamento non la duplichi.
     @Test
     void acceptedInvitationPlacesOneLodgeAndRestoresItWithoutDuplicates()
     {
@@ -45,6 +46,7 @@ class MasonicLodgeTest
         assertEquals(1, countLodges(loaded.createProgress().restoreGrid()));
     }
 
+    // Verifica che la loggia attenda una cella edificabile senza occupare l'ultima riservata alle strade.
     @Test
     void waitsForBuildableSpaceAndKeepsLastRoadSpaceFree()
     {
@@ -62,6 +64,7 @@ class MasonicLodgeTest
         assertTrue(grid.countBuildableCells() >= 1);
     }
 
+    // Verifica che il rifiuto dell'invito impedisca il piazzamento della loggia.
     @Test
     void decliningTheInvitationNeverSpawnsTheLodge()
     {
@@ -75,6 +78,7 @@ class MasonicLodgeTest
         assertFalse(controller.isFreemasonryInvitationPending());
     }
 
+    // Verifica che la loggia possa ricomparire dopo demolizioni ed eventi.
     @Test
     void demolitionAndEventRemovalAllowTheLodgeToReappear()
     {
@@ -97,6 +101,7 @@ class MasonicLodgeTest
         assertFalse(afterDemolition == grid.getCell(9, 10).getConstruction());
     }
 
+    // Verifica che l'assicurazione contro lo tsunami non copra la loggia.
     @Test
     void tsunamiInsuranceDoesNotCoverTheLodge()
     {
@@ -114,6 +119,7 @@ class MasonicLodgeTest
         assertTrue(insurance.getPendingReconstructions().isEmpty());
     }
 
+    // Conta le logge presenti nella griglia per le verifiche del test.
     private static long countLodges(Grid grid)
     {
         return grid.getConstructions().stream().filter(MasonicLodge.class::isInstance).count();

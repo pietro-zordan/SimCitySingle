@@ -29,11 +29,13 @@ public enum Achievement {
         this.description = description;
     }
 
+    // Restituisce il titolo dell'obiettivo.
     public String getTitle()
     {
         return title;
     }
 
+    // Restituisce la descrizione dell'obiettivo.
     public String getDescription()
     {
         return description;

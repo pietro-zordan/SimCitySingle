@@ -13,16 +13,19 @@ class TsunamiTest {
     private Tsunami tsunami;
 
     private static class TestBuilding extends Construction {
+        // Crea una costruzione di prova per verificare i danni dello tsunami.
         public TestBuilding() {
             super(10, 10, 100);
         }
 
+        // Restituisce il tipo della costruzione di prova.
         @Override
         public ConstructionType getType() {
             return ConstructionType.RESIDENTIAL;
         }
     }
 
+    // Prepara la città e lo tsunami per ciascun test.
     @BeforeEach
     void setUp() {
         grid = new Grid();
@@ -30,6 +33,7 @@ class TsunamiTest {
         tsunami = new Tsunami(city, grid);
     }
 
+    // Verifica che lo tsunami distrugga gli edifici colpiti e aggiorni le statistiche.
     @Test
     void testTsunamiStartDestroysBuildingsAndUpdatesStats() {
         TestBuilding building = new TestBuilding();
@@ -42,6 +46,7 @@ class TsunamiTest {
         assertEquals(EventType.TSUNAMI, tsunami.getType());
     }
 
+    // Verifica che la fine dello tsunami non riabiliti la generazione automatica dell'erba.
     @Test
     void tsunamiEndDoesNotReEnableGrassGeneration() {
         grid.restoreConstruction(new Park(), 9, 10);
@@ -54,6 +59,7 @@ class TsunamiTest {
         assertTrue(grid.getCell(10, 10).isEmpty());
     }
 
+    // Verifica la diminuzione della felicità durante ogni tick dello tsunami.
     @Test
     void testUpdateOfOneTickDecreasesHappiness() {
         int initialHappiness = city.getGlobalHappiness();

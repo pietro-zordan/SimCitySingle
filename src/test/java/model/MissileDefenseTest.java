@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MissileDefenseTest
 {
+    // Verifica che la difesa assorba tre missili prima di disattivarsi.
     @Test
     void absorbsThreeMissilesThenStops()
     {
@@ -23,6 +24,7 @@ class MissileDefenseTest
         assertFalse(defense.absorbMissile());
     }
 
+    // Verifica che una riparazione riattivi la difesa con resistenza esaurita.
     @Test
     void repairFromZeroReactivatesDefense()
     {
@@ -38,6 +40,7 @@ class MissileDefenseTest
         assertTrue(defense.isActive());
     }
 
+    // Verifica che la riparazione non superi la resistenza massima.
     @Test
     void cannotRepairBeyondMaximum()
     {

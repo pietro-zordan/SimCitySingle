@@ -23,6 +23,7 @@ public abstract class Construction {
 
     /*Verifica dello stato della connessione della centrale elettrica
     passata come parametro*/
+    // Indica se alla costruzione è associata una centrale elettrica.
     public boolean isPowerPlantConnected()
     {
         return connectedPowerPlant!=null;
@@ -195,31 +196,37 @@ public abstract class Construction {
         return true;
     }
 
+    // Restituisce il costo di manutenzione predefinito, ridefinibile dalle sottoclassi.
     public int getMaintenanceCost()
     {
         return 0;
     }
 
+    // Indica se il piazzamento è consentito in base alle statistiche della città; di default non impone vincoli aggiuntivi.
     public boolean isPlacementAllowed(int pollution, int unempolyed)
     {
         return true;
     }
 
+    // Restituisce il messaggio predefinito per un piazzamento non consentito.
     public String getPlacementErrorMessage(int pollution, int unemployed)
     {
         return "Construction cannot be placed";
     }
 
+    // Restituisce il tick di sblocco predefinito della costruzione.
     public int getUnlockTick()
     {
         return 0;
     }
 
+    // Indica se la costruzione è coperta dall'assicurazione contro lo tsunami.
     public boolean isTsunamiInsured()
     {
         return tsunamiInsured;
     }
 
+    // Aggiorna lo stato della copertura assicurativa contro lo tsunami.
     public void setTsunamiInsured(boolean tsunamiInsured)
     {
         this.tsunamiInsured = tsunamiInsured;

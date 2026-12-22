@@ -19,23 +19,27 @@ class CellTest {
 
     private Cell cell;
 
+    // Prepara una cella di prova per ciascun test.
     @BeforeEach
     void setUp() {
         cell = new Cell(2, 3);
     }
 
+    // Verifica le coordinate iniziali della cella.
     @Test
     void newCellHasCorrectRowAndColumn() {
         assertEquals(2, cell.getRow());
         assertEquals(3, cell.getColumn());
     }
 
+    // Verifica che una nuova cella sia vuota.
     @Test
     void newCellIsEmpty() {
         assertTrue(cell.isEmpty());
         assertNull(cell.getConstruction());
     }
 
+    // Verifica che il piazzamento occupi la cella.
     @Test
     void placeConstructionFillsCell() {
         cell.placeConstruction(construction);
@@ -44,11 +48,13 @@ class CellTest {
         assertEquals(construction, cell.getConstruction());
     }
 
+    // Verifica che non sia possibile piazzare una costruzione nulla.
     @Test
     void placeConstructionWithNullThrowsException() {
         assertThrows(IllegalArgumentException.class, () -> cell.placeConstruction(null));
     }
 
+    // Verifica che non sia possibile piazzare una costruzione su una cella occupata.
     @Test
     void placeConstructionOnOccupiedCellThrowsException() {
         cell.placeConstruction(construction);
@@ -58,6 +64,7 @@ class CellTest {
         assertThrows(IllegalStateException.class, () -> cell.placeConstruction(anotherConstruction));
     }
 
+    // Verifica che la rimozione svuoti la cella e restituisca la costruzione rimossa.
     @Test
     void removeConstructionReturnsRemovedConstructionAndEmptiesCell() {
         cell.placeConstruction(construction);
@@ -68,6 +75,7 @@ class CellTest {
         assertTrue(cell.isEmpty());
     }
 
+    // Verifica che la rimozione da una cella vuota restituisca null.
     @Test
     void removeConstructionOnEmptyCellReturnsNull() {
         Construction removed = cell.removeConstruction();
@@ -75,11 +83,13 @@ class CellTest {
         assertNull(removed);
     }
 
+    // Verifica che il tick di una cella vuota restituisca false.
     @Test
     void updateOfOneTickOnEmptyCellReturnsFalse() {
         assertFalse(cell.updateOfOneTick());
     }
 
+    // Verifica che il tick della cella aggiorni la costruzione presente.
     @Test
     void updateOfOneTickCallsUpdateOnConstruction() {
         cell.placeConstruction(construction);
@@ -100,6 +110,7 @@ class CellTest {
         assertTrue(result);
     }
 
+    // Verifica che il tick restituisca false se la costruzione non deve essere rimossa.
     @Test
     void updateOfOneTickReturnsFalseWhenConstructionMustNotBeRemoved() {
         when(construction.mustBeRemoved()).thenReturn(false);

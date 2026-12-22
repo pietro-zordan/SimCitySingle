@@ -17,6 +17,7 @@ public class MissileAttack extends Event
     private int targetColumn;
     private boolean intercepted;
 
+    // Inizializza l'attacco e memorizza la griglia e il sistema di difesa.
     public MissileAttack(City city, Grid grid, MissileDefense missileDefense)
     {
         super(TICK_DURATION, city, 350);
@@ -26,12 +27,14 @@ public class MissileAttack extends Event
         launchNumber = 8; //8
     }
 
+    // Identifica l'evento come attacco missilistico.
     @Override
     public EventType getType()
     {
         return EventType.MISSILE_ATTACK;
     }
 
+    // Non applica ulteriori effetti durante il tick: l'impatto è già gestito da start().
     @Override
     public void updateOfOneTick()
     {
@@ -58,11 +61,13 @@ public class MissileAttack extends Event
         }
     }
 
+    // Restituisce la riga del bersaglio del missile.
     public int getTargetRow()
     {
         return targetRow;
     }
 
+    // Restituisce la colonna del bersaglio del missile.
     public int getTargetColumn()
     {
         return targetColumn;

@@ -17,16 +17,19 @@ class FireTest {
     private Fire fire;
 
     private static class TestBuilding extends Construction {
+        // Crea una costruzione utilizzata per simulare la propagazione dell'incendio.
         public TestBuilding() {
             super(10, 10, 100);
         }
 
+        // Restituisce il tipo della costruzione di prova.
         @Override
         public ConstructionType getType() {
             return ConstructionType.RESIDENTIAL;
         }
     }
 
+    // Prepara la griglia e l'evento incendio prima di ogni test.
     @BeforeEach
     void setUp() {
         grid = new Grid();
@@ -34,6 +37,7 @@ class FireTest {
         fire = new Fire(city, grid);
     }
 
+    // Verifica che un incendio non inizi senza celle incendiabili, anche quando la probabilità è soddisfatta.
     @Test
     void testCanStartFalseWithoutBurnableCellsEvenWithCorrectProbability() {
         fire.setProbability(12);
@@ -41,6 +45,7 @@ class FireTest {
         assertFalse(fire.canStart());
     }
 
+    // Verifica che l'incendio possa iniziare con celle incendiabili e probabilità soddisfatta.
     @Test
     void testCanStartTrueWithBurnableCellsAndCorrectProbability() {
         TestBuilding building = new TestBuilding();
@@ -51,6 +56,7 @@ class FireTest {
         assertTrue(fire.canStart());
     }
 
+    // Verifica che l'incendio non inizi se la probabilità non è soddisfatta.
     @Test
     void testCanStartFalseWithWrongProbabilityEvenWithBurnableCells() {
         TestBuilding building = new TestBuilding();
@@ -61,6 +67,7 @@ class FireTest {
         assertFalse(fire.canStart());
     }
 
+    // Verifica che una centrale nucleare protetta non prenda fuoco.
     @Test
     void protectedNuclearPlantCannotCatchFire() {
         NuclearPlant nuclearPlant = new NuclearPlant();
@@ -76,6 +83,7 @@ class FireTest {
         assertSame(nuclearPlant, grid.getCell(5, 5).getConstruction());
     }
 
+    // Verifica l'avvio e la propagazione dell'incendio.
     @Test
     void testStartAndFirePropagation() {
         TestBuilding building = new TestBuilding();

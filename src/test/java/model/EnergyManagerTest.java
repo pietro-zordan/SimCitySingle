@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class EnergyManagerTest
 {
+    // Verifica che un consumatore vicino venga collegato dopo il ripristino della rete.
     @Test
     void nearbyConsumerIsConnectedAfterRebuild()
     {
@@ -29,6 +30,7 @@ class EnergyManagerTest
         assertSame(powerPlant, residential.getConnectedPowerPlant());
     }
 
+    // Verifica che un consumatore fuori dall'area della centrale non venga collegato.
     @Test
     void consumerOutsideAreaIsNotConnected()
     {
@@ -47,6 +49,7 @@ class EnergyManagerTest
         assertFalse(residential.isPowerPlantConnected());
     }
 
+    // Verifica il rispetto della capacità energetica della centrale.
     @Test
     void powerPlantCapacityIsRespected()
     {
@@ -77,6 +80,7 @@ class EnergyManagerTest
         assertEquals(7000, grid.getTotalEnergyDemand());
     }
 
+    // Verifica il limite massimo di energia servibile restituito dalla griglia.
     @Test
     void maxEnergyServedIsAvailableFromGrid()
     {
@@ -85,6 +89,7 @@ class EnergyManagerTest
         assertEquals(24000, grid.getMaxEnergyServed());
     }
 
+    // Verifica che una centrale nucleare estenda la capacità della rete.
     @Test
     void nuclearPlantExtendsGridCapacity()
     {
@@ -97,6 +102,7 @@ class EnergyManagerTest
         assertEquals(34000, grid.getMaxEnergyServed());
     }
 
+    // Verifica che il limite della rete impedisca un nuovo consumatore.
     @Test
     void gridCapacityBlocksAnotherConsumer()
     {
@@ -114,6 +120,7 @@ class EnergyManagerTest
         assertTrue(grid.canSupportConstruction(new NuclearPlant()));
     }
 
+    // Verifica che la centrale nucleare possa estendere la rete anche con domanda oltre il limite.
     @Test
     void nuclearPlantCanExtendGridEvenIfDemandIsAlreadyOverTheLimit()
     {
@@ -128,6 +135,7 @@ class EnergyManagerTest
         assertTrue(grid.canSupportConstruction(new NuclearPlant()));
     }
 
+    // Verifica che la centrale nucleare diventi disponibile prima della saturazione della rete.
     @Test
     void nuclearPlantAppearsBeforeTheGridIsCompletelyFull()
     {
@@ -147,6 +155,7 @@ class EnergyManagerTest
         assertTrue(grid.shouldShowNuclearPlant());
     }
 
+    // Crea le industrie necessarie per le verifiche di capacità della rete.
     private List<Industrial> createIndustrials(Grid grid, int number)
     {
         List<Industrial> industrials = new ArrayList<>();

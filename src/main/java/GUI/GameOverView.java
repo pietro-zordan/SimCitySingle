@@ -12,6 +12,7 @@ public class GameOverView
 {
     private final VBox view;
 
+    // Crea la schermata di fine partita e collega i comandi di navigazione.
     public GameOverView(GameNavigation navigation)
     {
         if (navigation == null)
@@ -34,6 +35,7 @@ public class GameOverView
         restartButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Avvia una nuova partita.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -45,6 +47,7 @@ public class GameOverView
         exitButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Torna al menu principale.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -71,18 +74,21 @@ public class GameOverView
         view.setManaged(false);
     }
 
+    // Mostra la schermata di fine partita.
     public void show()
     {
         view.setManaged(true);
         view.setVisible(true);
     }
 
+    // Nasconde la schermata di fine partita.
     public void hide()
     {
         view.setVisible(false);
         view.setManaged(false);
     }
 
+    // Restituisce il contenitore grafico della schermata.
     public VBox getView()
     {
         return view;

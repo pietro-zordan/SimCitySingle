@@ -35,6 +35,7 @@ public final class MissileDefenseView
 
     private boolean missileDefenseOfferShown;
 
+    // Crea il pannello della difesa antimissile e registra il gestore delle notifiche.
     public MissileDefenseView(Controller controller, Consumer<String> toastHandler)
     {
         if (controller == null || toastHandler == null)
@@ -47,6 +48,7 @@ public final class MissileDefenseView
         configureMissileDefense();
     }
 
+    // Configura i controlli grafici per acquistare e riparare la difesa.
     private void configureMissileDefense()
     {
         missileDefenseButton.setMaxWidth(Double.MAX_VALUE);
@@ -73,6 +75,7 @@ public final class MissileDefenseView
         missileDefenseButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Apre il pannello della difesa antimissile.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -84,6 +87,7 @@ public final class MissileDefenseView
         confirmMissileDefenseButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Conferma l'azione di acquisto o riparazione selezionata.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -95,6 +99,7 @@ public final class MissileDefenseView
         refillMissileDefenseButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Conferma la riparazione completa della difesa antimissile.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -106,6 +111,7 @@ public final class MissileDefenseView
         cancelMissileDefenseButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Chiude il pannello senza effettuare acquisti.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -217,6 +223,7 @@ public final class MissileDefenseView
         }
     }
 
+    // Tenta la riparazione completa della difesa e comunica il risultato.
     private void applyFullMissileDefenseRepair()
     {
         int cost = controller.getMissileDefenseFullRepairCost();
@@ -232,6 +239,7 @@ public final class MissileDefenseView
         }
     }
 
+    // Aggiorna i controlli in base allo stato e alla disponibilità della difesa.
     public void refresh()
     {
         boolean purchased = controller.isMissileDefensePurchased();
@@ -272,16 +280,19 @@ public final class MissileDefenseView
         }
     }
 
+    // Restituisce il pulsante che apre il pannello della difesa.
     public Button getActionButton()
     {
         return missileDefenseButton;
     }
 
+    // Restituisce il contenitore grafico della difesa antimissile.
     public VBox getView()
     {
         return missileDefenseBox;
     }
 
+    // Restituisce i pulsanti del pannello.
     public List<Button> getButtons()
     {
         return List.of(missileDefenseButton, confirmMissileDefenseButton,

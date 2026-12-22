@@ -32,12 +32,14 @@ class SimulationTest {
 
     private Simulation simulation;
 
+    // Prepara gli oggetti della simulazione prima di ciascun test.
     @BeforeEach
     void setUp() {
         // Inizializza una simulazione a tick 0[cite: 33]
         simulation = new Simulation(city, grid);
     }
 
+    // Verifica che il cambio di politica venga rifiutato prima dell'intervallo previsto.
     @Test
     void testCanChangePolicy_TooEarly_ReturnsFalse() {
         // Al tick 0, non sono passati i 12 tick necessari (POLICY_CHANGE_INTERVAL)[cite: 33]
@@ -45,6 +47,7 @@ class SimulationTest {
         assertEquals(12, simulation.getTicksToPolicyChange());
     }
 
+    // Verifica che ogni demolizione torni disponibile dieci tick dopo l'utilizzo.
     @Test
     void demolitionCapacityReturnsTenTicksAfterEachUse() {
         when(grid.getNumberOfPoweredCC()).thenReturn(1);
@@ -71,6 +74,7 @@ class SimulationTest {
         assertEquals(2, bothReady.getAvailableRemovals());
     }
 
+    // Verifica la comparsa dell'invito al tick 500 e l'impossibilità di modificare la scelta.
     @Test
     void invitationStartsAtTick500AndChoiceCannotBeChanged() {
         Simulation before = new Simulation(city, grid, 499, 0);
@@ -128,6 +132,7 @@ class SimulationTest {
         assertTrue(nonMember.isEventActive());
     }
 
+    // Verifica che la loggia rimossa possa ricomparire al tick successivo.
     @Test
     void removedMasonicLodgeReturnsOnNextTick()
     {
@@ -151,6 +156,7 @@ class SimulationTest {
         assertInstanceOf(MasonicLodge.class, actualGrid.getCell(0, 1).getConstruction());
     }
 
+    // Verifica che la distruzione causata da un evento rimandi la ricomparsa della loggia al tick successivo.
     @Test
     void eventDestructionWaitsUntilFollowingTick()
     {
@@ -163,6 +169,7 @@ class SimulationTest {
         when(event.canStart()).thenReturn(true);
         doAnswer(new Answer<Void>()
         {
+            // Fornisce la risposta simulata utilizzata dal test.
             @Override
             public Void answer(InvocationOnMock invocation)
             {
@@ -179,6 +186,7 @@ class SimulationTest {
         assertInstanceOf(MasonicLodge.class, actualGrid.getCell(0, 1).getConstruction());
     }
 
+    // Verifica che la fine della partita impedisca di proseguire la simulazione.
     @Test
     void gameOverStopsTheSimulation()
     {
@@ -189,6 +197,7 @@ class SimulationTest {
         verify(city, never()).updateOfOneTick();
     }
 
+    // Verifica che il cambio di politica sia consentito dopo l'intervallo previsto.
     @Test
     void testCanChangePolicy_AfterInterval_ReturnsTrue() {
         // Creiamo una simulazione dove sono passati esattamente 12 tick dall'ultimo cambio[cite: 33]
@@ -198,6 +207,7 @@ class SimulationTest {
         assertEquals(0, advancedSimulation.getTicksToPolicyChange());
     }
 
+    // Verifica il cambio di politica quando è consentito.
     @Test
     void testChangePolicy_Success() {
         Simulation advancedSimulation = new Simulation(city, grid, 12, 0);
@@ -209,6 +219,7 @@ class SimulationTest {
         assertEquals(12, advancedSimulation.getLastPolicyChangeTick());
     }
 
+    // Verifica il rifiuto del cambio di politica quando non è consentito.
     @Test
     void testChangePolicy_Failure() {
         // Non si può cambiare policy prima dell'intervallo[cite: 33]
@@ -218,6 +229,7 @@ class SimulationTest {
         verify(city, never()).setPolicy(any());
     }
 
+    // Verifica l'avvio di un evento valido.
     @Test
     void testStartEvent_Success() {
         when(event.canStart()).thenReturn(true);
@@ -228,6 +240,7 @@ class SimulationTest {
         verify(event, times(1)).start();
     }
 
+    // Verifica che l'avanzamento del tick concluda l'evento quando raggiunge la durata prevista.
     @Test
     void testUpdateOfOneTick_WithActiveEvent_FinishesEvent() {
         // Configuriamo l'evento in modo che possa iniziare e poi finisca dopo 1 tick
@@ -248,6 +261,7 @@ class SimulationTest {
         assertEquals(1, simulation.getCurrentTick());
     }
 
+    // Verifica che le basi militari scontino soltanto l'acquisto della difesa.
     @Test
     void militaryBasesDiscountOnlyPurchase() {
         when(grid.getNumberOfMilitaryBases()).thenReturn(1, 3, 6, 8);
@@ -259,6 +273,7 @@ class SimulationTest {
         assertEquals(300, simulation.getMissileDefenseRepairCost());
     }
 
+    // Verifica che l'acquisto della difesa richieda il bilancio corrispondente al prezzo scontato.
     @Test
     void purchaseUsesDiscountedBudgetThreshold() {
         Simulation unlocked = new Simulation(city, grid, 198, 0);
@@ -272,6 +287,7 @@ class SimulationTest {
         assertEquals(3, unlocked.getMissileDefenseHitsRemaining());
     }
 
+    // Verifica che la riparazione completa addebiti ogni punto mancante senza sconto.
     @Test
     void fullRepairChargesEveryMissingHitWithoutDiscount() {
         when(grid.getNumberOfMilitaryBases()).thenReturn(8);

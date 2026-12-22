@@ -17,6 +17,7 @@ public class Earthquake extends Event{
 
     public static final int HAPPINESS_DECREASE_AMOUNT = 700;
 
+    // Inizializza il terremoto con la sua durata e la griglia interessata.
     public Earthquake(City city, Grid grid)
     {
         super(3, city,500 );
@@ -25,6 +26,7 @@ public class Earthquake extends Event{
         launchNumber = 25; //25;
     }
 
+    // Identifica l'evento come terremoto.
     @Override
     public EventType getType() {
         return EventType.EARTHQUAKE;
@@ -114,6 +116,7 @@ public class Earthquake extends Event{
         }
     }
 
+    // Sceglie la direzione della scossa, distrugge le costruzioni colpite e aggiorna le statistiche.
     @Override
     public void start() {
         getRandomDirection();
@@ -127,6 +130,7 @@ public class Earthquake extends Event{
         city.decreaseGlobalHappiness(HAPPINESS_DECREASE_AMOUNT);
     }
 
+    // Applica la perdita di felicità prevista a ogni tick del terremoto.
     @Override
     public void updateOfOneTick() {
         getHappinessImpact();

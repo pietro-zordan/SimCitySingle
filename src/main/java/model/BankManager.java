@@ -21,6 +21,7 @@ public class BankManager
     private int loanStartTick;
     private int remainingDebt;
 
+    // Inizializza il gestore dei prestiti della città.
     public BankManager(City city, Grid grid)
     {
         if (city == null)
@@ -43,6 +44,7 @@ public class BankManager
         checkLoanRepayment(currentTick);
     }
 
+    // Verifica se è stato raggiunto il tick di sblocco della banca.
     public boolean canPlaceBank(int currentTick)
     {
         return currentTick >= BANK_UNLOCK_TICK;
@@ -90,31 +92,37 @@ public class BankManager
         this.remainingDebt = remainingDebt;
     }
 
+    // Restituisce il tick dell'ultima richiesta di prestito.
     public int getLastLoanTick()
     {
         return lastLoanTick;
     }
 
+    // Indica se è attivo un prestito.
     public boolean isLoanActive()
     {
         return loanActive;
     }
 
+    // Restituisce l'importo del prestito registrato.
     public int getLoanAmount()
     {
         return loanAmount;
     }
 
+    // Restituisce il tick di inizio del prestito.
     public int getLoanStartTick()
     {
         return loanStartTick;
     }
 
+    // Restituisce il debito ancora da rimborsare.
     public int getRemainingDebt()
     {
         return remainingDebt;
     }
 
+    // Controlla la scadenza del prestito e gestisce il rimborso del debito.
     private void checkLoanRepayment(int currentTick)
     {
         // Dopo tre tick il prestito diventa debito da restituire.

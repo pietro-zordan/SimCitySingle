@@ -27,6 +27,7 @@ class ProgressManagerTest {
     @TempDir
     Path tempDirectory;
 
+    // Prepara gli oggetti necessari per ciascun test di salvataggio.
     @BeforeEach
     void setUp() {
         progressManager = new ProgressManager();
@@ -56,6 +57,7 @@ class ProgressManagerTest {
         assertEquals(5, loadedConstruction.getColumn());
     }
 
+    // Verifica che non sia possibile salvare dati nulli.
     @Test
     void saveRejectsNullProgress() {
         Path file = tempDirectory.resolve("progress.json");
@@ -99,6 +101,7 @@ class ProgressManagerTest {
         assertEquals(1800, loadedProgress.getBudget());
     }
 
+    // Verifica che la scelta relativa alla loggia sopravviva al salvataggio e al caricamento.
     @Test
     void invitationChoiceSurvivesSaveAndLoad() throws IOException {
         Controller controller = new Controller(new Grid(), new StandardPolicy(), 2000, 500, 0);
@@ -114,6 +117,7 @@ class ProgressManagerTest {
         assertFalse(loaded.isFreemasonryInvitationPending());
     }
 
+    // Verifica il ripristino di un invito alla loggia ancora in attesa di risposta.
     @Test
     void pendingInvitationSurvivesSaveAndLoad() throws IOException {
         Controller controller = new Controller(new Grid(), new StandardPolicy(), 2000, 500, 0);
@@ -126,6 +130,7 @@ class ProgressManagerTest {
         assertTrue(loaded.isFreemasonryInvitationPending());
     }
 
+    // Verifica che il salvataggio della partita venga rifiutato durante un evento attivo.
     @Test
     void saveGameRejectsActiveEvent()
     {
@@ -142,6 +147,7 @@ class ProgressManagerTest {
         assertFalse(Files.exists(file));
     }
 
+    // Verifica che il salvataggio rifiuti un controller nullo.
     @Test
     void saveGameRejectsNullController() {
         Path file = tempDirectory.resolve("save-game.json");

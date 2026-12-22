@@ -105,6 +105,7 @@ public class Tsunami extends Event{
         city.refreshStatistics();
     }
 
+    // Mantiene sospesa la generazione automatica dell'erba al termine dello tsunami.
     @Override
     public void end()
     {

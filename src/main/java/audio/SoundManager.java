@@ -35,6 +35,7 @@ public class SoundManager
     private final AudioClip defeatSound;
 
 
+    // Carica le risorse audio utilizzate durante la partita.
     public SoundManager()
     {
         achievementSound = loadClip("achievement.wav");
@@ -100,6 +101,7 @@ public class SoundManager
         saveGameSound.setVolume(0.78);
     }
 
+    // Carica un breve effetto sonoro dalle risorse del gioco.
     private AudioClip loadClip(String fileName)
     {
         URL url = getClass().getResource("/music-effects/" + fileName);
@@ -112,6 +114,7 @@ public class SoundManager
         return new AudioClip(url.toExternalForm());
     }
 
+    // Carica un riproduttore per un effetto sonoro di maggiore durata.
     private MediaPlayer loadPlayer(String fileName)
     {
         URL url = getClass().getResource("/music-effects/" + fileName);
@@ -124,6 +127,7 @@ public class SoundManager
         return new MediaPlayer(new Media(url.toExternalForm()));
     }
 
+    // Carica il primo file audio disponibile tra quelli indicati.
     private AudioClip loadFirstAvailableClip(String[] fileNames)
     {
         for (String fileName : fileNames)
@@ -139,11 +143,13 @@ public class SoundManager
         return null;
     }
 
+    // Riproduce il suono dello sblocco di un obiettivo.
     public void playAchievementSound()
     {
         achievementSound.play();
     }
 
+    // Riproduce il suono dell'avanzamento del tick senza sovrapporne copie.
     public void playTickAdvanceSound()
     {
         // Riavvia il brevissimo campione invece di sovrapporne molte copie.
@@ -151,6 +157,7 @@ public class SoundManager
         tickAdvanceSound.play();
     }
 
+    // Riavvia il suono del blackout.
     public void playBlackoutSound()
     {
         blackoutSound.stop();
@@ -178,22 +185,26 @@ public class SoundManager
         ufoHowlSound.stop();
     }
 
+    // Riproduce il suono della ricostruzione assicurativa.
     public void playInsuranceRebuildSound()
     {
         insuranceRebuildSound.stop();
         insuranceRebuildSound.play();
     }
 
+    // Riproduce il suono della demolizione.
     public void playDemolitionSound()
     {
         demolitionSound.play();
     }
 
+    // Riproduce il suono del piazzamento.
     public void playPlacementSound()
     {
         placementSound.play();
     }
 
+    // Riproduce il suono dell'espansione senza sovrapporlo a quello del piazzamento.
     public void playGridExpansionSound()
     {
         // Evita che il normale suono di piazzamento si sovrapponga
@@ -203,11 +214,13 @@ public class SoundManager
         gridExpansionSound.play();
     }
 
+    // Riproduce il suono del missile in volo.
     public void playMissileSound()
     {
         missileSound.play();
     }
 
+    // Avvia i due effetti sonori dell'incendio.
     public void playFireSound()
     {
         firePlayer.setVolume(1.0);
@@ -217,22 +230,26 @@ public class SoundManager
         fireCracklePlayer.play();
     }
 
+    // Interrompe entrambi gli effetti sonori dell'incendio.
     public void stopFireSound()
     {
         firePlayer.stop();
         fireCracklePlayer.stop();
     }
 
+    // Riproduce il suono dell'impatto del missile sulla griglia.
     public void playMissileGridImpactSound()
     {
         missileGridImpactSound.play();
     }
 
+    // Riproduce il suono dell'impatto contro lo scudo.
     public void playMissileShieldImpactSound()
     {
         missileShieldImpactSound.play();
     }
 
+    // Avvia il suono dello tsunami dall'inizio.
     public void playTsunamiSound()
     {
         // Riporta esplicitamente il player all'inizio: in questo modo
@@ -243,12 +260,14 @@ public class SoundManager
         tsunamiPlayer.play();
     }
 
+    // Interrompe il suono dello tsunami e riporta il riproduttore all'inizio.
     public void stopTsunamiSound()
     {
         tsunamiPlayer.stop();
         tsunamiPlayer.seek(Duration.ZERO);
     }
 
+    // Riproduce il boato nucleare interrompendo l'eventuale suono dell'impatto.
     public void playNuclearExplosionSound()
     {
         // Se la causa è un missile, il boato nucleare deve dominare
@@ -259,6 +278,7 @@ public class SoundManager
         nuclearExplosionSound.play();
     }
 
+    // Abbassa temporaneamente il volume degli eventi prolungati durante un'esplosione nucleare.
     public void duckLongEventSoundsForNuclearExplosion()
     {
         // MediaPlayer applica il volume anche alla riproduzione già in corso.
@@ -267,6 +287,7 @@ public class SoundManager
         fireCracklePlayer.setVolume(0.14);
     }
 
+    // Ripristina il volume degli effetti prolungati dopo l'esplosione nucleare.
     public void restoreLongEventSoundsAfterNuclearExplosion()
     {
         tsunamiPlayer.setVolume(1.0);
@@ -274,16 +295,19 @@ public class SoundManager
         fireCracklePlayer.setVolume(0.55);
     }
 
+    // Riproduce il suono del boom economico.
     public void playEconomicBoomSound()
     {
         economicBoomSound.play();
     }
 
+    // Riproduce il suono dell'attacco hacker.
     public void playHackerAttackSound()
     {
         hackerAttackSound.play();
     }
 
+    // Riproduce il suono della crisi energetica.
     public void playEnergyCrisisSound()
     {
         energyCrisisSound.play();
@@ -310,6 +334,7 @@ public class SoundManager
         saveGameSound.play();
     }
 
+    // Interrompe gli effetti sonori della partita.
     public void stopGameplaySounds()
     {
         achievementSound.stop();
@@ -335,17 +360,20 @@ public class SoundManager
         stopEarthquakeSound();
     }
 
+    // Riavvia il suono del terremoto.
     public void playEarthquakeSound()
     {
         earthquakeSound.stop();
         earthquakeSound.play();
     }
 
+    // Interrompe il suono del terremoto.
     public void stopEarthquakeSound()
     {
         earthquakeSound.stop();
     }
 
+    // Riproduce il suono della sconfitta se disponibile.
     public void playDefeatSound()
     {
         if (defeatSound != null)
@@ -354,6 +382,7 @@ public class SoundManager
         }
     }
 
+    // Controlla che l'indirizzo della risorsa audio sia valido.
     public void urlChecker(URL url)
     {
         if (url == null)

@@ -72,6 +72,7 @@ class ConstructionProgressTest {
         assertTrue(restoredConstruction.isTsunamiInsured());
     }
 
+    // Verifica il ripristino della protezione antincendio di una centrale nucleare.
     @Test
     void nuclearFireProtectionSurvivesSaveAndLoad()
     {
@@ -86,6 +87,7 @@ class ConstructionProgressTest {
         assertTrue(restoredPlant.isFireProtected());
     }
 
+    // Verifica il ripristino del tempo di attività di un gruppo terroristico.
     @Test
     void terroristicGroupLifetimeSurvivesSaveAndLoad()
     {

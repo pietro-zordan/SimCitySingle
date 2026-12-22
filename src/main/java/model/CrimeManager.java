@@ -247,14 +247,17 @@ public class CrimeManager {
         return removed;
     }
 
+    // Restituisce il numero di attività criminali rimosse durante l'ultimo aggiornamento.
     public int getRemovedCriminalActivities() {
         return removedCriminalActivities;
     }
 
+    // Restituisce il numero di gruppi terroristici rimossi durante l'ultimo aggiornamento.
     public int getRemovedTerroristicGroups() {
         return removedTerroristicGroups;
     }
 
+    // Restituisce il numero di gruppi terroristici rimossi dalle basi militari durante l'ultimo aggiornamento.
     public int getRemovedTerroristicGroupsByMilitary() {
         return removedTerroristicGroupsByMilitary;
     }

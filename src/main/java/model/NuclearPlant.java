@@ -33,21 +33,25 @@ public class NuclearPlant extends Construction {
         this.fireProtected = fireProtected;
     }
 
+    // Restituisce il contributo della centrale nucleare all'inquinamento.
     @Override
     public int getPollutionImpact() {
         return 900;
     }
 
+    // Restituisce l'impatto della centrale nucleare sulla felicità.
     @Override
     public int getHappinessImpact() {
         return -1500;
     }
 
+    // Restituisce il costo di manutenzione della centrale nucleare.
     public int getMaintenanceCost()
     {
         return 100;
     }
 
+    // Identifica la costruzione come centrale nucleare.
     @Override
     public ConstructionType getType() {
         return ConstructionType.NUCLEAR_PLANT;

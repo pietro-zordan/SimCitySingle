@@ -13,6 +13,7 @@ public final class RaEyeView
 {
     private final StackPane view = new StackPane();
 
+    // Carica l'immagine dell'occhio di Ra e prepara il suo contenitore.
     public RaEyeView()
     {
         Image eye = new Image(Objects.requireNonNull(
@@ -33,11 +34,13 @@ public final class RaEyeView
         view.managedProperty().bind(view.visibleProperty());
     }
 
+    // Restituisce il contenitore dell'icona.
     public StackPane getView()
     {
         return view;
     }
 
+    // Mostra l'icona soltanto se il giocatore ha accettato l'invito alla loggia.
     public void refresh(FreemasonryChoice choice)
     {
         view.setVisible(choice == FreemasonryChoice.ACCEPTED);

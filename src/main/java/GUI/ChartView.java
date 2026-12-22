@@ -65,6 +65,7 @@ public final class ChartView
         switchButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Passa al grafico della statistica successiva.
                     @Override
                     public void handle(ActionEvent event)
                     {

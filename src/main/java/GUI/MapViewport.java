@@ -52,6 +52,7 @@ public final class MapViewport
     private double zoom = 1.0;
     private Timeline zoomAnimation;
 
+    // Crea il contenitore della mappa con i controlli di zoom e scorrimento.
     public MapViewport(Node mapContent, double initialGridWidth, double initialGridHeight, boolean expanded)
     {
         if (mapContent == null)
@@ -94,6 +95,7 @@ public final class MapViewport
         // scalato, lo ScrollPane deve conoscere la nuova area scorrevole.
         zoomPane.scaleXProperty().addListener(new ChangeListener<Number>()
         {
+            // Aggiorna le dimensioni del contenitore quando cambia l'area visibile.
             @Override
             public void changed(ObservableValue<? extends Number> value, Number oldScale, Number newScale)
             {
@@ -131,6 +133,7 @@ public final class MapViewport
 
         zoomOutButton.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Riduce il livello di zoom.
             @Override
             public void handle(ActionEvent event)
             {
@@ -140,6 +143,7 @@ public final class MapViewport
 
         zoomInButton.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Aumenta il livello di zoom.
             @Override
             public void handle(ActionEvent event)
             {
@@ -149,6 +153,7 @@ public final class MapViewport
 
         fitGridButton.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Adatta lo zoom alla dimensione della griglia.
             @Override
             public void handle(ActionEvent event)
             {
@@ -158,6 +163,7 @@ public final class MapViewport
 
         scrollPane.addEventFilter(ScrollEvent.SCROLL, new EventHandler<ScrollEvent>()
         {
+            // Gestisce lo zoom tramite lo scorrimento del mouse quando la mappa è espansa.
             @Override
             public void handle(ScrollEvent event)
             {
@@ -218,10 +224,12 @@ public final class MapViewport
         updateZoomLabel();
     }
 
+    // Registra le scorciatoie da tastiera per controllare la mappa.
     public void installKeyboardShortcuts(Scene scene)
     {
         scene.addEventFilter(KeyEvent.KEY_TYPED, new EventHandler<KeyEvent>()
         {
+            // Gestisce le scorciatoie basate sui caratteri digitati.
             @Override
             public void handle(KeyEvent event)
             {
@@ -248,6 +256,7 @@ public final class MapViewport
 
         scene.addEventFilter(KeyEvent.KEY_PRESSED, new EventHandler<KeyEvent>()
         {
+            // Gestisce le scorciatoie basate sui tasti premuti.
             @Override
             public void handle(KeyEvent event)
             {
@@ -288,6 +297,7 @@ public final class MapViewport
         }
     }
 
+    // Aggiorna le dimensioni del contenitore della mappa espansa.
     private void updateMapHolderSize()
     {
         if (!expanded)
@@ -343,6 +353,7 @@ public final class MapViewport
         {
             Platform.runLater(new Runnable()
             {
+                // Riprova ad adattare la mappa quando il layout è disponibile.
                 @Override
                 public void run()
                 {
@@ -370,6 +381,7 @@ public final class MapViewport
 
         zoomAnimation.setOnFinished(new EventHandler<ActionEvent>()
         {
+            // Memorizza il livello di zoom raggiunto al termine dell'animazione.
             @Override
             public void handle(ActionEvent event)
             {
@@ -382,15 +394,18 @@ public final class MapViewport
         zoomAnimation.play();
     }
 
+    // Aggiorna l'etichetta con la percentuale di zoom.
     private void updateZoomLabel()
     {
         zoomLabel.setText(Math.round(zoom * 100) + "%");
     }
 
+    // Programma il centraggio della mappa sul thread grafico.
     private void centerMap()
     {
         Platform.runLater(new Runnable()
         {
+            // Imposta le barre di scorrimento al centro.
             @Override
             public void run()
             {
@@ -400,11 +415,13 @@ public final class MapViewport
         });
     }
 
+    // Restituisce il livello grafico dedicato agli effetti degli eventi.
     public StackPane getEventOverlay()
     {
         return eventOverlay;
     }
 
+    // Restituisce il contenitore grafico della mappa.
     public VBox getView()
     {
         return view;

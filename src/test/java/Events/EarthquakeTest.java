@@ -8,10 +8,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class EarthquakeTest
 {
+    // Crea un terremoto deterministico per verificare sempre la stessa linea.
     private Earthquake fixedEarthquake(City city, Grid grid, String direction)
     {
         return new Earthquake(city, grid)
         {
+            // Restituisce la direzione fissata dal test.
             @Override
             public String getRandomDirection()
             {
@@ -24,6 +26,7 @@ class EarthquakeTest
                 return selected;
             }
 
+            // Restituisce la cella iniziale fissata dal test.
             @Override
             public Cell getStartCell(Grid target)
             {
@@ -32,18 +35,21 @@ class EarthquakeTest
         };
     }
 
+    // Verifica che una scossa orizzontale distrugga soltanto la riga interessata su una griglia rettangolare.
     @Test
     void horizontalEarthquakeDestroysOnlyItsRowOnARectangularGrid()
     {
         verifyLine("horizontal", 20, 30, 2);
     }
 
+    // Verifica che una scossa verticale colpisca l'intera colonna su una griglia più alta che larga.
     @Test
     void verticalEarthquakeDestroysItsWholeColumnOnATallGrid()
     {
         verifyLine("vertical", 30, 20, 3);
     }
 
+    // Predispone la griglia e verifica quali costruzioni vengono distrutte dalla scossa.
     private void verifyLine(String direction, int rows, int columns, int line)
     {
         Grid grid = new Grid(rows, columns);
@@ -76,6 +82,7 @@ class EarthquakeTest
         }
     }
 
+    // Verifica le coordinate esposte alla GUI e il funzionamento della distruzione forzata.
     @Test
     void animationCoordinatesAreExposedThroughSimulationAndForcedDestructionStillWorks()
     {
@@ -83,6 +90,7 @@ class EarthquakeTest
         City city = new City(grid, new StandardPolicy());
         Construction protectedBuilding = new Park()
         {
+            // Rende la costruzione del test non rimovibile con una demolizione normale.
             @Override
             public boolean canBeRemoved() { return false; }
         };

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.*;
 
 class AchievementCheckerTest
 {
+    // Verifica che il piazzamento di una centrale nucleare sblocchi il relativo obiettivo.
     @Test
     void nuclearPlantPlacementUnlocksAchievement()
     {
@@ -22,6 +23,7 @@ class AchievementCheckerTest
         assertTrue(manager.isUnlocked(Achievement.FIRST_NUCLEAR_PLANT));
     }
 
+    // Verifica che una costruzione diversa non sblocchi l'obiettivo della centrale nucleare.
     @Test
     void otherConstructionDoesNotUnlockNuclearAchievement()
     {
@@ -34,6 +36,7 @@ class AchievementCheckerTest
         assertFalse(manager.isUnlocked(Achievement.FIRST_NUCLEAR_PLANT));
     }
 
+    // Verifica lo sblocco dell'obiettivo al raggiungimento di mille abitanti.
     @Test
     void thousandInhabitantsUnlocksAchievement()
     {
@@ -52,6 +55,7 @@ class AchievementCheckerTest
         assertTrue(manager.isUnlocked(Achievement.FIRST_1000_INHABITANTS));
     }
 
+    // Verifica che l'obiettivo della popolazione rimanga bloccato sotto la soglia.
     @Test
     void populationBelowThresholdDoesNotUnlockAchievement()
     {
@@ -70,6 +74,7 @@ class AchievementCheckerTest
         assertFalse(manager.isUnlocked(Achievement.FIRST_1000_INHABITANTS));
     }
 
+    // Verifica lo sblocco dell'obiettivo Metropolis dopo l'espansione.
     @Test
     void expandedGridUnlocksMetropolis()
     {
@@ -82,6 +87,7 @@ class AchievementCheckerTest
         assertTrue(manager.isUnlocked(Achievement.METROPOLIS));
     }
 
+    // Verifica che accettare l'invito alla loggia sblocchi l'obiettivo Illuminated.
     @Test
     void acceptingFreemasonryUnlocksIlluminated()
     {
@@ -94,6 +100,7 @@ class AchievementCheckerTest
         assertTrue(manager.isUnlocked(Achievement.ILLUMINATED));
     }
 
+    // Verifica che rifiutare l'invito non sblocchi Illuminated.
     @Test
     void decliningFreemasonryDoesNotUnlockIlluminated()
     {
@@ -108,6 +115,7 @@ class AchievementCheckerTest
 
 
 
+    // Verifica lo sblocco dell'obiettivo Not Today dopo l'intercettazione di un missile.
     @Test
     void interceptedMissileUnlocksNotToday()
     {
@@ -130,6 +138,7 @@ class AchievementCheckerTest
         assertTrue(manager.isUnlocked(Achievement.NOT_TODAY));
     }
 
+    // Verifica lo sblocco di Power Through dopo una crisi energetica superata.
     @Test
     void survivingEnergyCrisisUnlocksPowerThrough()
     {
@@ -156,6 +165,7 @@ class AchievementCheckerTest
         assertTrue(manager.isUnlocked(Achievement.POWER_THROUGH));
     }
 
+    // Verifica che una residenza rimasta senza abitanti impedisca lo sblocco di Power Through.
     @Test
     void residentialReachingZeroDuringEnergyCrisisBlocksPowerThrough()
     {

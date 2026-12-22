@@ -233,6 +233,7 @@ public class City
         recalculateStatistics();
     }
 
+    // Restituisce il costo complessivo di manutenzione della città.
     public int getMaintenance()
     {
         return maintenance;

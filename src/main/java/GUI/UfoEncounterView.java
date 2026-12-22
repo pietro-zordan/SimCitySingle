@@ -106,6 +106,7 @@ public final class UfoEncounterView
         flightDelay = new PauseTransition(Duration.millis(1950));
         flightDelay.setOnFinished(new EventHandler<ActionEvent>()
         {
+            // Avvia il volo dell'UFO al termine del ritardo previsto.
             @Override
             public void handle(ActionEvent event)
             {
@@ -155,6 +156,7 @@ public final class UfoEncounterView
         {
             private long firstFrame;
 
+            // Aggiorna la posizione e gli effetti dell'UFO a ogni fotogramma.
             @Override
             public void handle(long now)
             {
@@ -186,6 +188,7 @@ public final class UfoEncounterView
                     fadeOut.setInterpolator(Interpolator.EASE_BOTH);
                     fadeOut.setOnFinished(new EventHandler<ActionEvent>()
                     {
+                        // Nasconde il livello grafico al termine della dissolvenza.
                         @Override
                         public void handle(ActionEvent event)
                         {

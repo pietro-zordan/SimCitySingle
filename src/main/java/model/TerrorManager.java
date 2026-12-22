@@ -21,6 +21,7 @@ public class TerrorManager {
     private int happinessTwoTicksAgo;
     private int happinessThreeTicksAgo;
 
+    // Crea il gestore del terrorismo associandolo alla città e alla griglia.
     public TerrorManager(City city, Grid grid) {
         if (city == null) {
             throw new IllegalArgumentException("The city cannot be null");
@@ -90,6 +91,7 @@ public class TerrorManager {
         happinessOneTickAgo = currentHappiness;
     }
 
+    // Raccoglie tutte le costruzioni residenziali presenti nella città.
     public List<Residential> getAllResidentials() {
         List<Residential> residentials = new ArrayList<>();
 
@@ -102,6 +104,7 @@ public class TerrorManager {
         return residentials;
     }
 
+    // Applica le perdite di popolazione causate dai gruppi terroristici alle residenze.
     public void killPeople() {
         List<Residential> houses = getAllResidentials();
 
@@ -125,6 +128,7 @@ public class TerrorManager {
         city.refreshStatistics();
     }
 
+    // Cerca e rimuove dalla griglia la residenza indicata.
     private void removeResidential(Residential residential) {
         for (int row = 0; row < grid.getNumberOfRows(); row++) {
             for (int column = 0; column < grid.getNumberOfColumns(); column++) {
@@ -138,6 +142,7 @@ public class TerrorManager {
         }
     }
 
+    // Piazza un nuovo gruppo terroristico in una cella edificabile disponibile.
     public boolean placeTG() {
         List<Cell> cells = grid.getBuildableCells();
 
@@ -157,6 +162,7 @@ public class TerrorManager {
         return true;
     }
 
+    // Conta i gruppi terroristici presenti nella griglia.
     public int getNumOfTG() {
         int count = 0;
 
@@ -169,6 +175,7 @@ public class TerrorManager {
         return count;
     }
 
+    // Verifica il tempo di attesa, il limite dei gruppi e la disponibilità di celle edificabili.
     public boolean canPlaceTG() {
         return spawnCooldown == 0 && getNumOfTG() < MAX_GROUPS && grid.getBuildableCells().size() > 1;
     }

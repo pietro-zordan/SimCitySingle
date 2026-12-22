@@ -21,6 +21,7 @@ public final class AchievementsView
 {
     private final Scene scene;
 
+    // Crea la schermata degli obiettivi a partire dal loro stato di sblocco.
     public AchievementsView(AchievementManager manager, final Runnable onBack)
     {
         if (manager == null || onBack == null)
@@ -37,6 +38,7 @@ public final class AchievementsView
         );
         backButton.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Torna alla schermata precedente quando viene premuto il pulsante.
             @Override
             public void handle(ActionEvent event)
             {
@@ -100,6 +102,7 @@ public final class AchievementsView
         scene = new Scene(root, 800, 600);
     }
 
+    // Crea la scheda grafica di un obiettivo e ne mostra lo stato.
     private HBox createCard(Achievement achievement)
     {
         Label star = new Label("★");
@@ -131,6 +134,7 @@ public final class AchievementsView
         return card;
     }
 
+    // Restituisce la scena dedicata agli obiettivi.
     public Scene getScene()
     {
         return scene;

@@ -19,30 +19,36 @@ class EconomicBoomTest {
     private static class TestBoostableBuilding extends Construction implements EconomyBoostable {
         private double boost = 0.0;
 
+        // Crea un edificio di prova che registra il bonus economico ricevuto.
         public TestBoostableBuilding() {
             super(10, 10, 100);
         }
 
+        // Restituisce il tipo della costruzione di prova.
         @Override
         public ConstructionType getType() {
             return ConstructionType.COMMERCIAL;
         }
 
+        // Memorizza il bonus economico applicato all'edificio di prova.
         @Override
         public void applyEconomicBoost(double boost) {
             this.boost = boost;
         }
 
+        // Azzera il bonus dell'edificio di prova.
         @Override
         public void removeEconomicBoost() {
             this.boost = 0.0;
         }
 
+        // Restituisce il bonus registrato durante il test.
         public double getBoost() {
             return boost;
         }
     }
 
+    // Prepara gli oggetti necessari per ciascun test del boom economico.
     @BeforeEach
     void setUp() {
         grid = new Grid();
@@ -50,6 +56,7 @@ class EconomicBoomTest {
         economicBoom = new EconomicBoom(city, grid);
     }
 
+    // Verifica che il boom applichi il bonus economico all'inizio.
     @Test
     void testEconomicBoomStartAppliesBoost() {
         TestBoostableBuilding building = new TestBoostableBuilding();
@@ -61,6 +68,7 @@ class EconomicBoomTest {
         assertTrue(building.getBoost() >= 0.3 && building.getBoost() <= 0.8);
     }
 
+    // Verifica che il bonus venga rimosso alla fine del boom.
     @Test
     void testEconomicBoomEndRemovesBoost() {
         TestBoostableBuilding building = new TestBoostableBuilding();
@@ -74,6 +82,7 @@ class EconomicBoomTest {
         assertFalse(economicBoom.isBoosted(building));
     }
 
+    // Verifica che anche i nuovi edifici ricevano il bonus durante il boom.
     @Test
     void testUpdateOfOneTickBoostsNewBuildings() {
         economicBoom.start();

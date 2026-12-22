@@ -19,6 +19,7 @@ class AchievementProgressManagerTest
     @TempDir
     Path tempDirectory;
 
+    // Prepara il gestore dei salvataggi degli obiettivi prima di ciascun test.
     @BeforeEach
     void setUp()
     {

@@ -79,6 +79,7 @@ public class Commercial extends EconomicBuilding
         return ConstructionType.COMMERCIAL;
     }
 
+    // Restituisce il costo di manutenzione della costruzione commerciale.
     @Override
     public int getMaintenanceCost()
     {

@@ -59,6 +59,7 @@ public class Simulation{
         this(city, grid, currentTick, lastPolicyChangeTick, false);
     }
 
+    // Inizializza la simulazione con la città, la griglia, il tick e lo stato assicurativo indicati.
     public Simulation(City city, Grid grid, int currentTick, int lastPolicyChangeTick, boolean tsunamiInsuranceActive)
     {
         if (city == null)
@@ -101,6 +102,7 @@ public class Simulation{
         return passedTicks >= POLICY_CHANGE_INTERVAL;
     }
 
+    // Restituisce la scelta del giocatore relativa alla loggia.
     public FreemasonryChoice getFreemasonryChoice()
     {
         return freemasonryChoice;
@@ -112,11 +114,13 @@ public class Simulation{
         return mailbox;
     }
 
+    // Restituisce il tick in cui è stata rimossa la loggia.
     public int getMasonicLodgeRemovedTick()
     {
         return masonicLodgeRemovedTick;
     }
 
+    // Ripristina il tick di rimozione della loggia se compatibile con il tick corrente.
     public void restoreMasonicLodgeRemovedTick(int removedTick)
     {
         if (removedTick >= 0 && removedTick <= currentTick)
@@ -125,11 +129,13 @@ public class Simulation{
         }
     }
 
+    // Verifica se l'invito alla loggia è disponibile e non ha ancora ricevuto risposta.
     public boolean isFreemasonryInvitationPending()
     {
         return currentTick >= FREEMASONRY_INVITATION_TICK && freemasonryChoice == FreemasonryChoice.PENDING;
     }
 
+    // Registra una scelta valida relativa all'invito alla loggia.
     public boolean chooseFreemasonry(FreemasonryChoice choice)
     {
         if (!isFreemasonryInvitationPending() || choice == null || choice == FreemasonryChoice.PENDING)
@@ -142,6 +148,7 @@ public class Simulation{
         return true;
     }
 
+    // Ripristina la scelta relativa alla loggia e ne verifica il piazzamento.
     public void restoreFreemasonryChoice(FreemasonryChoice choice)
     {
         freemasonryChoice = choice == null ? FreemasonryChoice.PENDING : choice;
@@ -220,26 +227,31 @@ public class Simulation{
         return Math.max(0, remaining);
     }
 
+    // Verifica se la banca è disponibile al tick corrente.
     public boolean canPlaceBank()
     {
         return bankManager.canPlaceBank(currentTick);
     }
 
+    // Verifica se l'impresa di costruzione è stata sbloccata.
     public boolean canPlaceConstructionCompany()
     {
         return currentTick >= CC_UNLOCK_TICK;
     }
 
+    // Verifica che il tick di sblocco sia raggiunto e che esista una base militare.
     public boolean isMissileDefenseAvailable()
     {
         return currentTick >= MissileDefense.UNLOCK_TICK && grid.hasMilitaryBase();
     }
 
+    // Verifica se la difesa antimissile è disponibile e non ancora acquistata.
     public boolean canBuyMissileDefense()
     {
         return isMissileDefenseAvailable() && !missileDefense.isPurchased();
     }
 
+    // Tenta l'acquisto della difesa antimissile verificando disponibilità e bilancio.
     public boolean buyMissileDefense()
     {
         int cost = getMissileDefensePurchaseCost();
@@ -254,11 +266,13 @@ public class Simulation{
         return missileDefense.purchase();
     }
 
+    // Verifica se la difesa è stata acquistata e necessita di riparazione.
     public boolean canRepairMissileDefense()
     {
         return missileDefense.isPurchased() && missileDefense.getHitsRemaining() < MissileDefense.MAX_HITS;
     }
 
+    // Tenta una riparazione singola della difesa verificando il bilancio.
     public boolean repairMissileDefense()
     {
         if (!canRepairMissileDefense() || city.getBudget() < MissileDefense.REPAIR_COST)
@@ -271,6 +285,7 @@ public class Simulation{
         return missileDefense.repairOneHit();
     }
 
+    // Tenta il ripristino completo della difesa antimissile.
     public boolean repairMissileDefenseFully()
     {
         int cost = getMissileDefenseFullRepairCost();
@@ -285,16 +300,19 @@ public class Simulation{
         return missileDefense.repairAllHits();
     }
 
+    // Indica se la difesa antimissile è stata acquistata.
     public boolean isMissileDefensePurchased()
     {
         return missileDefense.isPurchased();
     }
 
+    // Indica se la difesa antimissile è operativa.
     public boolean isMissileDefenseActive()
     {
         return missileDefense.isActive();
     }
 
+    // Restituisce i punti di resistenza residui della difesa.
     public int getMissileDefenseHitsRemaining()
     {
         return missileDefense.getHitsRemaining();
@@ -313,6 +331,7 @@ public class Simulation{
         return Math.min(grid.getNumberOfMilitaryBases(), 6) * 5;
     }
 
+    // Restituisce il costo di una riparazione singola della difesa.
     public int getMissileDefenseRepairCost()
     {
         return MissileDefense.REPAIR_COST;
@@ -325,6 +344,7 @@ public class Simulation{
         return missingHits * MissileDefense.REPAIR_COST;
     }
 
+    // Ripristina lo stato di acquisto e resistenza della difesa antimissile.
     public void restoreMissileDefenseState(boolean purchased, int hitsRemaining)
     {
         missileDefense.restoreState(purchased, hitsRemaining);
@@ -461,6 +481,7 @@ public class Simulation{
         return false;
     }
 
+    // Indica se è stato rilevato un nuovo blackout durante il tick.
     public boolean didBlackoutOccurThisTick()
     {
         return blackoutOccurredThisTick;
@@ -512,42 +533,50 @@ public class Simulation{
         }
     }
 
+    // Restituisce l'importo massimo del prestito disponibile.
     public int getMaxLoanAmount()
     {
         return bankManager.getMaxLoanAmount();
     }
 
+    // Restituisce il tick dell'ultima richiesta di prestito.
     public int getLastLoanTick()
     {
         return bankManager.getLastLoanTick();
     }
 
+    // Indica se è attivo un prestito.
     public boolean isLoanActive()
     {
         return bankManager.isLoanActive();
     }
 
+    // Restituisce l'importo del prestito registrato.
     public int getLoanAmount()
     {
         return bankManager.getLoanAmount();
     }
 
+    // Restituisce il tick di inizio del prestito.
     public int getLoanStartTick()
     {
         return bankManager.getLoanStartTick();
     }
 
+    // Restituisce il debito residuo da rimborsare.
     public int getRemainingDebt()
     {
         return bankManager.getRemainingDebt();
     }
 
+    // Ripristina i dati del prestito e del debito da un salvataggio.
     public void restoreBankState(int lastLoanTick, boolean loanActive,
             int loanAmount, int loanStartTick, int remainingDebt)
     {
         bankManager.restoreState(lastLoanTick, loanActive, loanAmount, loanStartTick, remainingDebt);
     }
 
+    // Restituisce il limite massimo di energia servibile dalla rete.
     public int getMaxEnergyServed()
     {
         return grid.getMaxEnergyServed();
@@ -608,11 +637,13 @@ public class Simulation{
         return false;
     }
 
+    // Delega la richiesta del prestito al gestore bancario usando il tick corrente.
     public boolean requestLoan(int amount)
     {
         return bankManager.requestLoan(amount, currentTick);
     }
 
+    // Verifica se è possibile richiedere un prestito al tick corrente.
     public boolean canRequestLoan()
     {
         return bankManager.canRequestLoan(currentTick);
@@ -620,76 +651,91 @@ public class Simulation{
 
 
 
+    // Verifica la presenza di almeno una banca nella città.
     public boolean hasBanks()
     {
         return insuranceManager.hasBanks();
     }
 
+    // Verifica se è possibile acquistare o estendere la copertura contro lo tsunami.
     public boolean canBuyTsunamiInsurance()
     {
         return insuranceManager.canBuyTsunamiInsurance();
     }
 
+    // Delega al gestore assicurativo l'acquisto o l'estensione della copertura.
     public boolean buyTsunamiInsurance()
     {
         return insuranceManager.buyTsunamiInsurance();
     }
 
+    // Restituisce il costo attuale dell'assicurazione contro lo tsunami.
     public int getTsunamiInsuranceCost()
     {
         return insuranceManager.getTsunamiInsuranceCost();
     }
 
+    // Restituisce il numero di edifici ancora da assicurare contro lo tsunami.
     public int getTsunamiInsuranceBuildingCount()
     {
         return insuranceManager.getTsunamiInsuranceBuildingCount();
     }
 
+    // Restituisce la percentuale di sconto sull'assicurazione contro lo tsunami.
     public int getTsunamiInsuranceDiscountPercentage()
     {
         return insuranceManager.getBankDiscountPercentage();
     }
 
+    // Indica se l'assicurazione contro lo tsunami è stata attivata.
     public boolean isTsunamiInsuranceActive()
     {
         return insuranceManager.isTsunamiInsuranceActive();
     }
 
+    // Verifica se è possibile acquistare la protezione antincendio nucleare.
     public boolean canBuyNuclearFireProtection()
     {
         return insuranceManager.canBuyNuclearFireProtection();
     }
 
+    // Restituisce il costo attuale della protezione antincendio nucleare.
     public int getNuclearFireProtectionCost()
     {
         return insuranceManager.getNuclearFireProtectionCost();
     }
 
+    // Restituisce il numero di centrali nucleari ancora prive di protezione.
     public int getNuclearPlantsNeedingFireProtectionCount()
     {
         return insuranceManager.getNuclearPlantsNeedingFireProtectionCount();
     }
 
+    // Restituisce la percentuale di sconto sulla protezione antincendio nucleare.
     public int getNuclearFireProtectionDiscountPercentage()
     {
         return insuranceManager.getBankDiscountPercentage();
     }
 
+    // Delega l'acquisto della protezione nucleare al gestore assicurativo.
     public boolean buyNuclearFireProtection()
     {
         return insuranceManager.buyNuclearFireProtection();
     }
 
+    // Avvia la ricostruzione degli edifici assicurati contro lo tsunami.
     public void startTsunamiReconstruction()
     {
         insuranceManager.startTsunamiReconstruction();
     }
 
+    // Indica se un edificio assicurato è stato ricostruito durante il tick.
     public boolean wasTsunamiReconstructionRestoredThisTick()
     {
         return insuranceManager.wasReconstructionRestoredThisTick();
     }
 
+    // Indica se la ricostruzione assicurativa è terminata durante il tick.
     public boolean wasTsunamiReconstructionCompletedThisTick()
     {
         return insuranceManager.wasReconstructionCompletedThisTick();
@@ -701,11 +747,13 @@ public class Simulation{
         return insuranceManager.getPendingReconstructions();
     }
 
+    // Restituisce la direzione dello tsunami associato alla ricostruzione.
     public String getTsunamiReconstructionDirection()
     {
         return insuranceManager.getReconstructionDirection();
     }
 
+    // Ripristina lo stato della ricostruzione assicurativa salvata.
     public void restoreTsunamiReconstruction(List<ReconstructionEntry> entries, String direction)
     {
         insuranceManager.restorePendingReconstruction(entries, direction);
@@ -733,6 +781,7 @@ public class Simulation{
         return Math.max(0, freeSlots);
     }
 
+    // Verifica se il giocatore dispone ancora di almeno una demolizione.
     public boolean canRemoveConstruction()
     {
         return getAvailableRemovals() > 0;
@@ -756,6 +805,7 @@ public class Simulation{
         return null;
     }
 
+    // Restituisce l'indice della linea colpita dal terremoto attivo, oppure -1.
     public int getActiveEarthquakeLineIndex()
     {
         if (activeEvent instanceof Earthquake)
@@ -790,6 +840,7 @@ public class Simulation{
         return 0;
     }
 
+    // Restituisce la riga del bersaglio del missile attivo, oppure -1.
     public int getActiveMissileTargetRow()
     {
         if (activeEvent instanceof MissileAttack)
@@ -802,6 +853,7 @@ public class Simulation{
         return -1;
     }
 
+    // Restituisce la colonna del bersaglio del missile attivo, oppure -1.
     public int getActiveMissileTargetColumn()
     {
         if (activeEvent instanceof MissileAttack)
@@ -814,6 +866,7 @@ public class Simulation{
         return -1;
     }
 
+    // Indica se il missile dell'evento attivo è stato intercettato.
     public boolean isActiveMissileIntercepted()
     {
         if (activeEvent instanceof MissileAttack)
@@ -843,36 +896,43 @@ public class Simulation{
         return null;
     }
 
+    // Indica se il gestore della bancarotta ha decretato la fine della partita.
     public boolean isGameOver()
     {
         return bankruptcyManager.isBankrupt();
     }
 
+    // Restituisce il numero di tick trascorsi in condizioni economiche critiche.
     public int getCriticalTicks()
     {
         return bankruptcyManager.getCriticalTicks();
     }
 
+    // Ripristina il conteggio dei tick in condizioni economiche critiche.
     public void restoreBankruptcyState(int criticalTicks)
     {
         bankruptcyManager.restoreCriticalTicks(criticalTicks);
     }
 
+    // Restituisce il numero di attività criminali rimosse durante il tick.
     public int getRemovedCriminalActivities()
     {
         return removedCriminalActivities;
     }
 
+    // Restituisce il numero di gruppi terroristici rimossi durante il tick.
     public int getRemovedTerroristicGroups()
     {
         return removedTerroristicGroups;
     }
 
+    // Restituisce il numero di gruppi terroristici rimossi dalle basi militari durante il tick.
     public int getRemovedTerroristicGroupsByMilitary()
     {
         return crimeManager.getRemovedTerroristicGroupsByMilitary();
     }
 
+    // Indica se è comparso un nuovo gruppo terroristico durante il tick.
     public boolean wasTerroristicGroupCreated()
     {
         return terroristicGroupCreated;

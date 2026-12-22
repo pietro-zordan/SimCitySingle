@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TerrorManagerTest
 {
+    // Verifica la perdita di popolazione causata dall'attività terroristica.
     @Test
     void terroristAttackReducesPopulation()
     {
@@ -29,6 +30,7 @@ class TerrorManagerTest
         assertEquals(15, city.getGlobalPopulation());
     }
 
+    // Verifica la rimozione di una residenza rimasta senza abitanti.
     @Test
     void terroristAttackRemovesEmptyResidential()
     {
@@ -49,6 +51,7 @@ class TerrorManagerTest
         assertEquals(0, city.getGlobalPopulation());
     }
 
+    // Verifica la comparsa di un gruppo dopo un calo di felicità di 1200 in un solo tick.
     @Test
     void terroristGroupAppearsAfterHappinessDropsBy1200InOneTick()
     {
@@ -64,6 +67,7 @@ class TerrorManagerTest
         assertEquals(1, terrorManager.getNumOfTG());
     }
 
+    // Verifica la comparsa di un gruppo dopo un calo di felicità di 1200 nell'arco di tre tick.
     @Test
     void terroristGroupAppearsAfterHappinessDropsBy1200WithinThreeTicks()
     {
@@ -85,6 +89,7 @@ class TerrorManagerTest
         assertEquals(1, terrorManager.getNumOfTG());
     }
 
+    // Verifica che la comparsa di un gruppo sia possibile anche con bilancio negativo.
     @Test
     void terrorSpawnWorksWithNegativeBudget()
     {

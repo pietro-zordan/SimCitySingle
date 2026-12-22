@@ -61,18 +61,21 @@ public class Progress
             pendingTsunamiReconstructions;
     private String tsunamiReconstructionDirection;
 
+    // Crea i dati di salvataggio con l'assicurazione inizialmente disattivata.
     public Progress(int currentTick, int lastPolicyChangeTick,
             int budget, PolicyType policyType, List<ConstructionProgress> constructions)
     {
         this(currentTick, lastPolicyChangeTick, budget, policyType, constructions, false);
     }
 
+    // Crea i dati di salvataggio includendo lo stato dell'assicurazione.
     public Progress(int currentTick, int lastPolicyChangeTick,
             int budget, PolicyType policyType, List<ConstructionProgress> constructions, boolean tsunamiInsuranceActive)
     {
         this(currentTick, lastPolicyChangeTick, budget, policyType, constructions, tsunamiInsuranceActive, null, null);
     }
 
+    // Memorizza lo stato della partita, delle costruzioni e della ricostruzione assicurativa.
     public Progress(int currentTick, int lastPolicyChangeTick,
             int budget, PolicyType policyType, List<ConstructionProgress> constructions, boolean tsunamiInsuranceActive,
             List<ConstructionProgress> pendingTsunamiReconstructions, String tsunamiReconstructionDirection)
@@ -159,41 +162,49 @@ public class Progress
         return progress;
     }
 
+    // Restituisce il tick della partita salvata.
     public int getCurrentTick()
     {
         return currentTick;
     }
 
+    // Restituisce il tick dell'ultimo cambio di politica.
     public int getLastPolicyChangeTick()
     {
         return lastPolicyChangeTick;
     }
 
+    // Restituisce il bilancio salvato.
     public int getBudget()
     {
         return budget;
     }
 
+    // Restituisce il numero di tick trascorsi in condizioni economiche critiche.
     public int getCriticalTicks()
     {
         return criticalTicks;
     }
 
+    // Restituisce la scelta relativa alla loggia, usando PENDING se assente nel salvataggio.
     public FreemasonryChoice getFreemasonryChoice()
     {
         return freemasonryChoice == null ? FreemasonryChoice.PENDING : freemasonryChoice;
     }
 
+    // Restituisce il tipo di politica attiva nel salvataggio.
     public PolicyType getPolicyType()
     {
         return policyType;
     }
 
+    // Restituisce i dati delle costruzioni salvate.
     public List<ConstructionProgress> getConstructions()
     {
         return constructions;
     }
 
+    // Indica se l'assicurazione contro lo tsunami era attiva.
     public boolean isTsunamiInsuranceActive()
     {
         return tsunamiInsuranceActive;
@@ -205,6 +216,7 @@ public class Progress
         return pendingTsunamiReconstructions;
     }
 
+    // Restituisce la direzione dello tsunami associato alla ricostruzione salvata.
     public String getTsunamiReconstructionDirection()
     {
         return tsunamiReconstructionDirection;

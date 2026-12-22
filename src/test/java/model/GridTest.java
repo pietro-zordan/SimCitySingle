@@ -30,6 +30,7 @@ class GridTest {
     @Mock
     private Construction building; // costruzione generica non-model.Road, non-model.PowerPlant
 
+    // Inizializza la griglia e gli oggetti di prova prima di ciascun test.
     @BeforeEach
     void setUp() {
         grid = new Grid();
@@ -47,6 +48,7 @@ class GridTest {
         assertTrue(grid.isInside(10, 5));
     }
 
+    // Verifica che le coordinate esterne alla griglia siano rifiutate.
     @Test
     void isInsideReturnsFalseForCellsOutsideTheGrid() {
         assertFalse(grid.isInside(-1, 0));
@@ -57,6 +59,7 @@ class GridTest {
 
     // ---------- getCell ----------
 
+    // Verifica che la cella restituita abbia le coordinate richieste.
     @Test
     void getCellReturnsCellWithCorrectCoordinates() {
         // prende una cella si assicura che colonna e riga di piazzamento siano corretti
@@ -69,12 +72,14 @@ class GridTest {
 
     // ---------- placeConstruction ----------
 
+    // Verifica che il piazzamento fuori dalla griglia generi un'eccezione.
     @Test
     void placeConstructionOutsideGridThrowsException() {
         //controlla presenza eccezione per piazzamento fuori dalla griglia
         assertThrows(IllegalArgumentException.class, () -> grid.placeConstruction(road, -1, 0));
     }
 
+    // Verifica che il piazzamento su una cella occupata generi un'eccezione.
     @Test
     void placeConstructionOnOccupiedCellThrowsException() {
         //controlla eccezione se piazzamento su celle già occupate
@@ -83,6 +88,7 @@ class GridTest {
         assertThrows(IllegalStateException.class, () -> grid.placeConstruction(anotherRoad, 0, 0));
     }
 
+    // Verifica che la prima strada possa essere piazzata senza strade adiacenti.
     @Test
     void placeFirstRoadSucceedsWithoutAdjacentRoad() {
         //controlla che la prima strada sia piazzabile
@@ -94,6 +100,7 @@ class GridTest {
         verify(road).initializeAfterPlacement(grid, 5, 5);
     }
 
+    // Verifica che una seconda strada non adiacente venga rifiutata.
     @Test
     void placeSecondRoadNotAdjacentToExistingRoadThrowsException() {
         //controlla lancio eccezione se strade non vicine
@@ -102,6 +109,7 @@ class GridTest {
         assertThrows(IllegalStateException.class, () -> grid.placeConstruction(anotherRoad, 15, 15));
     }
 
+    // Verifica che una seconda strada adiacente venga accettata.
     @Test
     void placeSecondRoadAdjacentToExistingRoadSucceeds() {
         //controlla che il piazzamento di una strada vicino ad un altra strada abbia successo
@@ -114,12 +122,14 @@ class GridTest {
         assertEquals(anotherRoad, cell.getConstruction());
     }
 
+    // Verifica che un edificio non possa essere piazzato senza una strada adiacente.
     @Test
     void placeNonRoadConstructionWithoutAdjacentRoadThrowsException() {
         //costruzioni non adiacenti alla strada non possono essere costruite
         assertThrows(IllegalStateException.class, () -> grid.placeConstruction(building, 5, 5));
     }
 
+    // Verifica il piazzamento e il collegamento stradale di un edificio adiacente a una strada.
     @Test
     void placeNonRoadConstructionAdjacentToRoadSucceedsAndConnectsToRoad() {
         //costruzioni adiacenti alla strada devono avere successo
@@ -136,17 +146,20 @@ class GridTest {
 
     // ---------- removeConstruction ----------
 
+    // Verifica che la rimozione fuori dalla griglia generi un'eccezione.
     @Test
     void removeConstructionOutsideGridThrowsException() {
         //deve lanciare eccezione se provi a rimuovere qualcosa fuori dalla griglia
         assertThrows(IllegalArgumentException.class, () -> grid.removeConstruction(-1, 0));
     }
 
+    // Verifica che rimuovere da una cella vuota non produca effetti.
     @Test
     void removeConstructionOnEmptyCellDoesNothing() {
         assertDoesNotThrow(() -> grid.removeConstruction(0, 0));
     }
 
+    // Verifica che la rimozione di una strada generi un'eccezione.
     @Test
     void removeRoadThrowsException() {
         grid.placeConstruction(road, 5, 5);
@@ -154,6 +167,7 @@ class GridTest {
         assertThrows(IllegalStateException.class, () -> grid.removeConstruction(5, 5));
     }
 
+    // Verifica il rifiuto della rimozione di una costruzione non rimovibile.
     @Test
     void removeConstructionThatCannotBeRemovedThrowsException() {
         grid.placeConstruction(road, 5, 5);
@@ -161,6 +175,7 @@ class GridTest {
         assertThrows(IllegalStateException.class, () -> grid.removeConstruction(5, 5));
     }
 
+    // Verifica la preparazione alla rimozione di una centrale e lo svuotamento della cella.
     @Test
     void removePowerPlantPreparesRemovalAndEmptiesCell() {
         //Rimuovere le centrali deve chiamare il metodo disconnecAll
@@ -175,6 +190,7 @@ class GridTest {
         assertTrue(grid.getCell(5, 6).isEmpty());
     }
 
+    // Verifica la preparazione alla rimozione di un edificio e lo svuotamento della cella.
     @Test
     void removeConstructionPreparesBuildingAndEmptiesCell() {
         when(building.canBeRemoved()).thenReturn(true);
@@ -190,6 +206,7 @@ class GridTest {
 
     // ---------- hasAdjacentRoad ----------
 
+    // Verifica il riconoscimento di una strada adiacente.
     @Test
     void hasAdjacentRoadReturnsTrueWhenNeighborIsRoad() {
         grid.placeConstruction(road, 5, 5);
@@ -198,6 +215,7 @@ class GridTest {
         assertTrue(grid.hasAdjacentRoad(neighbor));
     }
 
+    // Verifica che l'assenza di strade adiacenti restituisca false.
     @Test
     void hasAdjacentRoadReturnsFalseWhenNoNeighborIsRoad() {
         Cell cell = grid.getCell(10, 10);
@@ -206,11 +224,13 @@ class GridTest {
 
     // ---------- hasAnyRoad ----------
 
+    // Verifica che una griglia vuota non contenga strade.
     @Test
     void hasAnyRoadReturnsFalseWhenGridIsEmpty() {
         assertFalse(grid.hasAnyRoad());
     }
 
+    // Verifica che la presenza di una strada venga riconosciuta.
     @Test
     void hasAnyRoadReturnsTrueAfterPlacingARoad() {
         grid.placeConstruction(road, 5, 5);
@@ -219,6 +239,7 @@ class GridTest {
 
     // ---------- updateRoadConnections ----------
 
+    // Verifica l'aggiornamento dei collegamenti delle costruzioni adiacenti alle strade.
     @Test
     void updateRoadConnectionsSetsTrueForConstructionsAdjacentToRoad() {
         grid.placeConstruction(road, 5, 5);
@@ -231,6 +252,7 @@ class GridTest {
 
     // ---------- updateOfOneTick ----------
 
+    // Verifica l'aggiornamento delle centrali e la loro eventuale rimozione durante il tick.
     @Test
     void updateOfOneTickUpdatesPowerPlantAndRemovesItIfNecessary() {
         when(powerPlant.canBeRemoved()).thenReturn(true);
@@ -248,6 +270,7 @@ class GridTest {
         assertTrue(grid.getCell(5, 6).isEmpty());
     }
 
+    // Verifica l'aggiornamento e l'eventuale rimozione delle altre costruzioni durante il tick.
     @Test
     void updateOfOneTickUpdatesOtherConstructionAndRemovesItIfNecessary() {
         lenient().when(building.canBeRemoved()).thenReturn(true);
@@ -263,6 +286,7 @@ class GridTest {
         assertTrue(grid.getCell(5, 6).isEmpty());
     }
 
+    // Verifica che un edificio da mantenere non venga rimosso durante il tick.
     @Test
     void updateOfOneTickDoesNotRemoveConstructionThatMustNotBeRemoved() {
         grid.placeConstruction(road, 5, 5);
@@ -277,6 +301,7 @@ class GridTest {
 
     // ---------- getAllPowerPlants ----------
 
+    // Verifica che la lista delle centrali sia vuota se non ne sono presenti.
     @Test
     void getAllPowerPlantsReturnsEmptyListWhenNoneArePlaced() {
         //metodo deve ritornare vuoto se non ci sono centrali elettriche sulla griglia
@@ -284,6 +309,7 @@ class GridTest {
         assertTrue(powerPlants.isEmpty());
     }
 
+    // Verifica che la lista delle centrali contenga solo quelle piazzate.
     @Test
     void getAllPowerPlantsReturnsOnlyPlacedPowerPlants() {
         grid.placeConstruction(road, 5, 5);
@@ -298,16 +324,19 @@ class GridTest {
 
     // ---------- getNumberOfRows / getNumberOfColumns ----------
 
+    // Verifica il numero iniziale di righe della griglia.
     @Test
     void getNumberOfRowsReturns20() {
         assertEquals(20, grid.getNumberOfRows());
     }
 
+    // Verifica il numero iniziale di colonne della griglia.
     @Test
     void getNumberOfColumnsReturns20() {
         assertEquals(20, grid.getNumberOfColumns());
     }
 
+    // Verifica che la griglia non si espanda oltre trenta righe e trenta colonne.
     @Test
     void gridStopsAtThirtyByThirty()
     {
@@ -326,11 +355,13 @@ class GridTest {
 
     // ---------- countBuildableCells ----------
 
+    // Verifica che senza strade non ci siano celle edificabili.
     @Test
     void countBuildableCellsIsZeroWhenNoRoadIsPlaced() {
         assertEquals(0, grid.countBuildableCells());
     }
 
+    // Verifica il conteggio delle celle vuote adiacenti alle strade.
     @Test
     void countBuildableCellsCountsEmptyCellsAdjacentToRoads() {
         // Una singola strada in mezzo alla griglia ha 4 celle vuote adiacenti
@@ -339,6 +370,7 @@ class GridTest {
         assertEquals(4, grid.countBuildableCells());
     }
 
+    // Verifica che la generazione automatica dell'erba sia disattivata.
     @Test
     void automaticGrassGenerationIsDisabled()
     {
@@ -353,6 +385,7 @@ class GridTest {
         assertTrue(localGrid.getCell(10, 10).isEmpty());
     }
 
+    // Verifica che la generazione dell'erba funzioni solo se abilitata esplicitamente.
     @Test
     void grassGeneratorWorksOnlyWhenExplicitlyEnabled()
     {
@@ -368,6 +401,7 @@ class GridTest {
         assertInstanceOf(Grass.class, localGrid.getCell(10, 10).getConstruction());
     }
 
+    // Verifica che la criminalità non trasformi in erba un'area ancora raggiungibile.
     @Test
     void criminalActivityDoesNotTurnReachableAreaIntoGrass()
     {
@@ -404,16 +438,19 @@ class GridTest {
 
     // ---------- restoreConstruction ----------
 
+    // Verifica che non sia possibile ripristinare una costruzione nulla.
     @Test
     void restoreConstructionWithNullThrowsException() {
         assertThrows(IllegalArgumentException.class, () -> grid.restoreConstruction(null, 0, 0));
     }
 
+    // Verifica che il ripristino fuori dalla griglia generi un'eccezione.
     @Test
     void restoreConstructionOutsideGridThrowsException() {
         assertThrows(IllegalArgumentException.class, () -> grid.restoreConstruction(road, -1, 0));
     }
 
+    // Verifica che due costruzioni salvate non possano occupare la stessa cella.
     @Test
     void restoreConstructionOnOccupiedCellThrowsException() {
         grid.placeConstruction(road, 5, 5);
@@ -421,6 +458,7 @@ class GridTest {
         assertThrows(IllegalStateException.class, () -> grid.restoreConstruction(anotherRoad, 5, 5));
     }
 
+    // Verifica il piazzamento e l'inizializzazione della costruzione ripristinata.
     @Test
     void restoreConstructionPlacesConstructionAndInitializesIt() {
         grid.restoreConstruction(building, 8, 8);
@@ -433,6 +471,7 @@ class GridTest {
 
     // ---------- rebuildConnectionsAfterLoad ----------
 
+    // Verifica il ripristino dei collegamenti stradali ed energetici dopo il caricamento.
     @Test
     void rebuildConnectionsAfterLoadUpdatesRoadsAndEnergyConnections()
     {

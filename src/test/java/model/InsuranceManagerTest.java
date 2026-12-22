@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class InsuranceManagerTest
 {
+    // Verifica che le nuove costruzioni richiedano un'estensione manuale dell'assicurazione.
     @Test
     void newBuildingRequiresManualInsuranceExtension()
     {
@@ -55,6 +56,7 @@ class InsuranceManagerTest
         assertFalse(insuranceManager.canBuyTsunamiInsurance());
     }
 
+    // Verifica la ricostruzione degli edifici assicurati e il blocco temporaneo dell'area.
     @Test
     void insuredDamageIsRebuiltAndAreaStaysBlocked()
     {
@@ -93,6 +95,7 @@ class InsuranceManagerTest
         assertDoesNotThrow(() -> grid.placeConstruction(new Road(), 2, 5));
     }
 
+    // Verifica che un nuovo edificio non assicurato non venga ricostruito.
     @Test
     void uninsuredNewBuildingIsNotRebuilt()
     {
@@ -124,6 +127,7 @@ class InsuranceManagerTest
 
         assertNull(grid.getCell(1, 10).getConstruction());
     }
+    // Verifica il costo scontato della protezione nucleare e la sua applicazione alle centrali.
     @Test
     void nuclearFireProtectionUsesBankDiscountAndProtectsPlants()
     {

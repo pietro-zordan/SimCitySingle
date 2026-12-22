@@ -62,6 +62,7 @@ public final class GameView implements GameObserver
     private final ExecutorService tickExecutor =
             Executors.newSingleThreadExecutor(new ThreadFactory()
             {
+                // Crea il thread in background dedicato all'avanzamento dei tick.
                 @Override
                 public Thread newThread(Runnable runnable)
                 {
@@ -135,6 +136,7 @@ public final class GameView implements GameObserver
 
         loanView = new LoanView(controller, new Consumer<String>()
         {
+            // Mostra i messaggi del pannello di difesa come notifiche temporanee.
             @Override
             public void accept(String message)
             {
@@ -147,6 +149,7 @@ public final class GameView implements GameObserver
         missileDefenseView = new MissileDefenseView(controller,
                 new Consumer<String>()
                 {
+                    // Mostra i messaggi ricevuti come notifiche temporanee.
                     @Override
                     public void accept(String message)
                     {
@@ -158,6 +161,7 @@ public final class GameView implements GameObserver
         gridView = new GridView(controller,
                 new Consumer<String>()
                 {
+                    // Mostra gli esiti delle interazioni con la griglia.
                     @Override
                     public void accept(String message)
                     {
@@ -166,6 +170,7 @@ public final class GameView implements GameObserver
                 },
                 new Runnable()
                 {
+                    // Riproduce il suono della demolizione.
                     @Override
                     public void run()
                     {
@@ -174,6 +179,7 @@ public final class GameView implements GameObserver
                 },
                 new Runnable()
                 {
+                    // Riproduce il suono del piazzamento.
                     @Override
                     public void run()
                     {
@@ -182,6 +188,7 @@ public final class GameView implements GameObserver
                 },
                 new Runnable()
                 {
+                    // Riproduce il suono dell'espansione della griglia.
                     @Override
                     public void run()
                     {
@@ -198,6 +205,7 @@ public final class GameView implements GameObserver
         constructionToolbarView = new ConstructionToolbarView(controller,
                         new Consumer<ConstructionType>()
                         {
+                            // Comunica alla griglia il tipo di costruzione selezionato.
                             @Override
                             public void accept(ConstructionType type)
                             {
@@ -213,6 +221,7 @@ public final class GameView implements GameObserver
         invitationView = new FreemasonryInvitationView(
                 new Consumer<FreemasonryChoice>()
                 {
+                    // Registra la scelta relativa alla loggia e aggiorna la relativa icona.
                     @Override
                     public void accept(FreemasonryChoice choice)
                     {
@@ -224,6 +233,7 @@ public final class GameView implements GameObserver
                 },
                 new Runnable()
                 {
+                    // Ripristina l'interattività della schermata dopo la chiusura dell'invito, salvo fine partita.
                     @Override
                     public void run()
                     {
@@ -257,6 +267,7 @@ public final class GameView implements GameObserver
         toastHidePause.setOnFinished(
                 new EventHandler<ActionEvent>()
                 {
+                    // Nasconde la notifica temporanea alla scadenza.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -275,6 +286,7 @@ public final class GameView implements GameObserver
         nextTurnButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Avvia l'elaborazione del prossimo tick in background.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -297,6 +309,7 @@ public final class GameView implements GameObserver
 
         Task<Boolean> tickTask = new Task<Boolean>()
         {
+            // Fa avanzare la simulazione di un tick nel thread dedicato.
             @Override
             protected Boolean call()
             {
@@ -307,6 +320,7 @@ public final class GameView implements GameObserver
         tickTask.setOnSucceeded(
                 new EventHandler<WorkerStateEvent>()
                 {
+                    // Gestisce il completamento corretto del tick.
                     @Override
                     public void handle(WorkerStateEvent event)
                     {
@@ -317,6 +331,7 @@ public final class GameView implements GameObserver
         tickTask.setOnFailed(
                 new EventHandler<WorkerStateEvent>()
                 {
+                    // Gestisce l'errore verificatosi durante il tick.
                     @Override
                     public void handle(WorkerStateEvent event)
                     {
@@ -384,10 +399,12 @@ public final class GameView implements GameObserver
         }
     }
 
+    // Sposta il focus dai controlli alla schermata di gioco.
     private void clearControlFocus()
     {
         Platform.runLater(new Runnable()
         {
+            // Assegna il focus alla schermata se è ancora aperta e abilitata.
             @Override
             public void run()
             {
@@ -534,6 +551,7 @@ public final class GameView implements GameObserver
         eventAnimationView.setMissileOverlayHost(mapViewport.getEventOverlay());
         gridView.setExpansionViewAction(new Runnable()
         {
+            // Adatta la visualizzazione quando la griglia viene espansa.
             @Override
             public void run()
             {
@@ -549,6 +567,7 @@ public final class GameView implements GameObserver
         {
             Platform.runLater(new Runnable()
             {
+                // Adatta la visualizzazione alle dimensioni della griglia caricata.
                 @Override
                 public void run()
                 {
@@ -600,11 +619,13 @@ public final class GameView implements GameObserver
         return gameScene;
     }
 
+    // Collega al pulsante l'annullamento della modalità demolizione.
     private void cancelDemolitionWhenUsed(Button button)
     {
         button.addEventFilter(ActionEvent.ACTION,
                 new EventHandler<ActionEvent>()
                 {
+                    // Disattiva la modalità demolizione prima di eseguire il comando.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -624,6 +645,7 @@ public final class GameView implements GameObserver
         button.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Apre il menu delle politiche cittadine.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -657,6 +679,7 @@ public final class GameView implements GameObserver
             item.setOnAction(
                     new EventHandler<ActionEvent>()
                     {
+                        // Applica la politica selezionata dal giocatore.
                         @Override
                         public void handle(ActionEvent event)
                         {
@@ -684,6 +707,7 @@ public final class GameView implements GameObserver
         }
     }
 
+    // Configura i controlli grafici dell'assicurazione contro lo tsunami.
     private void configureTsunamiInsuranceButton()
     {
         tsunamiInsuranceButton.setMaxWidth(Double.MAX_VALUE);
@@ -709,6 +733,7 @@ public final class GameView implements GameObserver
         tsunamiInsuranceButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Mostra il pannello di conferma dell'assicurazione.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -720,6 +745,7 @@ public final class GameView implements GameObserver
         confirmTsunamiInsuranceButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Conferma l'acquisto o l'estensione dell'assicurazione.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -731,6 +757,7 @@ public final class GameView implements GameObserver
         cancelTsunamiInsuranceButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Chiude il pannello di conferma senza acquistare l'assicurazione.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -769,6 +796,7 @@ public final class GameView implements GameObserver
         tsunamiInsuranceBox.setVisible(true);
     }
 
+    // Acquista o estende l'assicurazione e comunica l'esito al giocatore.
     private void applyTsunamiInsurance()
     {
         int cost = controller.getTsunamiInsuranceCost();
@@ -810,6 +838,7 @@ public final class GameView implements GameObserver
         confirmNuclearFireProtectionButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Conferma l'acquisto della protezione antincendio nucleare.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -821,6 +850,7 @@ public final class GameView implements GameObserver
         cancelNuclearFireProtectionButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Chiude l'offerta di protezione e memorizza il numero di centrali non protette.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -906,6 +936,7 @@ public final class GameView implements GameObserver
         nuclearFireProtectionBox.setVisible(true);
     }
 
+    // Configura il pulsante per attivare la demolizione.
     private void configureDemolitionButton()
     {
         demolitionButton.setMaxWidth(Double.MAX_VALUE);
@@ -917,6 +948,7 @@ public final class GameView implements GameObserver
         demolitionButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Attiva la modalità demolizione della griglia.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -958,6 +990,7 @@ public final class GameView implements GameObserver
         button.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Salva la partita corrente.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -1001,6 +1034,7 @@ public final class GameView implements GameObserver
         button.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Avvia una nuova partita.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -1022,6 +1056,7 @@ public final class GameView implements GameObserver
         button.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Torna al menu principale.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -1059,6 +1094,7 @@ public final class GameView implements GameObserver
         Platform.runLater(
                 new Runnable()
                 {
+                    // Controlla se deve essere visualizzato l'invito alla loggia.
                     @Override
                     public void run()
                     {
@@ -1068,6 +1104,7 @@ public final class GameView implements GameObserver
         );
     }
 
+    // Mostra l'invito alla loggia quando è in attesa di risposta.
     private void showInvitationIfNeeded()
     {
         if (!closed && !controller.isGameOver() && controller.isFreemasonryInvitationPending()
@@ -1078,6 +1115,7 @@ public final class GameView implements GameObserver
         }
     }
 
+    // Gestisce la schermata e gli effetti della fine della partita.
     private void showGameOverIfNeeded()
     {
         if (controller.isGameOver())
@@ -1119,6 +1157,7 @@ public final class GameView implements GameObserver
         Platform.runLater(
                 new Runnable()
                 {
+                    // Esegue sul thread grafico l'aggiornamento della vista programmato.
                     @Override
                     public void run()
                     {
@@ -1188,6 +1227,7 @@ public final class GameView implements GameObserver
         showInvitationIfNeeded();
     }
 
+    // Aggiorna visibilità e disponibilità del pulsante dell'assicurazione.
     private void refreshTsunamiInsuranceButton()
     {
         boolean hasBanks = controller.hasBanks();
@@ -1265,6 +1305,7 @@ public final class GameView implements GameObserver
         invitationView.stop();
     }
 
+    // Mostra le notifiche dei nuovi obiettivi sbloccati.
     private void checkNewAchievements()
     {
         Achievement achievement = controller.consumeNewlyUnlockedAchievement();

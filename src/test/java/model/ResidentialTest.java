@@ -11,11 +11,13 @@ class ResidentialTest {
 
     private Residential residential;
 
+    // Prepara una residenza prima di ciascun test.
     @BeforeEach
     void setUp() {
         residential = new Residential();
     }
 
+    // Verifica i valori iniziali della residenza.
     @Test
     void initialValuesAreCorrect() {
         assertEquals(10, residential.getPopulation());
@@ -31,6 +33,7 @@ class ResidentialTest {
         assertFalse(residential.mustBeRemoved());
     }
 
+    // Verifica che la popolazione diminuisca in assenza di energia.
     @Test
     void populationDecreasesWithoutPower() {
         residential.updateOfOneTick();
@@ -40,6 +43,7 @@ class ResidentialTest {
         assertEquals(1, residential.getPopulationGrowthRate());
     }
 
+    // Verifica che la popolazione cresca quando la residenza è alimentata.
     @Test
     void populationIncreasesWithPower() {
         PowerPlant powerPlant = mock(PowerPlant.class);
@@ -56,6 +60,7 @@ class ResidentialTest {
         assertSame(powerPlant, residential.getConnectedPowerPlant());
     }
 
+    // Verifica che la popolazione diminuisca se la centrale collegata è inattiva.
     @Test
     void populationDecreasesWithInactivePowerPlant() {
         PowerPlant powerPlant = mock(PowerPlant.class);
@@ -69,6 +74,7 @@ class ResidentialTest {
         assertFalse(residential.isPowered());
     }
 
+    // Verifica che la popolazione rispetti i limiti massimi previsti.
     @Test
     void populationRespectsMaximumValues() {
         PowerPlant powerPlant = mock(PowerPlant.class);
@@ -84,6 +90,7 @@ class ResidentialTest {
         assertEquals(5, residential.getPopulationGrowthRate());
     }
 
+    // Verifica che una residenza senza abitanti debba essere rimossa.
     @Test
     void zeroPopulationRequiresRemoval() {
         for (int tick = 0; tick < 20; tick++) {
@@ -97,11 +104,13 @@ class ResidentialTest {
         assertTrue(residential.mustBeRemoved());
     }
 
+    // Verifica il tipo della costruzione residenziale.
     @Test
     void typeIsResidential() {
         assertEquals(ConstructionType.RESIDENTIAL, residential.getType());
     }
 
+    // Verifica il ripristino dei valori salvati della residenza.
     @Test
     void restoreStateRestoresValues() {
         residential.restoreState(37, 4, 3, 0, 0);

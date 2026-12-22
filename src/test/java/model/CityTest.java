@@ -17,37 +17,44 @@ class CityTest {
         private final int cost;
         private final int economyBonus;
 
+        // Crea una politica di prova per isolare il comportamento della città.
         public DummyPolicy(int cost, int economyBonus) {
             this.cost = cost;
             this.economyBonus = economyBonus;
         }
 
+        // Restituisce il valore di inquinamento secondo la politica di prova.
         @Override
         public int modifyPollution(int pollution) {
             return pollution;
         }
 
+        // Restituisce il valore economico secondo la politica di prova.
         @Override
         public int modifyEconomy(int economy) {
             return economy + economyBonus;
         }
 
+        // Calcola il costo di piazzamento secondo la politica di prova.
         @Override
         public int calculatePlacementCost(Construction construction) {
             return cost; // Restituisce il costo configurato (es. -500)
         }
 
+        // Restituisce il tipo della politica di prova.
         @Override
         public PolicyType getType() {
             return null;
         }
 
+        // Restituisce il nome della politica di prova.
         @Override
         public String getName() {
             return "";
         }
     }
 
+    // Inizializza la città e la griglia prima di ciascun test.
     @BeforeEach
     void setUp() {
         grid = new Grid();
@@ -55,6 +62,7 @@ class CityTest {
         city = new City(grid, defaultPolicy, 2500);
     }
 
+    // Verifica i costruttori della città e il bilancio iniziale.
     @Test
     void testConstructorsAndInitialBudget() {
 
@@ -71,6 +79,7 @@ class CityTest {
         assertEquals(-10, indebtedCity.getBudget());
     }
 
+    // Verifica l'aggiornamento positivo e negativo del bilancio.
     @Test
     void testUpdateBudgetPositiveAndNegative() {
 
@@ -81,6 +90,7 @@ class CityTest {
         assertEquals(2000, city.getBudget());
     }
 
+    // Verifica l'errore prodotto quando il bilancio non consente l'operazione.
     @Test
     void testUpdateBudgetInsufficientThrowsException() {
         assertThrows(IllegalArgumentException.class, () -> city.updateBudget(-3000));
@@ -88,6 +98,7 @@ class CityTest {
         assertEquals(2500, city.getBudget());
     }
 
+    // Verifica la diminuzione della felicità complessiva.
     @Test
     void testDecreaseGlobalHappiness() {
         assertEquals(0, city.getGlobalHappiness());
@@ -95,6 +106,7 @@ class CityTest {
         assertEquals(-15, city.getGlobalHappiness());
     }
 
+    // Verifica l'assegnazione di una politica valida e il rifiuto di una politica nulla.
     @Test
     void testSetPolicyValidAndNull() {
         assertEquals(defaultPolicy, city.getCurrentPolicy());
@@ -107,6 +119,7 @@ class CityTest {
         assertEquals(newPolicy, city.getCurrentPolicy());
     }
 
+    // Verifica che ogni tick aggiunga il valore economico una sola volta.
     @Test
     void testUpdateOfOneTickAddsEconomyOnce() {
         int initialBudget = city.getBudget();
@@ -117,6 +130,7 @@ class CityTest {
         assertEquals(initialBudget + initialEconomy, city.getBudget());
     }
 
+    // Verifica che il numero di disoccupati non diventi negativo.
     @Test
     void unemploymentNeverBecomesNegative()
     {
@@ -131,6 +145,7 @@ class CityTest {
         assertEquals(0, employmentCity.getGlobalUnemployed());
     }
 
+    // Verifica che il piazzamento fallisca quando la capacità della rete è esaurita.
     @Test
     void placementFailsWhenGridCapacityIsFull()
     {
@@ -151,6 +166,7 @@ class CityTest {
         assertEquals("You need to expand the grid capacity before placing more constructions", exception.getMessage());
     }
 
+    // Verifica il rifiuto di una costruzione nulla o di un acquisto con fondi insufficienti.
     @Test
     void testPlaceConstructionNullOrInsufficientBudget()
     {

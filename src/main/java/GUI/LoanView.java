@@ -25,6 +25,7 @@ public final class LoanView
     private final Button confirmLoanButton = new Button("Conferma");
     private final VBox requestBox = new VBox(5, loanLimitLabel, loanAmountField, confirmLoanButton);
 
+    // Crea il pannello dei prestiti e registra il gestore dei messaggi.
     public LoanView(Controller controller, Consumer<String> messageHandler)
     {
         if (controller == null || messageHandler == null)
@@ -38,6 +39,7 @@ public final class LoanView
         configure();
     }
 
+    // Configura i controlli grafici per la richiesta di un prestito.
     private void configure()
     {
         loanButton.setMaxWidth(Double.MAX_VALUE);
@@ -54,6 +56,7 @@ public final class LoanView
 
         loanButton.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Mostra il limite del prestito e prepara il campo di inserimento dell'importo.
             @Override
             public void handle(ActionEvent event)
             {
@@ -66,6 +69,7 @@ public final class LoanView
 
         confirmLoanButton.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Conferma la richiesta del prestito.
             @Override
             public void handle(ActionEvent event)
             {
@@ -74,6 +78,7 @@ public final class LoanView
         });
     }
 
+    // Legge e verifica l'importo richiesto, quindi tenta di ottenere il prestito.
     private void requestLoan()
     {
         try
@@ -104,6 +109,7 @@ public final class LoanView
         }
     }
 
+    // Aggiorna la visibilità dei controlli in base alla possibilità di chiedere un prestito.
     public void refresh()
     {
         boolean canRequestLoan = controller.canRequestLoan();
@@ -115,16 +121,19 @@ public final class LoanView
         }
     }
 
+    // Restituisce il pulsante per aprire il pannello dei prestiti.
     public Button getActionButton()
     {
         return loanButton;
     }
 
+    // Restituisce il contenitore dei controlli per la richiesta.
     public VBox getRequestBox()
     {
         return requestBox;
     }
 
+    // Restituisce i pulsanti utilizzati nella vista dei prestiti.
     public List<Button> getButtons()
     {
         return List.of(loanButton, confirmLoanButton);

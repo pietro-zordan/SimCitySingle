@@ -40,11 +40,13 @@ public class InsuranceManager
     private boolean reconstructionCompletedThisTick;
     private String reconstructionDirection;
 
+    // Crea il gestore con l'assicurazione contro lo tsunami inizialmente disattivata.
     public InsuranceManager(City city, Grid grid)
     {
         this(city, grid, false);
     }
 
+    // Crea il gestore ripristinando lo stato iniziale dell'assicurazione indicato.
     public InsuranceManager(City city, Grid grid, boolean tsunamiInsuranceActive)
     {
         if (city == null)
@@ -62,6 +64,7 @@ public class InsuranceManager
         this.tsunamiInsuranceActive = tsunamiInsuranceActive;
     }
 
+    // Verifica se nella città è presente almeno una banca.
     public boolean hasBanks()
     {
         return grid.getNumberOfBanks() > 0;
@@ -77,6 +80,7 @@ public class InsuranceManager
         return hasBanks() && getTsunamiInsuranceBuildingCount() > 0;
     }
 
+    // Indica se l'assicurazione contro lo tsunami è stata attivata.
     public boolean isTsunamiInsuranceActive()
     {
         return tsunamiInsuranceActive;
@@ -107,6 +111,7 @@ public class InsuranceManager
         return getBuildingsNeedingTsunamiCoverage().size();
     }
 
+    // Restituisce la percentuale di sconto offerta dalle banche, entro il limite previsto.
     public int getBankDiscountPercentage()
     {
         return Math.min(grid.getNumberOfBanks() * 5, (int) (MAX_BANK_DISCOUNT * 100));
@@ -282,6 +287,7 @@ public class InsuranceManager
         }
     }
 
+    // Applica la copertura contro lo tsunami agli edifici attualmente non assicurati che ne hanno diritto.
     private void insureCurrentlyUncoveredBuildings()
     {
         for (Construction construction : getBuildingsNeedingTsunamiCoverage())
@@ -311,27 +317,32 @@ public class InsuranceManager
         return buildings;
     }
 
+    // Verifica se un edificio è assicurabile, a rischio tsunami e ancora privo di copertura.
     private boolean needsTsunamiCoverage(Construction construction, int row, int column)
     {
         return construction != null && !construction.isTsunamiInsured()
                 && isAtTsunamiRisk(row, column) && isInsurable(construction.getType());
     }
 
+    // Indica se un edificio assicurato è stato ricostruito durante il tick.
     public boolean wasReconstructionRestoredThisTick()
     {
         return reconstructionRestoredThisTick;
     }
 
+    // Indica se la ricostruzione assicurativa è terminata durante il tick.
     public boolean wasReconstructionCompletedThisTick()
     {
         return reconstructionCompletedThisTick;
     }
 
+    // Restituisce una copia degli edifici ancora in attesa di ricostruzione.
     public List<ReconstructionEntry> getPendingReconstructions()
     {
         return new ArrayList<>(reconstructionQueue);
     }
 
+    // Restituisce la direzione dello tsunami associata alla ricostruzione.
     public String getReconstructionDirection()
     {
         return reconstructionDirection;
@@ -429,6 +440,7 @@ public class InsuranceManager
         }
     }
 
+    // Riserva tutte le celle della riga indicata.
     private void reserveRow(int row)
     {
         for (int column = 0; column < grid.getNumberOfColumns(); column++)
@@ -437,6 +449,7 @@ public class InsuranceManager
         }
     }
 
+    // Riserva tutte le celle della colonna indicata.
     private void reserveColumn(int column)
     {
         for (int row = 0; row < grid.getNumberOfRows(); row++)
@@ -445,6 +458,7 @@ public class InsuranceManager
         }
     }
 
+    // Verifica se la cella rientra nella fascia a rischio lungo i bordi della griglia.
     private boolean isAtTsunamiRisk(int row, int column)
     {
         int riskDepth = Tsunami.ADVANCEMENT_LENGTH;
@@ -453,6 +467,7 @@ public class InsuranceManager
                 || column >= grid.getNumberOfColumns() - riskDepth;
     }
 
+    // Verifica se il tipo di costruzione rientra nella copertura assicurativa.
     private boolean isInsurable(ConstructionType type)
     {
         return type == ConstructionType.PARK || type == ConstructionType.RESIDENTIAL
@@ -462,6 +477,7 @@ public class InsuranceManager
                 || type == ConstructionType.POLICE_STATION || type == ConstructionType.MILITARY_BASE;
     }
 
+    // Restituisce il costo base dell'assicurazione per il tipo di costruzione.
     private int getBuildingInsuranceCost(ConstructionType type)
     {
         return switch (type)
@@ -482,6 +498,7 @@ public class InsuranceManager
         };
     }
 
+    // Applica lo sconto delle banche al costo base e arrotonda il prezzo finale.
     private int applyBankDiscount(int baseCost, int numberOfBanks)
     {
         double discount = Math.min(numberOfBanks * BANK_DISCOUNT, MAX_BANK_DISCOUNT);

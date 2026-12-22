@@ -176,6 +176,7 @@ public final class EventAnimationView
         missileNode.setMouseTransparent(true);
     }
 
+    // Imposta il contenitore sovrapposto alla mappa in cui disegnare missile e scudo.
     public void setMissileOverlayHost(StackPane missileOverlayHost)
     {
         if (missileOverlayHost == null)
@@ -186,6 +187,7 @@ public final class EventAnimationView
         this.missileOverlayHost = missileOverlayHost;
     }
 
+    // Aggiorna le animazioni e gli effetti sonori in base allo stato degli eventi.
     public void refresh()
     {
         try
@@ -208,6 +210,7 @@ public final class EventAnimationView
     // Anche i fotogrammi eseguiti dopo refresh devono sbloccare i comandi in caso di errore.
     private abstract class AnimationHandler implements EventHandler<ActionEvent>
     {
+        // Esegue l'azione dell'animazione gestendo eventuali errori di esecuzione.
         @Override
         public final void handle(ActionEvent event)
         {
@@ -221,9 +224,11 @@ public final class EventAnimationView
             }
         }
 
+        // Definisce l'azione che ciascun gestore di animazione deve eseguire.
         protected abstract void run();
     }
 
+    // Ripristina lo stato grafico dopo un errore durante un'animazione.
     private void recoverAnimation(RuntimeException error)
     {
         System.err.println("Unable to animate event at tick " + controller.getCurrentTick());
@@ -245,6 +250,7 @@ public final class EventAnimationView
         gridView.refresh();
     }
 
+    // Aggiorna la riproduzione del suono dell'incendio in base all'evento attivo.
     private void updateFireSound()
     {
         boolean fireActive = controller.getActiveEventType() == EventType.FIRE;
@@ -261,6 +267,7 @@ public final class EventAnimationView
         }
     }
 
+    // Crea gli elementi grafici che compongono lo scudo antimissile.
     private Group createMissileShieldNode()
     {
         missileShieldOuter = new Path();
@@ -362,6 +369,7 @@ public final class EventAnimationView
         return new Point2D(centerX, centerY);
     }
 
+    // Posiziona gli elementi del missile e dello scudo rispetto alla mappa visualizzata.
     private void positionMissileOverlayNodes()
     {
         Point2D center = getRenderedGridCenterInOverlay();
@@ -379,6 +387,7 @@ public final class EventAnimationView
         }
     }
 
+    // Ricalcola il contorno dello scudo usando le dimensioni e il centro indicati.
     private void updateShieldOutline(Path outline, double radiusX, double radiusY, double centerY)
     {
         outline.getElements().clear();
@@ -415,6 +424,7 @@ public final class EventAnimationView
         return horizontalTerm + verticalTerm;
     }
 
+    // Aggiorna la geometria dello scudo in base alle dimensioni della mappa.
     private void updateMissileShieldGeometry()
     {
         positionMissileOverlayNodes();
@@ -454,6 +464,7 @@ public final class EventAnimationView
         clip.setHeight(height);
     }
 
+    // Crea il nodo grafico che rappresenta il missile.
     private Group createMissileNode()
     {
         Rectangle body = new Rectangle(-18, -5, 32, 10);
@@ -477,6 +488,7 @@ public final class EventAnimationView
         return new Group(flame, upperFin, lowerFin, body, nose);
     }
 
+    // Avvia l'animazione del terremoto quando viene rilevato un nuovo evento.
     private void updateEarthquakeAnimation()
     {
         boolean active = controller.getActiveEventType() == EventType.EARTHQUAKE;
@@ -495,6 +507,7 @@ public final class EventAnimationView
                     setInterpolator(Interpolator.LINEAR);
                 }
 
+                // Ridisegna la scossa in base alla frazione di animazione trascorsa.
                 @Override
                 protected void interpolate(double fraction)
                 {
@@ -510,6 +523,7 @@ public final class EventAnimationView
             };
             earthquakeTransition.setOnFinished(new AnimationHandler()
             {
+                // Conclude la scossa, ferma il suono e avvia eventuali esplosioni in attesa.
                 @Override
                 protected void run()
                 {
@@ -534,6 +548,7 @@ public final class EventAnimationView
         }
     }
 
+    // Aggiorna l'animazione dello tsunami in base allo stato dell'evento.
     private void updateTsunamiAnimation()
     {
         boolean tsunamiActive = controller.getActiveEventType() == EventType.TSUNAMI;
@@ -549,6 +564,7 @@ public final class EventAnimationView
         }
     }
 
+    // Avvia o interrompe il suono del boom economico.
     private void updateEconomicBoomSound()
     {
         boolean economicBoomActive = controller.getActiveEventType() == EventType.ECONOMIC_BOOM;
@@ -564,6 +580,7 @@ public final class EventAnimationView
         }
     }
 
+    // Avvia o interrompe il suono della crisi energetica.
     private void updateEnergyCrisisSound()
     {
         boolean energyCrisisActive = controller.getActiveEventType() == EventType.ENERGY_CRISIS;
@@ -579,6 +596,7 @@ public final class EventAnimationView
         }
     }
 
+    // Prepara e avvia la sequenza grafica dello tsunami.
     private void startTsunamiAnimation()
     {
         tsunamiAnimationRunning = true;
@@ -600,6 +618,7 @@ public final class EventAnimationView
             KeyFrame frame = new KeyFrame(Duration.millis((step + 1) * TSUNAMI_LINE_DELAY),
                     new AnimationHandler()
                     {
+                        // Mostra la linea raggiunta dall'onda e controlla le esplosioni in attesa.
                         @Override
                         protected void run()
                         {
@@ -618,6 +637,7 @@ public final class EventAnimationView
                 * TSUNAMI_LINE_DELAY),
                 new AnimationHandler()
                 {
+                    // Registra il superamento dell'ultima linea e controlla le esplosioni in attesa.
                     @Override
                     protected void run()
                     {
@@ -632,6 +652,7 @@ public final class EventAnimationView
         KeyFrame resetFrame = new KeyFrame(Duration.millis((tsunamiAdvancementLength + 2) * TSUNAMI_LINE_DELAY),
                 new AnimationHandler()
                 {
+                    // Rimuove gli effetti grafici dello tsunami al termine della sequenza.
                     @Override
                     protected void run()
                     {
@@ -644,6 +665,7 @@ public final class EventAnimationView
         tsunamiTimeline.play();
     }
 
+    // Mostra la riga o la colonna raggiunta dallo tsunami al passo indicato.
     private void showTsunamiLine(String direction, int step)
     {
         if ("UP".equals(direction))
@@ -666,6 +688,7 @@ public final class EventAnimationView
         }
     }
 
+    // Rimuove gli effetti dello tsunami e ripristina lo stato dell'animazione.
     private void clearTsunamiAnimation()
     {
         gridView.clearTsunami();
@@ -685,6 +708,7 @@ public final class EventAnimationView
         }
     }
 
+    // Aggiorna l'effetto visivo dell'attacco hacker in base all'evento attivo.
     private void updateHackerAttackAnimation()
     {
         boolean hackerAttackActive = controller.getActiveEventType() == EventType.HACKER_ATTACK;
@@ -703,6 +727,7 @@ public final class EventAnimationView
         }
     }
 
+    // Avvia l'effetto grafico dell'attacco hacker.
     private void startHackerAttackAnimation()
     {
         soundManager.playHackerAttackSound();
@@ -720,11 +745,13 @@ public final class EventAnimationView
         startHackerCodeAnimation();
     }
 
+    // Avvia l'aggiornamento periodico del testo binario dell'attacco hacker.
     private void startHackerCodeAnimation()
     {
         hackerCodeTimeline = new Timeline(new KeyFrame(Duration.millis(180),
                         new AnimationHandler()
                         {
+                            // Genera e mostra un nuovo blocco di codice binario.
                             @Override
                             protected void run()
                             {
@@ -737,6 +764,7 @@ public final class EventAnimationView
         hackerCodeTimeline.play();
     }
 
+    // Interrompe l'aggiornamento periodico del codice binario.
     private void stopHackerCodeAnimation()
     {
         if (hackerCodeTimeline != null)
@@ -746,6 +774,7 @@ public final class EventAnimationView
         }
     }
 
+    // Genera il testo binario casuale utilizzato nell'animazione.
     private String generateBinaryCode()
     {
         StringBuilder code = new StringBuilder();
@@ -770,6 +799,7 @@ public final class EventAnimationView
         return code.toString();
     }
 
+    // Controlla se deve essere avviata una nuova animazione missilistica.
     private void updateMissileAnimation()
     {
         boolean missileActive = controller.getActiveEventType() == EventType.MISSILE_ATTACK;
@@ -785,6 +815,7 @@ public final class EventAnimationView
         }
     }
 
+    // Prepara e avvia il movimento del missile verso il bersaglio o lo scudo.
     private void startMissileAnimation()
     {
         missileTargetRow = controller.getActiveMissileTargetRow();
@@ -867,6 +898,7 @@ public final class EventAnimationView
         missileTransition.setOnFinished(
                 new AnimationHandler()
                 {
+                    // Al termine del volo, avvia la deviazione oppure l'animazione dell'impatto.
                     @Override
                     protected void run()
                     {
@@ -889,6 +921,7 @@ public final class EventAnimationView
         missileTransition.play();
     }
 
+    // Calcola una posizione iniziale casuale del missile rispetto al bersaglio.
     private double[] getRandomMissileStartPosition(double targetX, double targetY)
     {
         double[] radii = getMissileShieldRadii();
@@ -975,6 +1008,7 @@ public final class EventAnimationView
         };
     }
 
+    // Anima il missile deviato dopo l'intercettazione dello scudo.
     private void startMissileDeflectionAnimation(double startX, double startY, double impactX, double impactY)
     {
         soundManager.playMissileShieldImpactSound();
@@ -1052,6 +1086,7 @@ public final class EventAnimationView
         missileDeflectionTransition.setOnFinished(
                 new AnimationHandler()
                 {
+                    // Nasconde il missile deviato e conclude l'animazione.
                     @Override
                     protected void run()
                     {
@@ -1066,6 +1101,7 @@ public final class EventAnimationView
         missileDeflectionTransition.play();
     }
 
+    // Mostra l'effetto grafico dell'impatto contro lo scudo.
     private void showMissileShieldImpact()
     {
         updateMissileShieldGeometry();
@@ -1088,6 +1124,7 @@ public final class EventAnimationView
         missileShieldTimeline.setOnFinished(
                 new AnimationHandler()
                 {
+                    // Nasconde lo scudo dopo l'effetto di intercettazione.
                     @Override
                     protected void run()
                     {
@@ -1100,6 +1137,7 @@ public final class EventAnimationView
         missileShieldTimeline.play();
     }
 
+    // Avvia la sequenza grafica dell'impatto del missile sulla griglia.
     private void startMissileImpactAnimation()
     {
         soundManager.playMissileGridImpactSound();
@@ -1108,6 +1146,7 @@ public final class EventAnimationView
         missileImpactTimeline = new Timeline(new KeyFrame(Duration.ZERO,
                         new AnimationHandler()
                         {
+                            // Mostra il primo anello dell'esplosione del missile.
                             @Override
                             protected void run()
                             {
@@ -1118,6 +1157,7 @@ public final class EventAnimationView
                 new KeyFrame(Duration.millis(MISSILE_IMPACT_DELAY),
                         new AnimationHandler()
                         {
+                            // Estende l'effetto dell'impatto alle celle circostanti.
                             @Override
                             protected void run()
                             {
@@ -1128,6 +1168,7 @@ public final class EventAnimationView
                 new KeyFrame(Duration.millis(MISSILE_IMPACT_DURATION),
                         new AnimationHandler()
                         {
+                            // Conclude l'animazione dell'impatto.
                             @Override
                             protected void run()
                             {
@@ -1139,6 +1180,7 @@ public final class EventAnimationView
         missileImpactTimeline.play();
     }
 
+    // Ripristina lo stato grafico e conclude l'animazione del missile.
     private void finishMissileAnimation()
     {
         gridView.clearExplosion();
@@ -1157,6 +1199,7 @@ public final class EventAnimationView
         }
     }
 
+    // Aggiorna la gestione delle esplosioni da visualizzare.
     private void updateExplosionAnimation()
     {
         List<ExplosionInfo> newExplosions = controller.consumeExplosions();
@@ -1169,6 +1212,7 @@ public final class EventAnimationView
         startWaitingExplosionIfReady();
     }
 
+    // Avvia un'esplosione in attesa quando le animazioni precedenti lo consentono.
     private void startWaitingExplosionIfReady()
     {
         if (explosionAnimationRunning || missileAnimationRunning
@@ -1205,6 +1249,7 @@ public final class EventAnimationView
         startExplosionAnimation(readyExplosion);
     }
 
+    // Determina il passo dell'animazione in cui può iniziare l'esplosione.
     private int getExplosionStartStep(ExplosionInfo explosion)
     {
         int plantStep;
@@ -1238,6 +1283,7 @@ public final class EventAnimationView
         return plantStep + 1;
     }
 
+    // Preleva la prossima esplosione in coda e ne avvia l'animazione.
     private void startNextExplosionAnimation()
     {
         ExplosionInfo explosion = pendingExplosions.poll();
@@ -1250,6 +1296,7 @@ public final class EventAnimationView
         startExplosionAnimation(explosion);
     }
 
+    // Crea e avvia la sequenza di espansione grafica dell'esplosione.
     private void startExplosionAnimation(ExplosionInfo explosion)
     {
         explosionAnimationRunning = true;
@@ -1270,6 +1317,7 @@ public final class EventAnimationView
             KeyFrame frame = new KeyFrame(Duration.millis(radius * EXPLOSION_RING_DELAY),
                     new AnimationHandler()
                     {
+                        // Disegna l'anello dell'esplosione al raggio corrente.
                         @Override
                         protected void run()
                         {
@@ -1285,6 +1333,7 @@ public final class EventAnimationView
         KeyFrame resetFrame = new KeyFrame(Duration.millis((explosion.getRadius() + 2) * EXPLOSION_RING_DELAY),
                 new AnimationHandler()
                 {
+                    // Conclude l'animazione dell'esplosione al termine della sequenza.
                     @Override
                     protected void run()
                     {
@@ -1298,6 +1347,7 @@ public final class EventAnimationView
         explosionTimeline.play();
     }
 
+    // Riproduce l'audio dell'esplosione nucleare attenuando temporaneamente gli altri effetti.
     private void startNuclearExplosionAudio()
     {
         if (nuclearAudioDuckTransition != null)
@@ -1314,6 +1364,7 @@ public final class EventAnimationView
         nuclearAudioDuckTransition.setOnFinished(
                 new AnimationHandler()
                 {
+                    // Ripristina il volume degli effetti sonori dopo l'esplosione nucleare.
                     @Override
                     protected void run()
                     {
@@ -1327,6 +1378,7 @@ public final class EventAnimationView
         nuclearAudioDuckTransition.play();
     }
 
+    // Rimuove gli effetti dell'esplosione e gestisce le successive animazioni in attesa.
     private void finishExplosionAnimation()
     {
         gridView.clearExplosion();
@@ -1349,41 +1401,49 @@ public final class EventAnimationView
         }
     }
 
+    // Indica se l'animazione dello tsunami è in corso.
     public boolean isTsunamiAnimationRunning()
     {
         return tsunamiAnimationRunning;
     }
 
+    // Indica se l'animazione del terremoto è in corso.
     public boolean isEarthquakeAnimationRunning()
     {
         return earthquakeAnimationRunning;
     }
 
+    // Indica se l'animazione del missile è in corso.
     public boolean isMissileAnimationRunning()
     {
         return missileAnimationRunning;
     }
 
+    // Indica se l'animazione di un'esplosione è in corso.
     public boolean isExplosionAnimationRunning()
     {
         return explosionAnimationRunning;
     }
 
+    // Restituisce il pannello grafico dell'attacco hacker.
     public VBox getHackerAttackPanel()
     {
         return hackerAttackPanel;
     }
 
+    // Restituisce il nodo grafico del missile.
     public Group getMissileNode()
     {
         return missileNode;
     }
 
+    // Restituisce il nodo grafico dello scudo antimissile.
     public Group getMissileShieldNode()
     {
         return missileShieldNode;
     }
 
+    // Interrompe le animazioni e gli effetti sonori gestiti dalla vista.
     public void stop()
     {
         if (earthquakeTransition != null)

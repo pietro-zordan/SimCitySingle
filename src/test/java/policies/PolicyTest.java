@@ -11,23 +11,27 @@ class PolicyTest {
     private static class DummyConstruction extends Construction {
         private final ConstructionType type;
 
+        // Crea una costruzione di prova per verificare gli effetti delle politiche.
         public DummyConstruction(ConstructionType type, int placementPrice) {
             super(0, 0, placementPrice);
             this.type = type;
         }
 
+        // Restituisce il tipo della costruzione di prova.
         @Override
         public ConstructionType getType() {
             return type;
         }
 
 
+        // Restituisce il costo di piazzamento della costruzione di prova.
         @Override
         public int getPlacementPrice() {
             return super.getPlacementPrice();
         }
     }
 
+    // Verifica gli effetti della politica standard.
     @Test
     void testStandardPolicy() {
         Policy policy = new StandardPolicy();
@@ -41,6 +45,7 @@ class PolicyTest {
         assertEquals(200, policy.modifyEconomy(200));
     }
 
+    // Verifica gli effetti della politica ambientale.
     @Test
     void testEnvironmentalPolicy() {
         Policy policy = new EnvironmentalPolicy();
@@ -60,6 +65,7 @@ class PolicyTest {
         assertEquals(75, policy.modifyEconomy(100));
     }
 
+    // Verifica gli effetti della politica industriale.
     @Test
     void testIndustrialPolicy() {
         Policy policy = new IndustrialPolicy();

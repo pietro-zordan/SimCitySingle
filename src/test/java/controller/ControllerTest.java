@@ -15,16 +15,19 @@ class ControllerTest {
 
         private int refreshCount = 0;
 
+        // Registra ogni aggiornamento ricevuto dall'osservatore di prova.
         @Override
         public void refreshGameView() {
             refreshCount++;
         }
 
+        // Restituisce il numero di aggiornamenti ricevuti dall'osservatore.
         public int getRefreshCount() {
             return refreshCount;
         }
     }
 
+    // Verifica che il controller registri e notifichi un nuovo osservatore.
     @Test
     void addObserver() {
         Controller controller = new Controller();
@@ -36,6 +39,7 @@ class ControllerTest {
         assertEquals(1, observer.getRefreshCount());
     }
 
+    // Verifica che lo stesso osservatore non venga registrato due volte.
     @Test
     void addObserverDoesNotAddSameObserverTwice() {
         Controller controller = new Controller();
@@ -48,6 +52,7 @@ class ControllerTest {
         assertEquals(1, observer.getRefreshCount());
     }
 
+    // Verifica il comportamento quando si tenta di aggiungere un osservatore nullo.
     @Test
     void addObserverNull() {
         Controller controller = new Controller();
@@ -55,6 +60,7 @@ class ControllerTest {
         assertThrows(NullPointerException.class, () -> controller.addObserver(null));
     }
 
+    // Verifica che un osservatore rimosso non riceva più notifiche.
     @Test
     void removeObserver() {
         Controller controller = new Controller();
@@ -67,6 +73,7 @@ class ControllerTest {
         assertEquals(0, observer.getRefreshCount());
     }
 
+    // Verifica il piazzamento di una costruzione attraverso il controller.
     @Test
     void placeConstruction() {
         Controller controller = new Controller();
@@ -81,6 +88,7 @@ class ControllerTest {
         assertEquals(1, observer.getRefreshCount());
     }
 
+    // Verifica la rimozione di una costruzione attraverso il controller.
     @Test
     void removeConstruction() {
         Controller controller = new Controller();
@@ -100,6 +108,7 @@ class ControllerTest {
         assertEquals(1, observer.getRefreshCount());
     }
 
+    // Verifica l'avanzamento del tick attraverso il controller.
     @Test
     void updateOfOneTick() {
         Controller controller = new Controller();
@@ -136,6 +145,7 @@ class ControllerTest {
         assertFalse(nonMember.getMailbox().hasMessages());
     }
 
+    // Verifica la disponibilità del cambio di politica.
     @Test
     void canChangePolicy() {
         Controller controller = new Controller();
@@ -154,6 +164,7 @@ class ControllerTest {
         assertTrue(controller.canChangePolicy());
     }
 
+    // Verifica il cambio della politica attiva.
     @Test
     void changePolicy() {
         Controller controller = new Controller();
@@ -171,6 +182,7 @@ class ControllerTest {
         assertEquals(1, observer.getRefreshCount());
     }
 
+    // Verifica il calcolo dei tick rimanenti prima del cambio di politica.
     @Test
     void getTicksToPolicyChange() {
         Controller controller = new Controller();
@@ -178,6 +190,7 @@ class ControllerTest {
         assertEquals(12, controller.getTicksToPolicyChange());
     }
 
+    // Verifica il nome della politica attualmente applicata.
     @Test
     void getCurrentPolicyName() {
         Controller controller = new Controller();
@@ -185,6 +198,7 @@ class ControllerTest {
         assertEquals(new StandardPolicy().getName(), controller.getCurrentPolicyName());
     }
 
+    // Verifica il tick corrente restituito dal controller.
     @Test
     void getCurrentTick() {
         Controller controller = new Controller();
@@ -192,6 +206,7 @@ class ControllerTest {
         assertEquals(0, controller.getCurrentTick());
     }
 
+    // Verifica il costo di piazzamento restituito dal controller.
     @Test
     void getPlacementCost() {
         Controller controller = new Controller();
@@ -201,6 +216,7 @@ class ControllerTest {
         assertTrue(cost <= 0);
     }
 
+    // Verifica la direzione dello tsunami attivo restituita dal controller.
     @Test
     void getActiveTsunamiDirection() {
         Controller controller = new Controller();
@@ -208,6 +224,7 @@ class ControllerTest {
         assertNull(controller.getActiveTsunamiDirection());
     }
 
+    // Verifica la lunghezza di avanzamento dello tsunami attivo.
     @Test
     void getActiveTsunamiAdvancementLength() {
         Controller controller = new Controller();
@@ -215,6 +232,7 @@ class ControllerTest {
         assertEquals(0, controller.getActiveTsunamiAdvancementLength());
     }
 
+    // Verifica la creazione dei dati di salvataggio.
     @Test
     void createProgress() {
         Controller controller = new Controller();
@@ -222,6 +240,7 @@ class ControllerTest {
         assertNotNull(controller.createProgress());
     }
 
+    // Verifica il tipo dell'evento attivo restituito dal controller.
     @Test
     void getActiveEventType() {
         Controller controller = new Controller();

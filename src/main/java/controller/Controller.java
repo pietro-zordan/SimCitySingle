@@ -53,6 +53,7 @@ public final class Controller
         this(grid, initialPolicy, budget, currentTick, lastPolicyChangeTick, false);
     }
 
+    // Crea il controller di una partita salvata includendo lo stato dell'assicurazione.
     public Controller(Grid grid, Policy initialPolicy, int budget,
             int currentTick, int lastPolicyChangeTick, boolean tsunamiInsuranceActive)
     {
@@ -60,6 +61,7 @@ public final class Controller
                 tsunamiInsuranceActive, new AchievementManager());
     }
 
+    // Inizializza una nuova partita con griglia, politica e gestore degli obiettivi indicati.
     public Controller(Grid grid, Policy initialPolicy, AchievementManager achievementManager)
     {
         this.grid = Objects.requireNonNull(grid, "model.Grid cannot be null");
@@ -174,6 +176,7 @@ public final class Controller
         ));
     }
 
+    // Ricostruisce il controller da una partita salvata e dal gestore degli obiettivi.
     public Controller(Grid grid, Policy initialPolicy, int budget, int currentTick,
             int lastPolicyChangeTick, boolean tsunamiInsuranceActive, AchievementManager achievementManager)
     {
@@ -189,6 +192,7 @@ public final class Controller
         this.simulation = new Simulation(city, grid, currentTick, lastPolicyChangeTick, tsunamiInsuranceActive);
     }
 
+    // Crea una nuova partita con il gestore degli obiettivi esistente.
     public Controller(AchievementManager achievementManager)
     {
         this(new Grid(), new StandardPolicy(), achievementManager);
@@ -262,6 +266,7 @@ public final class Controller
         notifyObservers();
     }
 
+    // Verifica e registra una demolizione del giocatore, aggiornando statistiche e osservatori.
     public void removeConstructionByPlayer(int row, int column)
     {
         requireValidPosition(row, column);
@@ -288,6 +293,7 @@ public final class Controller
         notifyObservers();
     }
 
+    // Ripristina lo storico delle demolizioni salvato.
     public void restoreRemovalState(List<Integer> demolitionTicks)
     {
         simulation.restoreRemovalState(demolitionTicks);
@@ -315,16 +321,19 @@ public final class Controller
         return criminalActivityCreated;
     }
 
+    // Indica se il giocatore deve ancora rispondere all'invito alla loggia.
     public boolean isFreemasonryInvitationPending()
     {
         return simulation.isFreemasonryInvitationPending();
     }
 
+    // Restituisce la scelta del giocatore relativa alla loggia.
     public FreemasonryChoice getFreemasonryChoice()
     {
         return simulation.getFreemasonryChoice();
     }
 
+    // Registra la scelta relativa alla loggia e aggiorna obiettivi e osservatori.
     public boolean chooseFreemasonry(FreemasonryChoice choice)
     {
         boolean chosen = simulation.chooseFreemasonry(choice);
@@ -338,11 +347,13 @@ public final class Controller
         return chosen;
     }
 
+    // Ripristina la scelta relativa alla loggia da un salvataggio.
     public void restoreFreemasonryChoice(FreemasonryChoice choice)
     {
         simulation.restoreFreemasonryChoice(choice);
     }
 
+    // Ripristina il tick dell'ultima rimozione della loggia.
     public void restoreMasonicLodgeRemovedTick(int removedTick)
     {
         simulation.restoreMasonicLodgeRemovedTick(removedTick);
@@ -401,6 +412,7 @@ public final class Controller
         return new CellState(false, construction.getType(), onFire, powered, boosted);
     }
 
+    // Verifica se la costruzione presente nella cella richiede energia.
     public boolean cellConsumesPower(int row, int column)
     {
         requireValidPosition(row, column);
@@ -408,21 +420,25 @@ public final class Controller
         return construction != null && construction.getPowerConsumption() > 0;
     }
 
+    // Verifica se è consentito piazzare un'impresa di costruzione.
     public boolean canPlaceConstructionCompany()
     {
         return simulation.canPlaceConstructionCompany();
     }
 
+    // Verifica se è consentito piazzare una banca.
     public boolean canPlaceBank()
     {
         return simulation.canPlaceBank();
     }
 
+    // Verifica se il giocatore può richiedere un prestito.
     public boolean canRequestLoan()
     {
         return simulation.canRequestLoan();
     }
 
+    // Richiede il prestito e notifica gli osservatori se viene concesso.
     public boolean requestLoan(int amount)
     {
         boolean requested = simulation.requestLoan(amount);
@@ -435,27 +451,32 @@ public final class Controller
         return requested;
     }
 
+    // Restituisce l'importo massimo del prestito disponibile.
     public int getMaxLoanAmount()
     {
         return simulation.getMaxLoanAmount();
     }
 
+    // Ripristina lo stato del prestito da una partita salvata.
     public void restoreBankState(int lastLoanTick, boolean loanActive,
             int loanAmount, int loanStartTick, int remainingDebt)
     {
         simulation.restoreBankState(lastLoanTick, loanActive, loanAmount, loanStartTick, remainingDebt);
     }
 
+    // Indica se sono presenti banche nella città.
     public boolean hasBanks()
     {
         return simulation.hasBanks();
     }
 
+    // Verifica se è possibile acquistare o estendere l'assicurazione contro lo tsunami.
     public boolean canBuyTsunamiInsurance()
     {
         return simulation.canBuyTsunamiInsurance();
     }
 
+    // Acquista o estende l'assicurazione e notifica gli osservatori in caso di successo.
     public boolean buyTsunamiInsurance()
     {
         boolean bought = simulation.buyTsunamiInsurance();
@@ -468,46 +489,55 @@ public final class Controller
         return bought;
     }
 
+    // Restituisce il costo attuale dell'assicurazione contro lo tsunami.
     public int getTsunamiInsuranceCost()
     {
         return simulation.getTsunamiInsuranceCost();
     }
 
+    // Restituisce il numero di edifici ancora da assicurare contro lo tsunami.
     public int getTsunamiInsuranceBuildingCount()
     {
         return simulation.getTsunamiInsuranceBuildingCount();
     }
 
+    // Restituisce la percentuale di sconto sull'assicurazione contro lo tsunami.
     public int getTsunamiInsuranceDiscountPercentage()
     {
         return simulation.getTsunamiInsuranceDiscountPercentage();
     }
 
+    // Indica se l'assicurazione contro lo tsunami è stata attivata.
     public boolean isTsunamiInsuranceActive()
     {
         return simulation.isTsunamiInsuranceActive();
     }
 
+    // Verifica se è possibile acquistare la protezione antincendio nucleare.
     public boolean canBuyNuclearFireProtection()
     {
         return simulation.canBuyNuclearFireProtection();
     }
 
+    // Restituisce il costo attuale della protezione antincendio nucleare.
     public int getNuclearFireProtectionCost()
     {
         return simulation.getNuclearFireProtectionCost();
     }
 
+    // Restituisce il numero di centrali nucleari ancora prive di protezione.
     public int getNuclearPlantsNeedingFireProtectionCount()
     {
         return simulation.getNuclearPlantsNeedingFireProtectionCount();
     }
 
+    // Restituisce la percentuale di sconto sulla protezione antincendio nucleare.
     public int getNuclearFireProtectionDiscountPercentage()
     {
         return simulation.getNuclearFireProtectionDiscountPercentage();
     }
 
+    // Acquista la protezione nucleare e notifica gli osservatori in caso di successo.
     public boolean buyNuclearFireProtection()
     {
         boolean bought = simulation.buyNuclearFireProtection();
@@ -520,26 +550,31 @@ public final class Controller
         return bought;
     }
 
+    // Avvia la ricostruzione degli edifici assicurati contro lo tsunami.
     public void startTsunamiReconstruction()
     {
         simulation.startTsunamiReconstruction();
     }
 
+    // Indica se un edificio assicurato è stato ricostruito durante il tick.
     public boolean wasTsunamiReconstructionRestoredThisTick()
     {
         return simulation.wasTsunamiReconstructionRestoredThisTick();
     }
 
+    // Indica se la ricostruzione assicurativa è terminata durante il tick.
     public boolean wasTsunamiReconstructionCompletedThisTick()
     {
         return simulation.wasTsunamiReconstructionCompletedThisTick();
     }
 
+    // Indica se si è verificato un nuovo blackout durante il tick.
     public boolean didBlackoutOccurThisTick()
     {
         return simulation.didBlackoutOccurThisTick();
     }
 
+    // Ripristina gli edifici in attesa di ricostruzione e la direzione dello tsunami.
     public void restoreTsunamiReconstruction(List<ReconstructionEntry> entries, String direction)
     {
         simulation.restoreTsunamiReconstruction(entries, direction);
@@ -551,6 +586,7 @@ public final class Controller
         return grid.consumeExplosions();
     }
 
+    // Preleva il prossimo obiettivo appena sbloccato da mostrare al giocatore.
     public Achievement consumeNewlyUnlockedAchievement()
     {
         return achievementManager.consumeNewlyUnlockedAchievement();
@@ -694,6 +730,7 @@ public final class Controller
         return simulation.getActiveEarthquakeDirection();
     }
 
+    // Restituisce l'indice della riga o colonna colpita dal terremoto attivo.
     public int getActiveEarthquakeLineIndex()
     {
         return simulation.getActiveEarthquakeLineIndex();
@@ -737,31 +774,37 @@ public final class Controller
         }
     }
 
+    // Restituisce la riga del bersaglio dell'attacco missilistico.
     public int getActiveMissileTargetRow()
     {
         return simulation.getActiveMissileTargetRow();
     }
 
+    // Restituisce la colonna del bersaglio dell'attacco missilistico.
     public int getActiveMissileTargetColumn()
     {
         return simulation.getActiveMissileTargetColumn();
     }
 
+    // Indica se il missile dell'evento attivo è stato intercettato.
     public boolean isActiveMissileIntercepted()
     {
         return simulation.isActiveMissileIntercepted();
     }
 
+    // Indica se la difesa antimissile è stata resa disponibile.
     public boolean isMissileDefenseAvailable()
     {
         return simulation.isMissileDefenseAvailable();
     }
 
+    // Verifica se è possibile acquistare la difesa antimissile.
     public boolean canBuyMissileDefense()
     {
         return simulation.canBuyMissileDefense();
     }
 
+    // Acquista la difesa antimissile e notifica gli osservatori in caso di successo.
     public boolean buyMissileDefense()
     {
         boolean bought = simulation.buyMissileDefense();
@@ -774,11 +817,13 @@ public final class Controller
         return bought;
     }
 
+    // Verifica se è possibile riparare la difesa antimissile.
     public boolean canRepairMissileDefense()
     {
         return simulation.canRepairMissileDefense();
     }
 
+    // Ripara la difesa antimissile e notifica gli osservatori in caso di successo.
     public boolean repairMissileDefense()
     {
         boolean repaired = simulation.repairMissileDefense();
@@ -791,6 +836,7 @@ public final class Controller
         return repaired;
     }
 
+    // Ripara completamente la difesa e notifica gli osservatori in caso di successo.
     public boolean repairMissileDefenseFully()
     {
         boolean repaired = simulation.repairMissileDefenseFully();
@@ -803,46 +849,55 @@ public final class Controller
         return repaired;
     }
 
+    // Indica se la difesa antimissile è stata acquistata.
     public boolean isMissileDefensePurchased()
     {
         return simulation.isMissileDefensePurchased();
     }
 
+    // Indica se la difesa antimissile è attualmente operativa.
     public boolean isMissileDefenseActive()
     {
         return simulation.isMissileDefenseActive();
     }
 
+    // Restituisce il numero di colpi che la difesa può ancora assorbire.
     public int getMissileDefenseHitsRemaining()
     {
         return simulation.getMissileDefenseHitsRemaining();
     }
 
+    // Restituisce il costo di acquisto della difesa antimissile.
     public int getMissileDefensePurchaseCost()
     {
         return simulation.getMissileDefensePurchaseCost();
     }
 
+    // Restituisce la percentuale di sconto sull'acquisto della difesa.
     public int getMissileDefensePurchaseDiscountPercentage()
     {
         return simulation.getMissileDefensePurchaseDiscountPercentage();
     }
 
+    // Restituisce il costo di una riparazione della difesa.
     public int getMissileDefenseRepairCost()
     {
         return simulation.getMissileDefenseRepairCost();
     }
 
+    // Restituisce il costo del ripristino completo della difesa.
     public int getMissileDefenseFullRepairCost()
     {
         return simulation.getMissileDefenseFullRepairCost();
     }
 
+    // Ripristina lo stato della difesa antimissile da un salvataggio.
     public void restoreMissileDefenseState(boolean purchased, int hitsRemaining)
     {
         simulation.restoreMissileDefenseState(purchased, hitsRemaining);
     }
 
+    // Verifica se l'obiettivo indicato è stato sbloccato.
     public boolean isAchievementUnlocked(Achievement achievement)
     {
         return achievementManager.isUnlocked(achievement);
@@ -854,16 +909,19 @@ public final class Controller
         return simulation.getActiveEventType();
     }
 
+    // Indica se la partita è terminata.
     public boolean isGameOver()
     {
         return simulation.isGameOver();
     }
 
+    // Ripristina il numero di tick trascorsi in condizioni economiche critiche.
     public void restoreBankruptcyState(int criticalTicks)
     {
         simulation.restoreBankruptcyState(criticalTicks);
     }
 
+    // Verifica se il tipo di costruzione è stato sbloccato al tick corrente.
     public boolean isConstructionUnlocked(ConstructionType type)
     {
         Construction construction = ConstructionFactory.create(type);
@@ -871,21 +929,25 @@ public final class Controller
         return simulation.getCurrentTick() >= construction.getUnlockTick();
     }
 
+    // Restituisce il numero di attività criminali eliminate nel tick.
     public int getRemovedCriminalActivities()
     {
         return simulation.getRemovedCriminalActivities();
     }
 
+    // Restituisce il numero di gruppi terroristici eliminati nel tick.
     public int getRemovedTerroristicGroups()
     {
         return simulation.getRemovedTerroristicGroups();
     }
 
+    // Restituisce il numero di gruppi terroristici eliminati dalle basi militari nel tick.
     public int getRemovedTerroristicGroupsByMilitary()
     {
         return simulation.getRemovedTerroristicGroupsByMilitary();
     }
 
+    // Indica se è comparso un nuovo gruppo terroristico durante il tick.
     public boolean wasTerroristicGroupCreated()
     {
         return simulation.wasTerroristicGroupCreated();

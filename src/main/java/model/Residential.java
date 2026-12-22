@@ -14,6 +14,7 @@ public class Residential extends Construction
     private int populationGrowthRate = 1;
     private int populationDecreaseRate = 1;
 
+    // Crea una residenza con il costo e il consumo energetico previsti.
     public Residential()
     {
         super(0, POWER_CONSUMPTION, PLACEMENT_PRICE);
@@ -73,11 +74,13 @@ public class Residential extends Construction
         }
     }
 
+    // Verifica se la residenza non ha più abitanti.
     public boolean hasNoPopulation()
     {
         return population == 0;
     }
 
+    // Restituisce il numero di abitanti della residenza.
     public int getPopulation()
     {
         return population;
@@ -104,6 +107,7 @@ public class Residential extends Construction
         return hasNoPopulation();
     }
 
+    // Identifica la costruzione come residenziale.
     @Override
     public ConstructionType getType()
     {
@@ -124,12 +128,14 @@ public class Residential extends Construction
         this.populationDecreaseRate = populationDecreaseRate;
     }
 
+    // Restituisce il costo di manutenzione della residenza.
     @Override
     public int getMaintenanceCost()
     {
         return MAINTENANCE_COST;
     }
 
+    // Diminuisce la popolazione senza consentire valori negativi.
     public void decreasePopulationBy(int amount)
     {
         population -= amount;

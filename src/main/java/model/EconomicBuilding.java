@@ -116,12 +116,14 @@ public abstract class EconomicBuilding extends Construction
         setEconomyGrowthRate(economyGrowthRate);
     }
 
+    // Verifica se ci sono abbastanza disoccupati per consentire il piazzamento.
     @Override
     public boolean isPlacementAllowed(int pollution, int unemployed)
     {
         return unemployed >= getNumberOfEmployee();
     }
 
+    // Restituisce il messaggio che spiega quanti lavoratori sono necessari per la costruzione.
     @Override
     public String getPlacementErrorMessage(int pollution, int unemployed)
     {

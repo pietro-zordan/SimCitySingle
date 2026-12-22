@@ -37,6 +37,7 @@ public class Park extends Construction {
         return ConstructionType.PARK;
     }
 
+    // Restituisce il costo di manutenzione del parco.
     @Override
     public int getMaintenanceCost()
     {

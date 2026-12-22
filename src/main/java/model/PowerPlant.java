@@ -60,12 +60,14 @@ public class PowerPlant extends Construction {
         return isActive();
     }
 
+    // Restituisce il costo di manutenzione della centrale elettrica.
     @Override
     public int getMaintenanceCost()
     {
         return 10;
     }
 
+    // Identifica la costruzione come centrale elettrica.
     @Override
     public ConstructionType getType() {
         return ConstructionType.POWER_PLANT;

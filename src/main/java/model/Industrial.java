@@ -27,6 +27,7 @@ public class Industrial extends EconomicBuilding{
     }
 
 
+    // Restituisce il numero di lavoratori richiesti dall'industria.
     @Override
     public int getNumberOfEmployee(){
         return NUM_EMPLOYEE;
@@ -61,6 +62,7 @@ public class Industrial extends EconomicBuilding{
         return MAX_MONEY_PRODUCTION;
     }
 
+    // Identifica la costruzione come industria.
     @Override
     public ConstructionType getType()
     {
@@ -69,18 +71,21 @@ public class Industrial extends EconomicBuilding{
 
     private static final int MAINTENANCE_COST = 200;
 
+    // Restituisce il costo di manutenzione dell'industria.
     @Override
     public int getMaintenanceCost()
     {
         return MAINTENANCE_COST;
     }
 
+    // Verifica la disponibilità di lavoratori e il rispetto del limite di inquinamento.
     @Override
     public boolean isPlacementAllowed(int pollution, int unemployed)
     {
         return super.isPlacementAllowed(pollution, unemployed) && pollution < MAX_POLLUTION;
     }
 
+    // Restituisce il messaggio relativo al vincolo di piazzamento non rispettato.
     @Override
     public String getPlacementErrorMessage(int pollution, int unemployed)
     {

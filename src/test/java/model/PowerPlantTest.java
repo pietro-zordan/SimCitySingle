@@ -9,12 +9,14 @@ class PowerPlantTest
 {
     private PowerPlant powerPlant;
 
+    // Prepara una centrale elettrica prima di ciascun test.
     @BeforeEach
     void setUp()
     {
         powerPlant = new PowerPlant();
     }
 
+    // Verifica i valori iniziali della centrale.
     @Test
     void initialValuesAreCorrect()
     {
@@ -36,6 +38,7 @@ class PowerPlantTest
         assertEquals(ConstructionType.POWER_PLANT, powerPlant.getType());
     }
 
+    // Verifica che la sospensione interrompa la produzione energetica.
     @Test
     void suspensionStopsProduction()
     {
@@ -50,6 +53,7 @@ class PowerPlantTest
         assertEquals(0, powerPlant.getPollutionImpact());
     }
 
+    // Verifica che la riattivazione ripristini la produzione.
     @Test
     void resumeRestoresProduction()
     {

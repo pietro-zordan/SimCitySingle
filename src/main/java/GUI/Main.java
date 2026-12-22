@@ -115,6 +115,7 @@ public class Main
         startButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Crea una nuova simulazione e apre la schermata di gioco.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -128,6 +129,7 @@ public class Main
         loadButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Carica una partita salvata.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -139,6 +141,7 @@ public class Main
         achievementsButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Apre la schermata degli obiettivi.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -159,6 +162,7 @@ public class Main
             resumeButton.setOnAction(
                     new EventHandler<ActionEvent>()
                     {
+                        // Torna alla simulazione in corso.
                         @Override
                         public void handle(ActionEvent event)
                         {
@@ -188,6 +192,7 @@ public class Main
         scene.setOnKeyPressed(
                 new EventHandler<KeyEvent>()
                 {
+                    // Gestisce la scorciatoia da tastiera per azzerare gli obiettivi.
                     @Override
                     public void handle(KeyEvent event)
                     {
@@ -203,11 +208,13 @@ public class Main
         stage.setScene(scene);
     }
 
+    // Crea e mostra la schermata degli obiettivi.
     private void showAchievementsScreen()
     {
         AchievementsView achievementsView = new AchievementsView(achievementManager,
                 new Runnable()
                 {
+                    // Torna al menu principale dalla schermata degli obiettivi.
                     @Override
                     public void run()
                     {
@@ -263,6 +270,7 @@ public class Main
         gameView = new GameView(controller, this, progressManager, SAVE_FILE_PATH, soundManager,
                 new Runnable()
                 {
+                    // Salva lo stato degli obiettivi.
                     @Override
                     public void run()
                     {

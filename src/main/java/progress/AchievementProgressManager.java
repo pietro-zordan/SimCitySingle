@@ -17,6 +17,7 @@ public class AchievementProgressManager
 {
     private final Gson gson;
 
+    // Configura la serializzazione JSON dello stato degli obiettivi.
     public AchievementProgressManager()
     {
         gson = new GsonBuilder().setPrettyPrinting().create();

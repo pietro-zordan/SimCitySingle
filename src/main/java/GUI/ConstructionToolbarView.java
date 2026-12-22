@@ -63,6 +63,7 @@ public final class ConstructionToolbarView
 
     private VBox nuclearPlantBox;
 
+    // Inizializza la barra delle costruzioni e collega le selezioni al gestore fornito.
     public ConstructionToolbarView(Controller controller, Consumer<ConstructionType> selectionHandler)
     {
         if (controller == null || selectionHandler == null)
@@ -92,6 +93,7 @@ public final class ConstructionToolbarView
         showCategory(ZONES, zonesButton);
     }
 
+    // Crea i pulsanti associati ai tipi di costruzione disponibili.
     private void createConstructionButtons()
     {
         for (ConstructionType type : TYPES)
@@ -107,11 +109,13 @@ public final class ConstructionToolbarView
         }
     }
 
+    // Collega i pulsanti delle categorie alle rispettive liste di costruzioni.
     private void configureCategoryButtons()
     {
         zonesButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Mostra le costruzioni della categoria zone.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -123,6 +127,7 @@ public final class ConstructionToolbarView
         infrastructureButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Mostra le costruzioni della categoria infrastrutture.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -134,6 +139,7 @@ public final class ConstructionToolbarView
         servicesButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Mostra le costruzioni della categoria servizi.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -143,6 +149,7 @@ public final class ConstructionToolbarView
         );
     }
 
+    // Visualizza le costruzioni della categoria selezionata e aggiorna il relativo pulsante.
     private void showCategory(List<ConstructionType> category, Button selectedCategoryButton)
     {
         constructionButtons.getChildren().clear();
@@ -159,6 +166,7 @@ public final class ConstructionToolbarView
         selectedCategoryButton.setStyle("-fx-font-weight: bold;");
     }
 
+    // Crea il riquadro di una costruzione con pulsante e indicazione del costo.
     private VBox createConstructionBox(final ConstructionType type)
     {
         Button button = new Button(getButtonText(type));
@@ -177,6 +185,7 @@ public final class ConstructionToolbarView
         button.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Comunica al gestore la costruzione selezionata.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -204,6 +213,7 @@ public final class ConstructionToolbarView
         return box;
     }
 
+    // Restituisce il testo da mostrare sul pulsante della costruzione.
     private String getButtonText(ConstructionType type)
     {
         return switch (type)
@@ -227,6 +237,7 @@ public final class ConstructionToolbarView
         };
     }
 
+    // Restituisce il colore grafico associato al tipo di costruzione.
     private Color getConstructionColor(ConstructionType type)
     {
         return switch (type)
@@ -250,6 +261,7 @@ public final class ConstructionToolbarView
         };
     }
 
+    // Aggiorna la disponibilità dei pulsanti in base agli sblocchi del gioco.
     public void refreshAvailability()
     {
         boolean nuclearPlantVisible = controller.shouldShowNuclearPlant();
@@ -267,6 +279,7 @@ public final class ConstructionToolbarView
         }
     }
 
+    // Aggiorna i costi mostrati nella barra delle costruzioni.
     public void refreshCosts()
     {
         for (ConstructionType type : TYPES)
@@ -275,6 +288,7 @@ public final class ConstructionToolbarView
         }
     }
 
+    // Restituisce il contenitore grafico della barra.
     public VBox getView()
     {
         return view;

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AchievementManagerTest
 {
+    // Verifica che uno stesso obiettivo venga sbloccato una sola volta.
     @Test
     void unlocksAchievementOnlyOnce()
     {
@@ -20,6 +21,7 @@ class AchievementManagerTest
         assertTrue(manager.isUnlocked(Achievement.FIRST_NUCLEAR_PLANT));
     }
 
+    // Verifica il ripristino degli obiettivi precedentemente sbloccati.
     @Test
     void restoresUnlockedAchievements()
     {
@@ -28,6 +30,7 @@ class AchievementManagerTest
         assertTrue(manager.isUnlocked(Achievement.FIRST_NUCLEAR_PLANT));
     }
 
+    // Verifica che il reset cancelli gli obiettivi.
     @Test
     void resetClearsAchievements()
     {

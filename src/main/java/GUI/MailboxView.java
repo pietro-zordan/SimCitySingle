@@ -101,6 +101,7 @@ public final class MailboxView
         // La casella si richiude solo dopo la chiusura dell'ultima lettera letta.
         dockingDelay.setOnFinished(new EventHandler<ActionEvent>()
         {
+            // Richiude la casella di posta quando tutti i messaggi sono stati letti.
             @Override
             public void handle(ActionEvent event)
             {
@@ -222,6 +223,7 @@ public final class MailboxView
         arrivalAnimation = new ParallelTransition(fade, slide);
         arrivalAnimation.setOnFinished(new EventHandler<ActionEvent>()
         {
+            // Ripristina lo stato grafico della casella al termine dell'animazione di arrivo.
             @Override
             public void handle(ActionEvent event)
             {
@@ -284,6 +286,7 @@ public final class MailboxView
         // Il clic segna la lettera come letta e la apre nel riquadro centrale.
         preview.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Apre il messaggio selezionato e lo contrassegna come letto.
             @Override
             public void handle(ActionEvent event)
             {
@@ -316,6 +319,7 @@ public final class MailboxView
         );
         close.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Chiude il lettore del messaggio e aggiorna la casella di posta.
             @Override
             public void handle(ActionEvent event)
             {
@@ -412,6 +416,7 @@ public final class MailboxView
         button.setVisible(false);
         button.setOnAction(new EventHandler<ActionEvent>()
         {
+            // Riapre la casella di posta con l'animazione prevista.
             @Override
             public void handle(ActionEvent event)
             {
@@ -468,6 +473,7 @@ public final class MailboxView
         foldingAnimation = new ParallelTransition(slide, shrink, fade);
         foldingAnimation.setOnFinished(new EventHandler<ActionEvent>()
         {
+            // Rimuove gli elementi temporanei al termine dell'animazione di chiusura.
             @Override
             public void handle(ActionEvent event)
             {

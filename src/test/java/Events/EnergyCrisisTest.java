@@ -30,12 +30,14 @@ class EnergyCrisisTest
 
     private EnergyCrisis energyCrisis;
 
+    // Prepara la città e l'evento di crisi energetica per ciascun test.
     @BeforeEach
     void setUp()
     {
         energyCrisis = new EnergyCrisis(city, grid);
     }
 
+    // Verifica che ogni tick della crisi applichi il costo aggiuntivo previsto.
     @Test
     void testUpdateOfOneTickAppliesExtraCost()
     {
@@ -54,6 +56,7 @@ class EnergyCrisisTest
         verify(city, times(1)).updateBudget(-50);
     }
 
+    // Verifica che la crisi possa iniziare quando sono presenti edifici alimentati.
     @Test
     void testCanStartWithPoweredBuildings()
     {

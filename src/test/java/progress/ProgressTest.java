@@ -176,6 +176,7 @@ class ProgressTest {
         assertEquals(ConstructionType.RESIDENTIAL, controller.getCellState(5, 6).type());
     }
 
+    // Verifica il ripristino dei tempi di attesa delle demolizioni e della polizia dopo il salvataggio JSON.
     @Test
     void demolitionAndPoliceCountdownsSurviveJsonSaveAndLoad()
     {
@@ -220,6 +221,7 @@ class ProgressTest {
         assertTrue(restoredCriminalActivity.canBeRemovedByPolice(45));
     }
 
+    // Verifica che un salvataggio precedente conservi le demolizioni già utilizzate.
     @Test
     void olderSaveKeepsSpentDemolitionQuota()
     {
@@ -248,6 +250,7 @@ class ProgressTest {
                 .getAsJsonObject().getAsJsonArray("demolitionTicks").get(0).getAsInt());
     }
 
+    // Verifica il ripristino del conteggio dei tick in condizioni economiche critiche.
     @Test
     void bankruptcyCountdownSurvivesSaveAndLoad()
     {
@@ -262,6 +265,7 @@ class ProgressTest {
         assertFalse(restored.isGameOver());
     }
 
+    // Verifica che una partita terminata resti tale dopo il caricamento.
     @Test
     void loadingLostGameKeepsItOver()
     {
@@ -277,6 +281,7 @@ class ProgressTest {
         assertEquals(0, restored.getCurrentTick());
     }
 
+    // Verifica il ripristino della ricostruzione assicurativa in sospeso.
     @Test
     void pendingTsunamiReconstructionSurvivesSaveAndLoad()
     {
@@ -311,6 +316,7 @@ class ProgressTest {
         assertEquals(ConstructionType.RESIDENTIAL, restoredController.getCellState(0, 5).type());
     }
 
+    // Verifica che l'erba presente nei vecchi salvataggi venga ignorata al caricamento.
     @Test
     void oldSavedGrassIsIgnoredWhenLoading()
     {
@@ -322,6 +328,7 @@ class ProgressTest {
         assertTrue(restoredGrid.getCell(4, 4).isEmpty());
     }
 
+    // Verifica che l'erba non venga più inclusa nel salvataggio.
     @Test
     void grassIsNotSavedAnymore()
     {

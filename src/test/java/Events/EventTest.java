@@ -18,6 +18,7 @@ class EventTest {
     private Event dummyEvent;
     private Event infiniteEvent;
 
+    // Prepara gli eventi di prova con e senza durata.
     @BeforeEach
     void setUp() {
         // Creiamo una classe concreta fittizia con durata definita (5 tick)
@@ -26,6 +27,7 @@ class EventTest {
                 this.launchNumber = 10; // Inizializziamo launchNumber per il test
             }
 
+            // Restituisce il tipo del primo evento di prova.
             @Override
             public EventType getType() {
                 return null;
@@ -34,6 +36,7 @@ class EventTest {
 
         // Creiamo una classe concreta fittizia senza durata definita
         infiniteEvent = new Event(city) {
+            // Restituisce il tipo del secondo evento di prova.
             @Override
             public EventType getType() {
                 return null;
@@ -41,6 +44,7 @@ class EventTest {
         };
     }
 
+    // Verifica le condizioni di avvio di un evento.
     @Test
     void testCanStart() {
         // canStart() restituisce true se probability == launchNumber - 1[cite: 5]
@@ -51,6 +55,7 @@ class EventTest {
         assertFalse(dummyEvent.canStart());
     }
 
+    // Verifica la conclusione di un evento con durata definita.
     @Test
     void testIsFinishedWithDuration() {
         // La durata impostata nel costruttore è 5[cite: 5]
@@ -60,6 +65,7 @@ class EventTest {
         assertTrue(dummyEvent.isFinished(10));
     }
 
+    // Verifica il comportamento della conclusione di un evento senza durata definita.
     @Test
     void testIsFinishedWithoutDuration() {
         // Se tickDuration è -1, l'evento non finisce in base ai tick[cite: 5]

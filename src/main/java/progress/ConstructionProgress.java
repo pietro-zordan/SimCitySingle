@@ -27,6 +27,7 @@ public class ConstructionProgress {
     private int policeLastRemovalTick;
     private int criminalActivityCreationTick;
 
+    // Crea i dati di salvataggio della costruzione con i valori predefiniti delle protezioni.
     public ConstructionProgress(ConstructionType type, int row, int column, int population,
             int populationGrowthRate, int populationDecreaseRate, double economyGrowthRate, int moneyProduction)
     {
@@ -34,6 +35,7 @@ public class ConstructionProgress {
                 populationDecreaseRate, economyGrowthRate, moneyProduction, false);
     }
 
+    // Crea i dati di salvataggio includendo la copertura contro lo tsunami.
     public ConstructionProgress(ConstructionType type, int row, int column, int population, int populationGrowthRate,
             int populationDecreaseRate, double economyGrowthRate, int moneyProduction, boolean tsunamiInsured)
     {
@@ -41,6 +43,7 @@ public class ConstructionProgress {
                 populationDecreaseRate, economyGrowthRate, moneyProduction, tsunamiInsured, false);
     }
 
+    // Crea i dati di salvataggio includendo anche la protezione antincendio.
     public ConstructionProgress(ConstructionType type, int row,
             int column, int population, int populationGrowthRate, int populationDecreaseRate,
             double economyGrowthRate, int moneyProduction, boolean tsunamiInsured, boolean fireProtected)
@@ -49,6 +52,7 @@ public class ConstructionProgress {
                 populationDecreaseRate, economyGrowthRate, moneyProduction, tsunamiInsured, fireProtected, 0);
     }
 
+    // Memorizza i dati della costruzione da ripristinare al caricamento.
     public ConstructionProgress(ConstructionType type, int row,
             int column, int population, int populationGrowthRate, int populationDecreaseRate, double economyGrowthRate,
             int moneyProduction, boolean tsunamiInsured, boolean fireProtected, int terroristicGroupLifetimeTicks)
@@ -105,56 +109,67 @@ public class ConstructionProgress {
         return progress;
     }
 
+    // Restituisce il tipo della costruzione salvata.
     public ConstructionType getType()
     {
         return type;
     }
 
+    // Restituisce la riga della costruzione salvata.
     public int getRow()
     {
         return row;
     }
 
+    // Restituisce la colonna della costruzione salvata.
     public int getColumn()
     {
         return column;
     }
 
+    // Restituisce la popolazione salvata.
     public int getPopulation()
     {
         return population;
     }
 
+    // Restituisce il tasso di crescita della popolazione salvato.
     public int getPopulationGrowthRate()
     {
         return populationGrowthRate;
     }
 
+    // Restituisce il tasso di diminuzione della popolazione salvato.
     public int getPopulationDecreaseRate()
     {
         return populationDecreaseRate;
     }
 
+    // Restituisce il tasso di crescita economica salvato.
     public double getEconomyGrowthRate()
     {
         return economyGrowthRate;
     }
 
+    // Restituisce la produzione di denaro salvata.
     public int getMoneyProduction()
     {
         return moneyProduction;
     }
 
+    // Indica se la costruzione salvata era assicurata contro lo tsunami.
     public boolean isTsunamiInsured()
     {
         return tsunamiInsured;
     }
 
+    // Indica se la costruzione salvata era protetta dagli incendi.
     public boolean isFireProtected()
     {
         return fireProtected;
     }
 
+    // Restituisce il numero di tick di attività del gruppo terroristico salvato.
     public int getTerroristicGroupLifetimeTicks()
     {
         return terroristicGroupLifetimeTicks;

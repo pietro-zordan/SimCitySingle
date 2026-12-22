@@ -255,6 +255,7 @@ public final class GridView
                 cell.setOnMouseClicked(
                         new EventHandler<MouseEvent>()
                         {
+                            // Gestisce il clic sulla cella quando non è in corso il piazzamento delle strade tramite trascinamento.
                             @Override
                             public void handle(MouseEvent event)
                             {
@@ -269,6 +270,7 @@ public final class GridView
                 cell.setOnMousePressed(
                         new EventHandler<MouseEvent>()
                         {
+                            // Avvia il trascinamento per piazzare una strada con il pulsante principale.
                             @Override
                             public void handle(MouseEvent event)
                             {
@@ -285,6 +287,7 @@ public final class GridView
                 cell.setOnMouseDragged(
                         new EventHandler<MouseEvent>()
                         {
+                            // Aggiorna l'anteprima delle strade durante il trascinamento.
                             @Override
                             public void handle(MouseEvent event)
                             {
@@ -300,6 +303,7 @@ public final class GridView
                 cell.setOnMouseReleased(
                         new EventHandler<MouseEvent>()
                         {
+                            // Conclude il trascinamento e tenta di piazzare le strade.
                             @Override
                             public void handle(MouseEvent event)
                             {
@@ -337,6 +341,7 @@ public final class GridView
         }
     }
 
+    // Memorizza la cella iniziale del trascinamento delle strade.
     private void startRoadDrag(int row, int column)
     {
         roadDragActive = true;
@@ -397,6 +402,7 @@ public final class GridView
         }
     }
 
+    // Mostra o nasconde l'anteprima delle strade sul percorso selezionato.
     private void showRoadPreview(boolean visible)
     {
         int rowStep = Integer.compare(roadEndRow, roadStartRow);
@@ -410,6 +416,7 @@ public final class GridView
         }
     }
 
+    // Conclude il trascinamento e prova a piazzare le strade del percorso.
     private void finishRoadDrag()
     {
         roadDragActive = false;
@@ -469,6 +476,7 @@ public final class GridView
         }
     }
 
+    // Crea l'icona grafica della loggia massonica.
     private static StackPane createLodgeIcon()
     {
         Polygon triangle = new Polygon(15.0, 2.0, 27.0, 26.0, 3.0, 26.0);
@@ -626,6 +634,7 @@ public final class GridView
         }
     }
 
+    // Avvia la comparsa periodica delle scintille della crisi energetica.
     private void startCrisisSparks()
     {
         crisisSparkTimeline = new Timeline(new KeyFrame(Duration.seconds(1.6),
@@ -634,6 +643,7 @@ public final class GridView
         crisisSparkTimeline.play();
     }
 
+    // Mostra le scintille su alcune celle interessate dalla crisi energetica.
     private void showCrisisSparks()
     {
         clearCrisisSparks();
@@ -657,6 +667,7 @@ public final class GridView
         }
     }
 
+    // Nasconde le scintille attualmente visibili.
     private void clearCrisisSparks()
     {
         for (Label spark : crisisVisibleSparks)
@@ -666,6 +677,7 @@ public final class GridView
         crisisVisibleSparks.clear();
     }
 
+    // Interrompe gli effetti grafici periodici della griglia.
     public void stop()
     {
         energyCrisisActive = false;
@@ -813,11 +825,13 @@ public final class GridView
         renderedStates[row][column] = state;
     }
 
+    // Verifica se la cella deve mostrare l'effetto della crisi energetica.
     private boolean isCrisisAffected(int row, int column, Controller.CellState state)
     {
         return !state.empty() && state.powered() && controller.cellConsumesPower(row, column);
     }
 
+    // Aggiorna il tooltip con consumo e capacità della centrale elettrica.
     private void updatePowerPlantTooltip(int row, int column)
     {
         powerPlantTooltips[row][column].setText("Energy: " + controller.getPowerPlantEnergyConsumed(row, column)
@@ -1098,6 +1112,7 @@ public final class GridView
         visibleExplosionOverlays.clear();
     }
 
+    // Attiva la demolizione e annulla un eventuale trascinamento stradale.
     public void activateDemolition()
     {
         if (roadDragActive)
@@ -1108,6 +1123,7 @@ public final class GridView
         demolitionActive = true;
     }
 
+    // Disattiva la modalità demolizione.
     public void cancelDemolition()
     {
         demolitionActive = false;
@@ -1158,6 +1174,7 @@ public final class GridView
         return new ImagePattern(image, 0, 0, CELL_SIZE, CELL_SIZE, false);
     }
 
+    // Calcola le coordinate del centro della cella nel sistema della scena.
     public Point2D getCellCenterInScene(int row, int column)
     {
         if (row < 0 || row >= controller.getNumberOfRows() || column < 0 || column >= controller.getNumberOfColumns())
@@ -1168,6 +1185,7 @@ public final class GridView
         return cells[row][column].localToScene(CELL_SIZE / 2.0, CELL_SIZE / 2.0);
     }
 
+    // Calcola la posizione orizzontale del centro della colonna nella griglia.
     public double getCellCenterOffsetX(int column)
     {
         if (column < 0 || column >= controller.getNumberOfColumns())
@@ -1181,6 +1199,7 @@ public final class GridView
         return cellCenterFromLeft - getGridVisualWidth() / 2.0;
     }
 
+    // Calcola la posizione verticale del centro della riga nella griglia.
     public double getCellCenterOffsetY(int row)
     {
         if (row < 0 || row >= controller.getNumberOfRows())
@@ -1193,18 +1212,21 @@ public final class GridView
         return cellCenterFromTop - getGridVisualHeight() / 2.0;
     }
 
+    // Calcola la larghezza grafica complessiva della griglia.
     public double getGridVisualWidth()
     {
         return view.getPadding().getLeft() + view.getPadding().getRight()
                 + controller.getNumberOfColumns() * CELL_SIZE + (controller.getNumberOfColumns() - 1) * view.getHgap();
     }
 
+    // Calcola l'altezza grafica complessiva della griglia.
     public double getGridVisualHeight()
     {
         return view.getPadding().getTop() + view.getPadding().getBottom()
                 + controller.getNumberOfRows() * CELL_SIZE + (controller.getNumberOfRows() - 1) * view.getVgap();
     }
 
+    // Imposta l'azione grafica da eseguire dopo l'espansione della griglia.
     public void setExpansionViewAction(Runnable expansionViewAction)
     {
         this.expansionViewAction = expansionViewAction;

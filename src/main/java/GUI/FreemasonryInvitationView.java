@@ -54,6 +54,7 @@ public final class FreemasonryInvitationView
     private final DoubleProperty unrollProgress = new SimpleDoubleProperty(0);
     private Timeline animation;
 
+    // Crea la schermata dell'invito e collega i gestori della scelta e della chiusura.
     public FreemasonryInvitationView(Consumer<FreemasonryChoice> choiceHandler, Runnable closeHandler)
     {
         if (choiceHandler == null || closeHandler == null)
@@ -85,6 +86,7 @@ public final class FreemasonryInvitationView
         ChangeListener<Number> redraw =
                 new ChangeListener<Number>()
                 {
+                    // Ridisegna la texture quando cambiano le dimensioni del contenitore.
                     @Override
                     public void changed(ObservableValue<? extends Number> value, Number oldSize, Number newSize)
                     {
@@ -129,6 +131,7 @@ public final class FreemasonryInvitationView
         acceptButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Registra l'accettazione dell'invito.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -140,6 +143,7 @@ public final class FreemasonryInvitationView
         declineButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
+                    // Registra il rifiuto dell'invito.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -180,6 +184,7 @@ public final class FreemasonryInvitationView
         return font == null ? "Georgia" : font.getFamily();
     }
 
+    // Configura l'aspetto grafico del pulsante.
     private void configureButton(Button button, String inkFont)
     {
         button.setPrefSize(205, 55);
@@ -195,6 +200,7 @@ public final class FreemasonryInvitationView
         );
     }
 
+    // Crea l'elemento grafico del rotolo di pergamena.
     private Rectangle createRoll()
     {
         Rectangle roll = new Rectangle(0, 24);
@@ -206,6 +212,7 @@ public final class FreemasonryInvitationView
         return roll;
     }
 
+    // Crea il simbolo dell'occhio per l'invito.
     private Group createEyeSymbol()
     {
         Polygon triangle = new Polygon(0.0, -67.0, -83.0, 68.0, 83.0, 68.0);
@@ -230,6 +237,7 @@ public final class FreemasonryInvitationView
         return symbol;
     }
 
+    // Disegna la texture della pergamena.
     private void drawTexture()
     {
         double width = texture.getWidth();
@@ -274,16 +282,19 @@ public final class FreemasonryInvitationView
         graphics.strokeRect(30, 40, width - 60, height - 80);
     }
 
+    // Restituisce il contenitore grafico dell'invito.
     public StackPane getView()
     {
         return view;
     }
 
+    // Indica se l'invito è attualmente visibile.
     public boolean isShowing()
     {
         return view.isVisible();
     }
 
+    // Mostra l'invito e avvia l'animazione di apertura.
     public void show()
     {
         if (view.isVisible())
@@ -301,6 +312,7 @@ public final class FreemasonryInvitationView
         animation.setOnFinished(
                 new EventHandler<ActionEvent>()
                 {
+                    // Riabilita i pulsanti quando l'animazione di apertura termina.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -314,6 +326,7 @@ public final class FreemasonryInvitationView
         animation.play();
     }
 
+    // Comunica la scelta del giocatore e avvia la chiusura dell'invito.
     private void choose(FreemasonryChoice choice)
     {
         acceptButton.setDisable(true);
@@ -325,6 +338,7 @@ public final class FreemasonryInvitationView
         animation.setOnFinished(
                 new EventHandler<ActionEvent>()
                 {
+                    // Nasconde l'invito e notifica la chiusura al termine dell'animazione.
                     @Override
                     public void handle(ActionEvent event)
                     {
@@ -337,6 +351,7 @@ public final class FreemasonryInvitationView
         animation.play();
     }
 
+    // Interrompe l'animazione dell'invito.
     public void stop()
     {
         if (animation != null)

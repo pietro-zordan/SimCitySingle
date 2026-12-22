@@ -17,6 +17,7 @@ public class AchievementChecker
     private boolean energyCrisisHadResidential;
     private final Set<Residential> energyCrisisResidentials = new HashSet<>();
 
+    // Crea il verificatore degli obiettivi associandolo al relativo gestore.
     public AchievementChecker(AchievementManager achievementManager)
     {
         this.achievementManager = Objects.requireNonNull(achievementManager, "Achievement manager cannot be null");
@@ -58,6 +59,7 @@ public class AchievementChecker
         }
     }
 
+    // Controlla se è stato raggiunto il traguardo della popolazione.
     private void checkPopulation(City city)
     {
         if (city.getGlobalPopulation() >= 1000 && !achievementManager.isUnlocked(Achievement.FIRST_1000_INHABITANTS))
@@ -66,6 +68,7 @@ public class AchievementChecker
         }
     }
 
+    // Controlla se il bilancio ha raggiunto il traguardo economico.
     private void checkBudget(City city)
     {
         if (city.getBudget() >= 50000 && !achievementManager.isUnlocked(Achievement.A_LOT_OF_MONEY))
@@ -74,6 +77,7 @@ public class AchievementChecker
         }
     }
 
+    // Verifica l'obiettivo associato alla demolizione di una centrale nucleare da parte del giocatore.
     public void onConstructionRemovedByPlayer(ConstructionType type)
     {
         if (type == ConstructionType.NUCLEAR_PLANT && !achievementManager.isUnlocked(Achievement.WHY_WOULD_YOU_DO_THAT))
@@ -82,6 +86,7 @@ public class AchievementChecker
         }
     }
 
+    // Verifica l'obiettivo legato all'espansione della griglia.
     public void checkMetropolis(Grid grid)
     {
         Objects.requireNonNull(grid, "Grid cannot be null");
@@ -165,6 +170,7 @@ public class AchievementChecker
         }
     }
 
+    // Verifica se una delle residenze monitorate durante la crisi energetica ha perso tutta la popolazione.
     private boolean hasResidentialReachedZeroPopulation()
     {
         for (Residential residential : energyCrisisResidentials)
@@ -187,6 +193,7 @@ public class AchievementChecker
         energyCrisisResidentials.clear();
     }
 
+    // Sblocca l'obiettivo associato all'accettazione dell'invito alla loggia.
     public void onFreemasonryChoice(FreemasonryChoice choice)
     {
         if (choice == FreemasonryChoice.ACCEPTED && !achievementManager.isUnlocked(Achievement.ILLUMINATED))

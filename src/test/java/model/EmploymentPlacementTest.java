@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EmploymentPlacementTest
 {
+    // Verifica che il commercio richieda almeno trenta disoccupati.
     @Test
     void commercialRequiresThirtyUnemployedCitizens()
     {
@@ -16,6 +17,7 @@ class EmploymentPlacementTest
         assertTrue(commercial.isPlacementAllowed(0, 30));
     }
 
+    // Verifica che l'industria non possa essere piazzata al raggiungimento del limite di inquinamento.
     @Test
     void industrialCannotBePlacedWhenPollutionLimitIsReached()
     {
@@ -25,6 +27,7 @@ class EmploymentPlacementTest
         assertFalse(industrial.isPlacementAllowed(2000, 100));
     }
 
+    // Verifica che l'industria richieda almeno cento disoccupati.
     @Test
     void industrialRequiresOneHundredUnemployedCitizens()
     {

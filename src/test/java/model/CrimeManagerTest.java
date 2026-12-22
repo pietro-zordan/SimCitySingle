@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CrimeManagerTest
 {
+    // Verifica che il piazzamento della criminalità aggiorni le statistiche cittadine.
     @Test
     void placingCriminalActivityRefreshesCityStatistics()
     {
@@ -25,6 +26,7 @@ class CrimeManagerTest
         assertEquals(-300, city.getGlobalEconomy());
         assertEquals(-400, city.getGlobalHappiness());
     }
+    // Verifica che la criminalità non compaia prima del tick 20.
     @Test
     void criminalActivityCannotAppearBeforeTick20()
     {
@@ -40,6 +42,7 @@ class CrimeManagerTest
         assertEquals(0, countCriminalActivities(grid));
     }
 
+    // Verifica che un calo improvviso della felicità non generi direttamente criminalità.
     @Test
     void suddenHappinessDropDoesNotCreateCriminalActivity()
     {
@@ -56,6 +59,7 @@ class CrimeManagerTest
         assertEquals(0, countCriminalActivities(grid));
     }
 
+    // Verifica che la criminalità non occupi l'ultima cella edificabile.
     @Test
     void criminalActivityDoesNotUseLastBuildableCell()
     {
@@ -75,6 +79,7 @@ class CrimeManagerTest
     }
 
 
+    // Verifica che la polizia rimuova un gruppo terroristico soltanto dopo cinque tick.
     @Test
     void policeRemovesTerroristicGroupOnlyAfterFiveTicks()
     {
@@ -102,6 +107,7 @@ class CrimeManagerTest
         assertTrue(grid.getCell(10, 10).isEmpty());
     }
 
+    // Verifica che una singola stazione di polizia rimuova al massimo una minaccia.
     @Test
     void onePoliceStationRemovesOnlyOneThreat()
     {
@@ -128,6 +134,7 @@ class CrimeManagerTest
         assertEquals(1, countThreats(grid));
     }
 
+    // Verifica l'intervallo di quindici tick tra due rimozioni della polizia.
     @Test
     void policeWaitsFifteenTicksBetweenRemovals()
     {
@@ -149,6 +156,7 @@ class CrimeManagerTest
         assertEquals(0, countThreats(grid));
     }
 
+    // Prepara una griglia con una stazione di polizia alimentata.
     private Grid createGridWithPoweredPoliceStation()
     {
         Grid grid = new Grid();
@@ -161,6 +169,7 @@ class CrimeManagerTest
         return grid;
     }
 
+    // Conta le attività criminali presenti nella griglia di prova.
     private int countCriminalActivities(Grid grid)
     {
         int count = 0;
@@ -176,6 +185,7 @@ class CrimeManagerTest
         return count;
     }
 
+    // Conta le minacce presenti nella griglia di prova.
     private int countThreats(Grid grid)
     {
         int count = 0;

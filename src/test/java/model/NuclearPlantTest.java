@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NuclearPlantTest {
 
+    // Verifica che la rimozione nucleare distrugga le costruzioni nell'area di nove celle per lato.
     @Test
     void removingNuclearPlantDestroysBuildingsInNineByNineArea()
     {
@@ -27,6 +28,7 @@ class NuclearPlantTest {
         assertFalse(grid.getCell(10, 11).isEmpty());
     }
 
+    // Verifica la gestione dell'esplosione vicino al bordo della griglia.
     @Test
     void explosionWorksNearGridBorder()
     {
@@ -44,6 +46,7 @@ class NuclearPlantTest {
         assertFalse(grid.getCell(6, 6).isEmpty());
     }
 
+    // Verifica che le informazioni di un'esplosione vengano consumate una sola volta.
     @Test
     void explosionInfoCanBeConsumedOnlyOnce()
     {
@@ -56,6 +59,7 @@ class NuclearPlantTest {
         assertTrue(grid.consumeExplosions().isEmpty());
     }
 
+    // Verifica la reazione a catena tra centrali nucleari.
     @Test
     void nuclearExplosionTriggersChainReaction()
     {

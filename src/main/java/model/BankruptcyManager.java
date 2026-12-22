@@ -37,6 +37,7 @@ public class BankruptcyManager
         return criticalTicks;
     }
 
+    // Ripristina da un salvataggio il numero di tick trascorsi in condizioni critiche.
     public void restoreCriticalTicks(int criticalTicks)
     {
         if (criticalTicks < 0)

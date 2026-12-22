@@ -163,6 +163,7 @@ public class Grid
         removeConstructionInternal(row, column, false);
     }
 
+    // Rimuove una costruzione, rispettando i vincoli salvo rimozione forzata e gestendo eventuali esplosioni.
     private void removeConstructionInternal(int row, int column, boolean forced)
     {
         if (!isInside(row, column))
@@ -415,6 +416,7 @@ public class Grid
         return countConstructions(ConstructionType.BANK, false);
     }
 
+    // Verifica se nella griglia è presente almeno una base militare.
     public boolean hasMilitaryBase()
     {
         for (Construction construction : getConstructions())
@@ -428,6 +430,7 @@ public class Grid
         return false;
     }
 
+    // Conta le basi militari presenti nella griglia.
     public int getNumberOfMilitaryBases()
     {
         int count = 0;
@@ -681,6 +684,7 @@ public class Grid
         return constructions;
     }
 
+    // Distrugge le costruzioni nell'area quadrata indicata, preserva le strade e aggiorna i collegamenti.
     public void destroyArea(int centerRow, int centerColumn, int radius)
     {
         if (!isInside(centerRow, centerColumn))
@@ -765,6 +769,7 @@ public class Grid
         }
     }
 
+    // Riserva una cella per la ricostruzione, impedendo nuovi piazzamenti.
     public void reserveCellForReconstruction(int row, int column)
     {
         if (!isInside(row, column))
@@ -775,6 +780,7 @@ public class Grid
         reconstructionReserved[row][column] = true;
     }
 
+    // Rende nuovamente disponibile una cella riservata alla ricostruzione.
     public void releaseCellFromReconstruction(int row, int column)
     {
         if (!isInside(row, column))
@@ -785,6 +791,7 @@ public class Grid
         reconstructionReserved[row][column] = false;
     }
 
+    // Verifica se la cella è riservata alla ricostruzione.
     public boolean isCellReservedForReconstruction(int row, int column)
     {
         if (!isInside(row, column))
@@ -796,6 +803,7 @@ public class Grid
     }
 
 
+    // Rimuove tutte le riserve delle celle per la ricostruzione.
     public void releaseAllReconstructionReservations()
     {
         for (int row = 0; row < numberOfRows; row++)
@@ -808,6 +816,7 @@ public class Grid
     }
 
 
+    // Abilita o sospende la generazione automatica dell'erba.
     public void setGrassGenerationSuspended(boolean suspended)
     {
         grassGenerationSuspended = suspended;

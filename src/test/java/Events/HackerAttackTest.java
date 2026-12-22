@@ -27,11 +27,13 @@ class HackerAttackTest {
 
     private HackerAttack hackerAttack;
 
+    // Prepara l'attacco hacker e gli oggetti necessari per ciascun test.
     @BeforeEach
     void setUp() {
         hackerAttack = new HackerAttack(city, grid);
     }
 
+    // Verifica che l'attacco possa iniziare in presenza di centrali elettriche.
     @Test
     void testCanStart_WithPowerPlants_ReturnsTrue() {
         hackerAttack.setProbability(21); // Forza canStart() a true tramite probability == launchNumber - 1
@@ -40,6 +42,7 @@ class HackerAttackTest {
         assertTrue(hackerAttack.canStart(), "L'evento deve poter iniziare se ci sono centrali");
     }
 
+    // Verifica che l'attacco non inizi senza centrali elettriche.
     @Test
     void testCanStart_WithoutPowerPlants_ReturnsFalse() {
         hackerAttack.setProbability(21);
@@ -48,6 +51,7 @@ class HackerAttackTest {
         assertFalse(hackerAttack.canStart(), "L'evento non deve iniziare senza centrali");
     }
 
+    // Verifica che l'avvio dell'attacco sospenda la centrale elettrica.
     @Test
     void testStart_SuspendsPowerPlant() {
         when(grid.getAllPowerPlants()).thenReturn(List.of(powerPlant));
@@ -57,6 +61,7 @@ class HackerAttackTest {
         verify(powerPlant, times(1)).suspend();
     }
 
+    // Verifica che la fine dell'attacco ripristini la centrale elettrica.
     @Test
     void testEnd_ResumesPowerPlant() {
         when(grid.getAllPowerPlants()).thenReturn(List.of(powerPlant));
@@ -67,6 +72,7 @@ class HackerAttackTest {
         verify(powerPlant, times(1)).resume();
     }
 
+    // Verifica la durata dell'attacco e le condizioni di conclusione.
     @Test
     void testTickDurationAndIsFinished() {
         assertEquals(5, hackerAttack.getTickDuration());

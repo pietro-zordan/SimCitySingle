@@ -10,6 +10,7 @@ public class AchievementManager {
     private final Set<Achievement> unlockedAchievements;
     private final Queue<Achievement> newlyUnlockedAchievements;
 
+    // Inizializza gli insiemi degli obiettivi sbloccati e delle notifiche ancora da mostrare.
     public AchievementManager()
     {
         unlockedAchievements = new HashSet<>();
@@ -30,6 +31,7 @@ public class AchievementManager {
         }
     }
 
+    // Sblocca l'obiettivo indicato e lo accoda alle nuove notifiche se non era già sbloccato.
     public boolean unlock(Achievement achievement)
     {
         if (achievement == null)
@@ -53,16 +55,19 @@ public class AchievementManager {
         return newlyUnlockedAchievements.poll();
     }
 
+    // Verifica se l'obiettivo è già stato sbloccato.
     public boolean isUnlocked(Achievement achievement)
     {
         return unlockedAchievements.contains(achievement);
     }
 
+    // Restituisce una copia degli obiettivi sbloccati.
     public Set<Achievement> getUnlockedAchievements()
     {
         return new HashSet<>(unlockedAchievements);
     }
 
+    // Azzera gli obiettivi sbloccati e le notifiche in attesa.
     public void reset()
     {
         unlockedAchievements.clear();

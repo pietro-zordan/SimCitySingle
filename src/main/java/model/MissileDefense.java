@@ -15,21 +15,25 @@ public class MissileDefense
     private boolean purchased;
     private int hitsRemaining = MAX_HITS;
 
+    // Indica se la difesa antimissile è stata acquistata.
     public boolean isPurchased()
     {
         return purchased;
     }
 
+    // Restituisce il numero di colpi che la difesa può ancora assorbire.
     public int getHitsRemaining()
     {
         return hitsRemaining;
     }
 
+    // Indica se la difesa è stata acquistata e dispone ancora di almeno un punto di resistenza.
     public boolean isActive()
     {
         return purchased && hitsRemaining > 0;
     }
 
+    // Attiva la difesa antimissile se non è già stata acquistata.
     public boolean purchase()
     {
         if (purchased)

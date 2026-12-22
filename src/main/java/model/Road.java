@@ -27,6 +27,7 @@ public class Road extends Construction {
         return false;
     }
 
+    // Restituisce il costo di manutenzione della strada.
     @Override
     public int getMaintenanceCost()
     {

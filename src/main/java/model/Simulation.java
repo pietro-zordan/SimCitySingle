@@ -34,6 +34,8 @@ public class Simulation{
     private final City city;
     private final Mailbox mailbox = new Mailbox();
     private Event activeEvent;
+    private EnemyInvasion.Plan finalAssault;
+    private EnemyInvasion pausedInvasion;
     private int eventTicksPassed;
     private final Grid grid;
     private final Deque<Integer> demolitionTicks = new ArrayDeque<>();
@@ -389,13 +391,20 @@ public class Simulation{
         List<Construction> poweredBeforeTick = getPoweredConstructions();
 
         blackoutOccurredThisTick = false;
+        finalAssault = null;
         boolean quietPeriod = isUfoQuietPeriod(currentTick + 1);
 
         if (quietPeriod && isEventActive())
         {
-            // Gli eventi già in corso terminano prima dei due turni di
-            // preparazione; la città resta libera da eventi fino al 512.
-            activeEvent.end();
+            // Durante la pausa UFO i superstiti non attaccano e non vengono rimpiazzati.
+            if (activeEvent instanceof EnemyInvasion invasion)
+            {
+                pausedInvasion = invasion;
+            }
+            else
+            {
+                activeEvent.end();
+            }
             activeEvent = null;
             eventTicksPassed = 0;
         }
@@ -406,6 +415,12 @@ public class Simulation{
         PerformanceMonitor.end("Tick: citta", phaseStarted);
         phaseStarted = PerformanceMonitor.start();
 
+        if (!quietPeriod && pausedInvasion != null)
+        {
+            activeEvent = pausedInvasion;
+            pausedInvasion = null;
+        }
+
         if (!quietPeriod && isEventActive())
         {
             activeEvent.updateOfOneTick();
@@ -413,9 +428,7 @@ public class Simulation{
 
             if (activeEvent.isFinished(eventTicksPassed))
             {
-                activeEvent.end();
-                activeEvent = null;
-                eventTicksPassed = 0;
+                finishEvent();
             }
         }
         else if (!quietPeriod)
@@ -425,7 +438,7 @@ public class Simulation{
             {
                 startEventForTick(new EnemyInvasion(city, grid), currentTick + 1);
             }
-            if (!isEventActive())
+            if (!isEventActive() && finalAssault == null)
             {
                 startEventForTick(createRandomEvent(), currentTick + 1);
             }
@@ -639,6 +652,11 @@ public class Simulation{
             eventTicksPassed = 0;
             activeEvent.start();
 
+            // Quattro basi possono respingere l'intera invasione già al primo turno.
+            if (activeEvent instanceof EnemyInvasion invasion && invasion.isFinished(0))
+            {
+                finishEvent();
+            }
             if (activeEvent instanceof Tsunami)
             {
                 Tsunami tsunami = (Tsunami) activeEvent;
@@ -646,6 +664,27 @@ public class Simulation{
                 insuranceManager.registerTsunamiDamage(tsunami.getDestroyedBuildings(), tsunami.getDirection());
             }
         }
+    }
+
+    // La GUI deve poter mostrare anche il turno in cui cade l'ultimo invasore.
+    private void finishEvent()
+    {
+        if (activeEvent instanceof EnemyInvasion invasion)
+        {
+            finalAssault = invasion.getPlan();
+        }
+        activeEvent.end();
+        activeEvent = null;
+        eventTicksPassed = 0;
+    }
+
+    public EnemyInvasion.Plan getInvasionTurn()
+    {
+        if (finalAssault != null)
+        {
+            return finalAssault;
+        }
+        return getActiveInvasion();
     }
 
     /** Riserva i due turni prima e dopo l'avvistamento al sindaco massone. */

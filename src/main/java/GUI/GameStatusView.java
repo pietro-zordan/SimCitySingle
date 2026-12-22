@@ -120,7 +120,18 @@ public final class GameStatusView
     {
         EventType eventType = controller.getActiveEventType();
 
-        if (eventType != null)
+        if (controller.getInvasionTurn() != null)
+        {
+            int remaining = controller.getInvasionTurn().remaining();
+            String title = "INVASIONE NEMICA";
+            if (remaining == 0)
+            {
+                title = "INVASIONE RESPINTA";
+            }
+            eventBanner.setText(title + "\nInvasori rimasti: " + remaining);
+            eventBanner.setVisible(true);
+        }
+        else if (eventType != null)
         {
             String bannerText = "Evento in corso:\n" + eventType.getDisplayName().toUpperCase();
 

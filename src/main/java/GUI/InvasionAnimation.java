@@ -1,54 +1,114 @@
 package GUI;
 
 import Events.EnemyInvasion;
+import Events.EnemyInvasion.Position;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
+import model.ExplosionInfo;
 
-// Calcola i movimenti in secondi, così la velocità non dipende dal numero di fotogrammi.
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+
+// La stessa sequenza temporale governa movimento, dissolvenza, esplosioni e perdite.
 final class InvasionAnimation
 {
-    private static final int MAX_SOLDIERS = 100;
-    private static final double REINFORCEMENTS = 5.2;
     private static final double FADE_SECONDS = 2.3;
+    private static final double RING_SECONDS = 0.24;
     private static final Color OUTLINE = Color.web("#400e23");
     private static final Color UNIFORM = Color.web("#ed303c");
     private static final Color LIGHT = Color.web("#ffb089");
     private static final Color SHADOW = Color.rgb(27, 8, 24, 0.30);
 
-    private final double startX;
-    private final double startY;
+    private final EnemyInvasion.Plan plan;
+    private final double stepX;
+    private final double stepY;
     private final Attack[] attacks;
-    private final int soldiers;
+    private final List<Wave> waves = new ArrayList<>();
     private final double duration;
 
-    record Attack(EnemyInvasion.Target target, double x, double y, double travel, double arrival)
+    record Attack(EnemyInvasion.Target target, double x, double y, double arrival)
     {
-        // La costruzione comincia a sbiadire solo quando i primi invasori la raggiungono.
         double opacity(double time)
         {
             return 1 - smooth((time - arrival) / FADE_SECONDS);
         }
+
+        double destruction()
+        {
+            return arrival + FADE_SECONDS;
+        }
     }
 
-    // Divide i rinforzi in gruppi e allunga il tragitto per gli edifici più distanti.
-    InvasionAnimation(EnemyInvasion.Plan plan, double width, double height, double stepX, double stepY, int size)
+    private static final class Wave
     {
-        startX = plan.entryX() * width;
-        startY = plan.entryY() * height;
+        final EnemyInvasion.Blast blast;
+        final double start;
+        int nextRing;
+
+        Wave(EnemyInvasion.Blast blast, double start)
+        {
+            this.blast = blast;
+            this.start = start;
+        }
+
+        double impact(Position position)
+        {
+            return start + blast.ring(position) * RING_SECONDS;
+        }
+    }
+
+    // Al primo turno entrano dal bordo. Nei successivi ripartono dalle posizioni raggiunte.
+    InvasionAnimation(EnemyInvasion.Plan plan, double stepX, double stepY)
+    {
+        this.plan = plan;
+        this.stepX = stepX;
+        this.stepY = stepY;
         attacks = new Attack[plan.targets().size()];
-        soldiers = Math.min(MAX_SOLDIERS, attacks.length * 22);
-        double lastArrival = 0;
+        double arrival = 1.5;
+        if (plan.firstWave())
+        {
+            arrival = 3.5;
+        }
+        double end = 2.15;
+        if (plan.firstWave())
+        {
+            end = 4.5;
+        }
         for (int i = 0; i < attacks.length; i++)
         {
             EnemyInvasion.Target target = plan.targets().get(i);
-            double x = target.column() * stepX + size / 2.0;
-            double y = target.row() * stepY + size / 2.0;
-            double travel = 1.1 + Math.hypot(x - startX, y - startY) / 125;
-            double arrival = travel + i * REINFORCEMENTS * soldiers / (MAX_SOLDIERS * attacks.length);
-            attacks[i] = new Attack(target, x, y, travel, arrival);
-            lastArrival = Math.max(lastArrival, arrival);
+            attacks[i] = new Attack(target, (target.column() + 0.5) * stepX,
+                    (target.row() + 0.5) * stepY, arrival + i * 0.55);
+            end = attacks[i].destruction() + 0.4;
         }
-        duration = lastArrival + FADE_SECONDS + 1.25;
+
+        for (EnemyInvasion.Blast blast : plan.blasts())
+        {
+            double start = blastStart(blast);
+            waves.add(new Wave(blast, start));
+            end = Math.max(end, start + blast.explosion().getRadius() * RING_SECONDS + 0.95);
+        }
+        duration = end;
+    }
+
+    // La prima centrale esplode appena scompare, le altre quando le raggiunge l'onda.
+    private double blastStart(EnemyInvasion.Blast blast)
+    {
+        double start = Double.POSITIVE_INFINITY;
+        Position center = new Position(blast.explosion().getColumn() + 0.5, blast.explosion().getRow() + 0.5);
+        for (Wave wave : waves)
+        {
+            if (wave.blast.targetIndex() == blast.targetIndex() && wave.blast.reaches(center))
+            {
+                start = Math.min(start, wave.impact(center));
+            }
+        }
+        if (Double.isFinite(start))
+        {
+            return start;
+        }
+        return attacks[blast.targetIndex()].destruction();
     }
 
     double duration()
@@ -61,50 +121,190 @@ final class InvasionAnimation
         return attacks;
     }
 
-    // Le ondate escono dallo stesso punto e si aprono a ventaglio verso i bersagli.
+    // Ogni anello aggiorna la griglia una volta sola anche se vengono saltati dei fotogrammi.
+    void advanceExplosions(double time, BiConsumer<ExplosionInfo, Integer> showRing, Runnable sound)
+    {
+        for (Wave wave : waves)
+        {
+            ExplosionInfo info = wave.blast.explosion();
+            while (wave.nextRing <= info.getRadius() && time >= wave.start + wave.nextRing * RING_SECONDS)
+            {
+                if (wave.nextRing == 0)
+                {
+                    sound.run();
+                }
+                showRing.accept(info, wave.nextRing);
+                wave.nextRing++;
+            }
+        }
+    }
+
+    // In caso di onde sovrapposte conta solo la prima che raggiunge il soldato.
+    double deathTime(Position position)
+    {
+        double hit = Double.POSITIVE_INFINITY;
+        for (Wave wave : waves)
+        {
+            if (wave.blast.reaches(position))
+            {
+                hit = Math.min(hit, wave.impact(position));
+            }
+        }
+        return hit;
+    }
+
     void draw(GraphicsContext gc, double time)
     {
         gc.save();
-        double retreat = smooth((time - duration + 1.1) / 1.1);
         for (Attack attack : attacks)
         {
             drawImpacts(gc, attack, time);
         }
-        for (int i = 0; i < soldiers; i++)
+        for (Wave wave : waves)
         {
-            int group = i * attacks.length / soldiers;
-            Attack attack = attacks[group];
-            double departure = REINFORCEMENTS * i / MAX_SOLDIERS;
-            double age = time - departure;
-            if (age <= 0)
+            drawWave(gc, wave.blast.explosion(), time - wave.start);
+        }
+        for (int i = 0; i < plan.origins().size(); i++)
+        {
+            drawFighter(gc, time, i);
+        }
+        gc.restore();
+    }
+
+    // I difensori colpiscono durante l'avvicinamento. Chi supera le difese si dispone attorno ai bersagli.
+    private void drawFighter(GraphicsContext gc, double time, int i)
+    {
+        Position from = plan.origins().get(i);
+        int index = i - plan.militaryLosses();
+        double phase = i * 2.39996;
+        double fraction = (double) i / plan.origins().size();
+        double departure = 0;
+        if (plan.firstWave())
+        {
+            departure = 3.0 * fraction;
+        }
+        double age = time - departure;
+        if (age < 0)
+        {
+            return;
+        }
+
+        double x = from.x() * stepX;
+        double y = from.y() * stepY;
+        double death;
+        if (index < 0)
+        {
+            death = departure + 0.28 + 0.64 * (0.5 + 0.5 * Math.sin(phase));
+            double distance = Math.min(age, death - departure);
+            double dx = 16 * Math.cos(phase);
+            double dy = 16 * Math.sin(phase);
+            if (plan.firstWave())
             {
-                break;
+                dx = (0.5 - plan.entryX()) * 210 + 42 * Math.cos(phase);
+                dy = (0.5 - plan.entryY()) * 210 + 42 * Math.sin(phase);
             }
-
-            // Ogni soldato segue una traiettoria leggermente diversa e occupa un posto intorno all'edificio.
-            double phase = i * 2.39996;
-            double progress = Math.min(1, age / attack.travel());
-            double spread = Math.sin(Math.PI * progress);
+            x += dx * distance;
+            y += dy * distance;
+        }
+        else
+        {
+            Position to = plan.destinations().get(index);
+            death = deathTime(to);
+            double arrival = 1.45 + 1.2 * fraction;
+            if (plan.firstWave())
+            {
+                arrival = 3.4 + 2 * index / (double) plan.destinations().size();
+            }
+            double progress = Math.min(1, age / (arrival - departure));
             double run = progress * (1.3 - 0.3 * progress);
-            double lane = spread * (19 * Math.cos(phase) + 2.4 * Math.sin(phase + age * 10));
-            double distance = Math.max(1, Math.hypot(attack.x() - startX, attack.y() - startY));
-            double x = startX + (attack.x() - startX) * run - lane * (attack.y() - startY) / distance;
-            double y = startY + (attack.y() - startY) * run + lane * (attack.x() - startX) / distance;
+            double dx = to.x() * stepX - x;
+            double dy = to.y() * stepY - y;
+            double length = Math.max(1, Math.hypot(dx, dy));
+            double lane = Math.sin(Math.PI * progress) * (22 * Math.cos(phase) + 2.4 * Math.sin(phase + age * 10));
+            x += dx * run - lane * dy / length;
+            y += dy * run + lane * dx / length;
+            double motion = 3 * run * (1 - smooth((time - duration + 0.5) / 0.5));
+            if (time < death)
+            {
+                x += motion * Math.cos(phase + 6 * age);
+                y += motion * Math.sin(phase + 7 * age);
+            }
+        }
 
-            double siege = Math.max(0, time - attack.arrival());
-            double angle = phase + 0.48 * siege;
-            double radius = 16 + 7 * Math.sin(i * 1.7) + 3.5 * Math.cos(8 * siege + phase);
-            radius += 10 * smooth(siege / FADE_SECONDS) + 14 * retreat;
-            x += run * radius * Math.cos(angle);
-            y += run * radius * Math.sin(angle);
-            gc.setGlobalAlpha(smooth(age / 0.13) * (1 - retreat));
-            drawSoldier(gc, x, y);
+        if (time >= death)
+        {
+            drawLoss(gc, x, y, phase, time - death);
+            return;
+        }
+        gc.setGlobalAlpha(1);
+        if (plan.firstWave())
+        {
+            gc.setGlobalAlpha(smooth(age / 0.09));
+        }
+        drawSoldier(gc, x, y);
+    }
+
+    // Un lampo bianco e un piccolo sbuffo di frammenti segnano ogni perdita.
+    private void drawLoss(GraphicsContext gc, double x, double y, double phase, double elapsed)
+    {
+        double progress = elapsed / 0.58;
+        if (progress >= 1)
+        {
+            return;
+        }
+        gc.setGlobalAlpha(1 - smooth(progress));
+        gc.setFill(Color.WHITE);
+        double radius = 4 * (1 - progress);
+        gc.fillOval(x - radius, y - radius, radius * 2, radius * 2);
+        gc.setStroke(OUTLINE);
+        gc.setLineWidth(1.7);
+        for (int j = 0; j < 4; j++)
+        {
+            double angle = phase + j * Math.PI / 2;
+            double dx = Math.cos(angle);
+            double dy = Math.sin(angle);
+            double distance = 2 + 11 * progress;
+            double px = x + dx * distance;
+            double py = y + dy * distance + 8 * progress * progress;
+            gc.strokeLine(px, py, px + 3 * dx, py + 3 * dy);
+        }
+    }
+
+    // Il fronte caldo attraversa gli stessi anelli quadrati usati dal modello.
+    private void drawWave(GraphicsContext gc, ExplosionInfo info, double elapsed)
+    {
+        if (elapsed < 0 || elapsed > info.getRadius() * RING_SECONDS + 0.95)
+        {
+            return;
+        }
+        for (int r = -info.getRadius(); r <= info.getRadius(); r++)
+        {
+            for (int c = -info.getRadius(); c <= info.getRadius(); c++)
+            {
+                double age = elapsed - Math.max(Math.abs(r), Math.abs(c)) * RING_SECONDS;
+                if (age < 0 || age > 0.95)
+                {
+                    continue;
+                }
+                gc.setGlobalAlpha(0.94 * (1 - smooth(age / 0.95)));
+                gc.setFill(Color.LIGHTYELLOW.interpolate(Color.ORANGERED, Math.min(1, age * 3)));
+                gc.fillRect((info.getColumn() + c) * stepX, (info.getRow() + r) * stepY, stepX - 1, stepY - 1);
+            }
+        }
+    }
+
+    static void drawSurvivors(GraphicsContext gc, EnemyInvasion.Plan plan, double stepX, double stepY)
+    {
+        gc.save();
+        for (Position position : plan.survivors())
+        {
+            drawSoldier(gc, position.x() * stepX, position.y() * stepY);
         }
         gc.restore();
     }
 
     // Il contorno scuro mantiene visibili i pallini anche sulle celle chiare.
-    private void drawSoldier(GraphicsContext gc, double x, double y)
+    private static void drawSoldier(GraphicsContext gc, double x, double y)
     {
         gc.setFill(SHADOW);
         gc.fillOval(x - 2.8, y - 1.8, 7, 7);

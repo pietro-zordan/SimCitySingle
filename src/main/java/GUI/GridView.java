@@ -40,6 +40,7 @@ import javafx.scene.paint.ImagePattern;
 import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 import model.ConstructionType;
+import model.ExplosionInfo;
 
 // Rappresenta la griglia con due Canvas: uno per gli edifici, uno per gli effetti temporanei.
 // Il modello e il controller restano separati dalla rappresentazione grafica.
@@ -95,6 +96,8 @@ public final class GridView
 
     private InvasionAnimation invasion;
     private double invasionTime;
+    private Runnable invasionExplosionSound;
+    private EnemyInvasion.Plan survivors;
     private boolean mouseTransparentBeforeInvasion;
     private boolean earthquakeActive;
     private boolean mouseTransparentBeforeEarthquake;
@@ -598,6 +601,7 @@ public final class GridView
             }
         }
 
+        survivors = controller.getActiveInvasion();
         lastRenderedCrisisState = crisisNowActive;
         hasRenderedFrame = true;
         if (crisisNowActive && !energyCrisisActive)
@@ -764,7 +768,8 @@ public final class GridView
             return;
         }
 
-        boolean active = invasion != null || earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty()
+        boolean active = invasion != null || survivors != null || earthquakeActive || roadPreviewVisible
+                || !crisisVisibleSparks.isEmpty()
                 || !visibleTsunamiCells.isEmpty() || !visibleExplosionCells.isEmpty();
         if (!active && !effectsVisible)
         {
@@ -825,6 +830,10 @@ public final class GridView
         if (invasion != null)
         {
             drawInvasion(gc);
+        }
+        else if (survivors != null)
+        {
+            InvasionAnimation.drawSurvivors(gc, survivors, cellX(1), cellY(1));
         }
         util.PerformanceMonitor.end("Griglia: effetti", started);
     }
@@ -910,15 +919,15 @@ public final class GridView
     }
 
     // Mantiene lo stato del tick precedente per poter dissolvere i bersagli sopra le celle vuote.
-    double prepareInvasion(EnemyInvasion.Plan plan)
+    double prepareInvasion(EnemyInvasion.Plan plan, Runnable explosionSound)
     {
         pressedCell = null;
         roadDragActive = false;
         roadPreviewVisible = false;
         hideTooltip();
         mouseTransparentBeforeInvasion = view.isMouseTransparent();
-        invasion = new InvasionAnimation(plan, getGridVisualWidth(), getGridVisualHeight(),
-                cellX(1), cellY(1), CELL_SIZE);
+        invasion = new InvasionAnimation(plan, cellX(1), cellY(1));
+        invasionExplosionSound = explosionSound;
         view.setMouseTransparent(true);
         for (InvasionAnimation.Attack attack : invasion.attacks())
         {
@@ -934,8 +943,15 @@ public final class GridView
         if (invasion != null)
         {
             invasionTime = progress * invasion.duration();
+            invasion.advanceExplosions(invasionTime, this::revealInvasionRing, invasionExplosionSound);
             drawEffects();
         }
+    }
+
+    // Scopre i danni collaterali quando l'onda arriva sulla cella, senza interrompere gli altri gruppi.
+    private void revealInvasionRing(ExplosionInfo info, int radius)
+    {
+        showExplosionRing(info.getRow(), info.getColumn(), radius, info.getRadius());
     }
 
     // Ridisegna solo gli edifici sotto attacco e i pallini sul livello degli effetti.
@@ -959,6 +975,7 @@ public final class GridView
         if (invasion != null)
         {
             invasion = null;
+            invasionExplosionSound = null;
             view.setMouseTransparent(mouseTransparentBeforeInvasion);
             hasRenderedFrame = false;
             refresh();
@@ -1179,6 +1196,11 @@ public final class GridView
                 if (Math.max(Math.abs(row - centerRow), Math.abs(column - centerColumn)) == radius)
                 {
                     renderCell(row, column, controller.getCellState(row, column), crisisActive);
+                    if (invasion != null)
+                    {
+                        // L'invasione disegna e dissolve ogni onda sul proprio fotogramma.
+                        continue;
+                    }
                     if (explosionColors[row][column] == null)
                     {
                         visibleExplosionCells.add(new CellPosition(row, column));
@@ -1188,7 +1210,10 @@ public final class GridView
                 }
             }
         }
-        drawEffects();
+        if (invasion == null)
+        {
+            drawEffects();
+        }
     }
 
     // Rimuove tutti gli anelli dell'esplosione dal livello degli effetti.

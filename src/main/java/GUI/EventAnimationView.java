@@ -495,15 +495,19 @@ public final class EventAnimationView
     // Ogni piano viene animato una volta sola, anche se la GUI viene aggiornata più volte nello stesso tick.
     private void updateInvasionAnimation()
     {
-        EnemyInvasion.Plan plan = controller.getActiveInvasion();
+        EnemyInvasion.Plan plan = controller.getInvasionTurn();
         if (plan == null || plan == lastInvasion)
         {
             return;
         }
 
         lastInvasion = plan;
+        if (plan.targets().isEmpty() && plan.militaryLosses() == 0)
+        {
+            return;
+        }
         nextTurnButton.setDisable(true);
-        double duration = gridView.prepareInvasion(plan);
+        double duration = gridView.prepareInvasion(plan, this::startNuclearExplosionAudio);
         invasionTransition = new Transition()
         {
             {
@@ -526,7 +530,7 @@ public final class EventAnimationView
         };
         invasionTransition.setOnFinished(new AnimationHandler()
         {
-            // Le eventuali esplosioni delle centrali partono dopo l'assalto.
+            // Le esplosioni dell'assalto sono già state mostrate durante l'avanzata.
             @Override
             protected void run()
             {
@@ -1265,7 +1269,11 @@ public final class EventAnimationView
 
         for (ExplosionInfo explosion : newExplosions)
         {
-            pendingExplosions.offer(explosion);
+            // Le esplosioni legate all'invasione hanno già un istante preciso nell'animazione.
+            if (lastInvasion == null || lastInvasion.blasts().stream().noneMatch(blast -> blast.explosion() == explosion))
+            {
+                pendingExplosions.offer(explosion);
+            }
         }
 
         startWaitingExplosionIfReady();

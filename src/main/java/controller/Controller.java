@@ -736,6 +736,12 @@ public final class Controller
         }
     }
 
+    // Include anche l'assalto appena respinto dalle difese.
+    public EnemyInvasion.Plan getInvasionTurn()
+    {
+        return simulation.getInvasionTurn();
+    }
+
     // Restituisce i dati necessari per animare l'invasione in corso.
     public EnemyInvasion.Plan getActiveInvasion()
     {

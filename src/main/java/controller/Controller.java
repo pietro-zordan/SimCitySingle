@@ -1,5 +1,6 @@
 package controller;
 
+import Events.EnemyInvasion;
 import Events.EventType;
 import model.*;
 import policies.Policy;
@@ -733,6 +734,12 @@ public final class Controller
         {
             throw new IllegalArgumentException("Position outside the grid: row=" + row + ", column=" + column);
         }
+    }
+
+    // Restituisce i dati necessari per animare l'invasione in corso.
+    public EnemyInvasion.Plan getActiveInvasion()
+    {
+        return simulation.getActiveInvasion();
     }
 
     // Restituisce i dati della linea colpita dal terremoto attivo.

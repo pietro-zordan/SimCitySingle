@@ -420,7 +420,15 @@ public class Simulation{
         }
         else if (!quietPeriod)
         {
-            startEventForTick(createRandomEvent(), currentTick + 1);
+            // L'invasione ha un tiro proprio, così con probabilità 1 è subito verificabile al tick 100.
+            if (currentTick + 1 >= EnemyInvasion.UNLOCK_TICK)
+            {
+                startEventForTick(new EnemyInvasion(city, grid), currentTick + 1);
+            }
+            if (!isEventActive())
+            {
+                startEventForTick(createRandomEvent(), currentTick + 1);
+            }
         }
 
         PerformanceMonitor.end("Tick: eventi", phaseStarted);
@@ -616,7 +624,12 @@ public class Simulation{
         if (event == null || isEventActive() || isUfoQuietPeriod(eventTick))
             return;
 
-        if (!event.canBeChosen(currentTick))
+        int unlockTick = currentTick;
+        if (event instanceof EnemyInvasion)
+        {
+            unlockTick = eventTick;
+        }
+        if (!event.canBeChosen(unlockTick))
             return;
 
         event.randomProbability();
@@ -808,6 +821,16 @@ public class Simulation{
     public int getCurrentTick()
     {
         return currentTick;
+    }
+
+    // Restituisce alla GUI solo l'ingresso e le coordinate degli edifici realmente colpiti.
+    public EnemyInvasion.Plan getActiveInvasion()
+    {
+        if (activeEvent instanceof EnemyInvasion invasion)
+        {
+            return invasion.getPlan();
+        }
+        return null;
     }
 
     // Espone la linea del terremoto alla GUI senza farle accedere alle celle del modello.

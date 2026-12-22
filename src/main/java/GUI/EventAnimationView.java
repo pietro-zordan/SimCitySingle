@@ -1,8 +1,9 @@
 // La classe EventAnimationView gestisce le animazioni visive degli eventi speciali di gioco.
-// Controlla terremoti, Tsunami, Hacker Attack, Missile Attack ed esplosioni nucleari.
+// Controlla invasioni, terremoti, Tsunami, Hacker Attack, Missile Attack ed esplosioni nucleari.
 
 package GUI;
 
+import Events.EnemyInvasion;
 import Events.EventType;
 import audio.SoundManager;
 import controller.Controller;
@@ -79,6 +80,8 @@ public final class EventAnimationView
     private boolean earthquakeAnimationStarted;
     private boolean earthquakeAnimationRunning;
     private Transition earthquakeTransition;
+    private Transition invasionTransition;
+    private EnemyInvasion.Plan lastInvasion;
     private boolean tsunamiAnimationRunning;
     private boolean economicBoomSoundStarted;
     private boolean energyCrisisSoundStarted;
@@ -192,6 +195,7 @@ public final class EventAnimationView
     {
         try
         {
+            updateInvasionAnimation();
             updateEarthquakeAnimation();
             updateTsunamiAnimation();
             updateEconomicBoomSound();
@@ -486,6 +490,61 @@ public final class EventAnimationView
         flame.setFill(Color.ORANGE);
 
         return new Group(flame, upperFin, lowerFin, body, nose);
+    }
+
+    // Ogni piano viene animato una volta sola, anche se la GUI viene aggiornata più volte nello stesso tick.
+    private void updateInvasionAnimation()
+    {
+        EnemyInvasion.Plan plan = controller.getActiveInvasion();
+        if (plan == null || plan == lastInvasion)
+        {
+            return;
+        }
+
+        lastInvasion = plan;
+        nextTurnButton.setDisable(true);
+        double duration = gridView.prepareInvasion(plan);
+        invasionTransition = new Transition()
+        {
+            {
+                setCycleDuration(Duration.seconds(duration));
+                setInterpolator(Interpolator.LINEAR);
+            }
+
+            @Override
+            protected void interpolate(double fraction)
+            {
+                try
+                {
+                    gridView.renderInvasion(fraction);
+                }
+                catch (RuntimeException error)
+                {
+                    recoverAnimation(error);
+                }
+            }
+        };
+        invasionTransition.setOnFinished(new AnimationHandler()
+        {
+            // Le eventuali esplosioni delle centrali partono dopo l'assalto.
+            @Override
+            protected void run()
+            {
+                invasionTransition = null;
+                gridView.clearInvasion();
+                startWaitingExplosionIfReady();
+                if (!explosionAnimationRunning)
+                {
+                    nextTurnButton.setDisable(false);
+                }
+            }
+        });
+        invasionTransition.play();
+    }
+
+    public boolean isInvasionAnimationRunning()
+    {
+        return invasionTransition != null;
     }
 
     // Avvia l'animazione del terremoto quando viene rilevato un nuovo evento.
@@ -1216,7 +1275,7 @@ public final class EventAnimationView
     private void startWaitingExplosionIfReady()
     {
         if (explosionAnimationRunning || missileAnimationRunning
-                || earthquakeAnimationRunning || pendingExplosions.isEmpty())
+                || earthquakeAnimationRunning || isInvasionAnimationRunning() || pendingExplosions.isEmpty())
         {
             return;
         }
@@ -1446,6 +1505,12 @@ public final class EventAnimationView
     // Interrompe le animazioni e gli effetti sonori gestiti dalla vista.
     public void stop()
     {
+        if (invasionTransition != null)
+        {
+            invasionTransition.stop();
+            invasionTransition = null;
+        }
+        gridView.clearInvasion();
         if (earthquakeTransition != null)
         {
             earthquakeTransition.stop();

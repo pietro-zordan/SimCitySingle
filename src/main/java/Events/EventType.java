@@ -10,6 +10,7 @@ public enum EventType
     TSUNAMI("Tsunami"),
     ECONOMIC_BOOM("Economic boom"),
     MISSILE_ATTACK("Missile Attack"),
+    ENEMY_INVASION("Invasione nemica"),
     EARTHQUAKE("Earth Quake");
 
     private final String displayName;

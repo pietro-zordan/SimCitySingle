@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
 
+import Events.EnemyInvasion;
 import Events.EventType;
 import controller.Controller;
 import javafx.animation.KeyFrame;
@@ -92,6 +93,9 @@ public final class GridView
     private Timeline crisisSparkTimeline;
     private boolean energyCrisisActive;
 
+    private InvasionAnimation invasion;
+    private double invasionTime;
+    private boolean mouseTransparentBeforeInvasion;
     private boolean earthquakeActive;
     private boolean mouseTransparentBeforeEarthquake;
     private final List<CellPosition> earthquakeCells = new ArrayList<>();
@@ -151,6 +155,7 @@ public final class GridView
     // Ricrea la rappresentazione grafica quando cambia la dimensione della griglia.
     private void rebuildCells()
     {
+        clearInvasion();
         clearEarthquake();
         stop();
         pressedCell = null;
@@ -563,7 +568,7 @@ public final class GridView
     public void refresh()
     {
         ensureGridSize();
-        if (earthquakeActive)
+        if (earthquakeActive || invasion != null)
         {
             return;
         }
@@ -759,7 +764,7 @@ public final class GridView
             return;
         }
 
-        boolean active = earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty()
+        boolean active = invasion != null || earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty()
                 || !visibleTsunamiCells.isEmpty() || !visibleExplosionCells.isEmpty();
         if (!active && !effectsVisible)
         {
@@ -816,6 +821,10 @@ public final class GridView
         if (earthquakeActive)
         {
             drawEarthquake(gc);
+        }
+        if (invasion != null)
+        {
+            drawInvasion(gc);
         }
         util.PerformanceMonitor.end("Griglia: effetti", started);
     }
@@ -898,6 +907,62 @@ public final class GridView
 
         // Se seleziono una costruzione esco dalla modalità demolizione
         demolitionActive = false;
+    }
+
+    // Mantiene lo stato del tick precedente per poter dissolvere i bersagli sopra le celle vuote.
+    double prepareInvasion(EnemyInvasion.Plan plan)
+    {
+        pressedCell = null;
+        roadDragActive = false;
+        roadPreviewVisible = false;
+        hideTooltip();
+        mouseTransparentBeforeInvasion = view.isMouseTransparent();
+        invasion = new InvasionAnimation(plan, getGridVisualWidth(), getGridVisualHeight(),
+                cellX(1), cellY(1), CELL_SIZE);
+        view.setMouseTransparent(true);
+        for (InvasionAnimation.Attack attack : invasion.attacks())
+        {
+            EnemyInvasion.Target target = attack.target();
+            drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(target.column()), cellY(target.row()), null, false);
+        }
+        renderInvasion(0);
+        return invasion.duration();
+    }
+
+    void renderInvasion(double progress)
+    {
+        if (invasion != null)
+        {
+            invasionTime = progress * invasion.duration();
+            drawEffects();
+        }
+    }
+
+    // Ridisegna solo gli edifici sotto attacco e i pallini sul livello degli effetti.
+    private void drawInvasion(GraphicsContext gc)
+    {
+        gc.save();
+        for (InvasionAnimation.Attack attack : invasion.attacks())
+        {
+            int row = attack.target().row();
+            int column = attack.target().column();
+            gc.setGlobalAlpha(attack.opacity(invasionTime));
+            drawCell(gc, cellX(column), cellY(row), renderedStates[row][column], false);
+        }
+        gc.restore();
+        invasion.draw(gc, invasionTime);
+    }
+
+    // Ripristina i comandi e riallinea le celle allo stato della simulazione anche in caso di interruzione.
+    void clearInvasion()
+    {
+        if (invasion != null)
+        {
+            invasion = null;
+            view.setMouseTransparent(mouseTransparentBeforeInvasion);
+            hasRenderedFrame = false;
+            refresh();
+        }
     }
 
     // Conserva l'aspetto delle costruzioni distrutte e prepara la linea che deve tremare.

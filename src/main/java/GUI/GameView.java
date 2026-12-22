@@ -1225,7 +1225,7 @@ public final class GameView implements GameObserver
 
         if (gameOver || (!eventAnimationView.isTsunamiAnimationRunning()
                 && !eventAnimationView.isEarthquakeAnimationRunning() && !eventAnimationView.isMissileAnimationRunning()
-                && !eventAnimationView.isExplosionAnimationRunning()))
+                && !eventAnimationView.isInvasionAnimationRunning() && !eventAnimationView.isExplosionAnimationRunning()))
         {
             gridView.refresh();
         }

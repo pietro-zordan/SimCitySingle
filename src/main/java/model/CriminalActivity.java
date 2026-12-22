@@ -51,10 +51,10 @@ public class CriminalActivity extends Construction
         return creationTick;
     }
 
-    // Verifica se è trascorso il tempo minimo per la rimozione da parte della polizia.
+    // La polizia può individuare solo le attività senza copertura, dopo almeno tre tick.
     public boolean canBeRemovedByPolice(int currentTick)
     {
-        return currentTick - creationTick >= MIN_LIFETIME;
+        return !isDisguised() && currentTick - creationTick >= MIN_LIFETIME;
     }
 
     // Camuffa l'attività criminale da edificio commerciale o industriale.

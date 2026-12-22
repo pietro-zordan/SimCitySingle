@@ -684,7 +684,7 @@ public final class GridView
         Paint fill = Color.WHITESMOKE;
         if (!empty)
         {
-            fill = getConstructionColor(state.type());
+            fill = getConstructionColor(state.displayType());
             if (state.onFire())
             {
                 fill = Color.RED;

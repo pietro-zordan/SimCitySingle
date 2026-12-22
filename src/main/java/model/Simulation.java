@@ -460,7 +460,8 @@ public class Simulation{
         blackoutOccurredThisTick = hasNewBlackout(poweredBeforeTick);
         PerformanceMonitor.end("Tick: altri sistemi", phaseStarted);
 
-        return criminalActivityCreated;
+        // Il valore restituito attiva l'avviso nella GUI. Il riciclaggio compare in silenzio.
+        return criminalActivityCreated && !crimeManager.wasLastActivityDisguised();
     }
 
     // Raccoglie gli edifici che richiedono energia e che risultano alimentati prima del tick.

@@ -26,6 +26,7 @@ public class ConstructionProgress {
     private int terroristicGroupLifetimeTicks;
     private int policeLastRemovalTick;
     private int criminalActivityCreationTick;
+    private ConstructionType disguise;
 
     // Crea i dati di salvataggio della costruzione con i valori predefiniti delle protezioni.
     public ConstructionProgress(ConstructionType type, int row, int column, int population,
@@ -101,9 +102,10 @@ public class ConstructionProgress {
             progress.policeLastRemovalTick = ((PoliceStation) construction).getLastRemovalTick();
         }
 
-        if (construction instanceof CriminalActivity)
+        if (construction instanceof CriminalActivity activity)
         {
-            progress.criminalActivityCreationTick = ((CriminalActivity) construction).getCreationTick();
+            progress.criminalActivityCreationTick = activity.getCreationTick();
+            progress.disguise = activity.getDisguise();
         }
 
         return progress;
@@ -209,9 +211,14 @@ public class ConstructionProgress {
             ((PoliceStation) construction).restoreLastRemovalTick(policeLastRemovalTick);
         }
 
-        if (construction instanceof CriminalActivity)
+        if (construction instanceof CriminalActivity activity)
         {
-            ((CriminalActivity) construction).setCreationTick(criminalActivityCreationTick);
+            activity.setCreationTick(criminalActivityCreationTick);
+            // Nei vecchi salvataggi il campo è assente e l'attività resta normale.
+            if (disguise != null)
+            {
+                activity.disguiseAs(disguise);
+            }
         }
 
         return construction;

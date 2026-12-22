@@ -10,16 +10,22 @@ public class CrimeManager {
     private static final int CRIME_UNLOCK_TICK = 20;
     private static final double DISGUISE_PROBABILITY = 0.30;
 
-    private final Random random = new Random();
+    private final Random random;
     private final City city;
     private final Grid grid;
 
     private int removedCriminalActivities;
     private int removedTerroristicGroups;
     private int removedTerroristicGroupsByMilitary;
+    private boolean lastActivityDisguised;
 
     // Crea il gestore della criminalità usando la città e la griglia della simulazione.
     public CrimeManager(City city, Grid grid) {
+        this(city, grid, new Random());
+    }
+
+    // Permette ai test di controllare le estrazioni senza modificare le probabilità di gioco.
+    CrimeManager(City city, Grid grid, Random random) {
         if (city == null) {
             throw new IllegalArgumentException("The city cannot be null");
         }
@@ -30,6 +36,7 @@ public class CrimeManager {
 
         this.city = city;
         this.grid = grid;
+        this.random = random;
     }
 
     // Dopo il tick 20 prova a generare criminalità usando soltanto la probabilità basata sull'economia.
@@ -66,13 +73,18 @@ public class CrimeManager {
         CriminalActivity criminalActivity = (CriminalActivity) ConstructionFactory.create(ConstructionType.CRIMINAL_ACTIVITY);
 
         criminalActivity.setCreationTick(currentTick);
-
         tryToDisguise(criminalActivity);
-        
+
         grid.placeConstruction(criminalActivity, randomCell.getRow(), randomCell.getColumn());
+        lastActivityDisguised = criminalActivity.isDisguised();
         city.refreshStatistics();
 
         return true;
+    }
+
+    // Indica se l'ultima attività effettivamente piazzata deve restare nascosta.
+    boolean wasLastActivityDisguised() {
+        return lastActivityDisguised;
     }
 
     // Conta quante stazioni di polizia alimentate sono presenti nella città.

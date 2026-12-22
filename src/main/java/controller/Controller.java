@@ -28,9 +28,10 @@ public final class Controller
      * Informazioni sufficienti alla GUI per disegnare una cella,
      * senza permetterle di modificare direttamente model.Cell o model.Grid.
      */
-    private static final CellState EMPTY_CELL_STATE = new CellState(true, null, false, false, false);
+    private static final CellState EMPTY_CELL_STATE = new CellState(true, null, false, false, false, null);
 
-    public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered, boolean boosted)
+    public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
+                            boolean boosted, ConstructionType displayType)
     {
     }
 
@@ -301,10 +302,10 @@ public final class Controller
         simulation.restoreRemovalState(demolitionTicks);
     }
 
-    // Fa avanzare l'intero modello di un tick.
+    // Avanza di un tick e indica se la GUI deve segnalare una nuova attività criminale.
     public boolean updateOfOneTick()
     {
-        boolean criminalActivityCreated = simulation.updateOfOneTick();
+        boolean showCrimeWarning = simulation.updateOfOneTick();
 
         if (simulation.getCurrentTick() == 2)
         {
@@ -320,7 +321,7 @@ public final class Controller
 
         notifyObservers();
 
-        return criminalActivityCreated;
+        return showCrimeWarning;
     }
 
     // Indica se il giocatore deve ancora rispondere all'invito alla loggia.
@@ -410,8 +411,16 @@ public final class Controller
 
         boolean powered = construction.isPowered();
         boolean boosted = simulation.isConstructionBoosted(construction);
+        ConstructionType displayType = construction.getType();
 
-        return new CellState(false, construction.getType(), onFire, powered, boosted);
+        if (construction instanceof CriminalActivity activity && activity.isDisguised())
+        {
+            displayType = activity.getDisguise();
+            // Imita anche la freccia del boom, senza applicare alcun bonus alla produzione.
+            boosted = simulation.getActiveEventType() == EventType.ECONOMIC_BOOM;
+        }
+
+        return new CellState(false, construction.getType(), onFire, powered, boosted, displayType);
     }
 
     // Verifica se la costruzione presente nella cella richiede energia.

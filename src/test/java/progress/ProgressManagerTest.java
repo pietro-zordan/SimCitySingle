@@ -3,8 +3,11 @@ package progress;
 import Events.EventType;
 import controller.Controller;
 import model.ConstructionType;
+import model.ConstructionCompany;
+import model.CriminalActivity;
 import model.FreemasonryChoice;
 import model.Grid;
+import model.PowerPlant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,6 +34,43 @@ class ProgressManagerTest {
     @BeforeEach
     void setUp() {
         progressManager = new ProgressManager();
+    }
+
+    // Il caricamento conserva entrambe le coperture e permette al giocatore di intervenire a mano.
+    @Test
+    void hiddenActivitiesKeepTheirAppearanceAndPoliceImmunityAfterLoading() throws IOException {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new PowerPlant(), 5, 5);
+        grid.restoreConstruction(new ConstructionCompany(), 5, 6);
+        CriminalActivity shop = new CriminalActivity();
+        shop.disguiseAs(ConstructionType.COMMERCIAL);
+        shop.setCreationTick(31);
+        grid.restoreConstruction(shop, 6, 5);
+        CriminalActivity factory = new CriminalActivity();
+        factory.disguiseAs(ConstructionType.INDUSTRIAL);
+        grid.restoreConstruction(factory, 6, 6);
+        grid.restoreConstruction(new CriminalActivity(), 6, 7);
+        grid.rebuildConnectionsAfterLoad();
+
+        Controller controller = new Controller(grid, new StandardPolicy(), 3000, 60, 0);
+        String path = tempDirectory.resolve("disguises.json").toString();
+        progressManager.saveGame(controller, path);
+        Controller loaded = progressManager.loadGame(path);
+
+        assertEquals(ConstructionType.CRIMINAL_ACTIVITY, loaded.getCellState(6, 5).type());
+        assertEquals(ConstructionType.COMMERCIAL, loaded.getCellState(6, 5).displayType());
+        assertEquals(ConstructionType.INDUSTRIAL, loaded.getCellState(6, 6).displayType());
+        assertEquals(ConstructionType.CRIMINAL_ACTIVITY, loaded.getCellState(6, 7).displayType());
+        assertEquals(-300, loaded.getEconomy());
+
+        Grid restored = loaded.createProgress().restoreGrid();
+        CriminalActivity restoredShop = (CriminalActivity) restored.getCell(6, 5).getConstruction();
+        assertEquals(31, restoredShop.getCreationTick());
+        assertFalse(restoredShop.canBeRemovedByPolice(200));
+        assertEquals(0, restoredShop.getMoneyProduction());
+        loaded.removeConstructionByPlayer(6, 5);
+        assertTrue(loaded.getCellState(6, 5).empty());
+        assertThrows(IllegalStateException.class, () -> loaded.removeConstructionByPlayer(6, 6));
     }
 
     // Verifica che salvataggio e caricamento non causino perdite di dati.

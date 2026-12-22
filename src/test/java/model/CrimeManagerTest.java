@@ -3,9 +3,14 @@ package model;
 import org.junit.jupiter.api.Test;
 import policies.StandardPolicy;
 
+import java.util.Random;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class CrimeManagerTest
 {
@@ -18,14 +23,63 @@ class CrimeManagerTest
 
         grid.placeConstruction(new Road(), 10, 10);
 
-        CrimeManager crimeManager = new CrimeManager(city, grid);
+        Random random = mock(Random.class);
+        when(random.nextDouble()).thenReturn(0.30);
+        CrimeManager crimeManager = new CrimeManager(city, grid, random);
 
         boolean created = crimeManager.placeCriminalActivity(20);
 
         assertTrue(created);
+        assertFalse(crimeManager.wasLastActivityDisguised());
         assertEquals(-300, city.getGlobalEconomy());
         assertEquals(-400, city.getGlobalHappiness());
     }
+
+    // Il camuffamento vale solo per la nuova attività e non nasconde gli avvisi dei turni successivi.
+    @Test
+    void disguisedActivityProducesNothingAndDoesNotHideTheNextOrdinaryCrime()
+    {
+        Grid grid = new Grid();
+        grid.placeConstruction(new Road(), 10, 10);
+        City city = new City(grid, new StandardPolicy());
+        Random random = mock(Random.class);
+        when(random.nextDouble()).thenReturn(0.29, 0.80);
+        when(random.nextBoolean()).thenReturn(true);
+        CrimeManager crimeManager = new CrimeManager(city, grid, random);
+
+        assertTrue(crimeManager.placeCriminalActivity(20));
+        assertTrue(crimeManager.wasLastActivityDisguised());
+        assertEquals(0, city.getGlobalEconomy());
+        assertEquals(-400, city.getGlobalHappiness());
+        assertEquals(200, grid.getTotalEnergyDemand());
+
+        assertTrue(crimeManager.placeCriminalActivity(21));
+        assertFalse(crimeManager.wasLastActivityDisguised());
+        assertEquals(-300, city.getGlobalEconomy());
+        assertEquals(2, countCriminalActivities(grid));
+    }
+
+    // Anche dopo molti turni la polizia ignora il riciclaggio e resta disponibile per altri bersagli.
+    @Test
+    void policeIgnoresDisguisedActivitiesWithoutUsingItsCooldown()
+    {
+        Grid grid = createGridWithPoweredPoliceStation();
+        CriminalActivity hidden = new CriminalActivity();
+        hidden.disguiseAs(ConstructionType.INDUSTRIAL);
+        grid.restoreConstruction(hidden, 10, 10);
+        CrimeManager manager = new CrimeManager(new City(grid, new StandardPolicy()), grid);
+
+        assertFalse(manager.destroyCriminalActivity(100));
+        assertEquals(0, manager.tryToDestroyCriminalActivities(100));
+        CriminalActivity ordinary = new CriminalActivity();
+        ordinary.setCreationTick(98);
+        grid.restoreConstruction(ordinary, 10, 11);
+        assertEquals(1, manager.tryToDestroyCriminalActivities(101));
+        assertEquals(1, manager.getRemovedCriminalActivities());
+        assertTrue(grid.getCell(10, 11).isEmpty());
+        assertSame(hidden, grid.getCell(10, 10).getConstruction());
+    }
+
     // Verifica che la criminalità non compaia prima del tick 20.
     @Test
     void criminalActivityCannotAppearBeforeTick20()

@@ -1,6 +1,6 @@
 package controller;
 
-import Events.EnemyInvasion;
+// import Events.EnemyInvasion;
 import Events.EventType;
 import model.*;
 import policies.Policy;
@@ -736,6 +736,7 @@ public final class Controller
         }
     }
 
+    /* Invasione nemica temporaneamente disattivata.
     // Include anche l'assalto appena respinto dalle difese.
     public EnemyInvasion.Plan getInvasionTurn()
     {
@@ -747,6 +748,7 @@ public final class Controller
     {
         return simulation.getActiveInvasion();
     }
+    */
 
     // Restituisce i dati della linea colpita dal terremoto attivo.
     public String getActiveEarthquakeDirection()

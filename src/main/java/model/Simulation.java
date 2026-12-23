@@ -34,8 +34,8 @@ public class Simulation{
     private final City city;
     private final Mailbox mailbox = new Mailbox();
     private Event activeEvent;
-    private EnemyInvasion.Plan finalAssault;
-    private EnemyInvasion pausedInvasion;
+    // private EnemyInvasion.Plan finalAssault;
+    // private EnemyInvasion pausedInvasion;
     private int eventTicksPassed;
     private final Grid grid;
     private final Deque<Integer> demolitionTicks = new ArrayDeque<>();
@@ -391,11 +391,12 @@ public class Simulation{
         List<Construction> poweredBeforeTick = getPoweredConstructions();
 
         blackoutOccurredThisTick = false;
-        finalAssault = null;
+        // finalAssault = null;
         boolean quietPeriod = isUfoQuietPeriod(currentTick + 1);
 
         if (quietPeriod && isEventActive())
         {
+            /* Invasione nemica temporaneamente disattivata.
             // Durante la pausa UFO i superstiti non attaccano e non vengono rimpiazzati.
             if (activeEvent instanceof EnemyInvasion invasion)
             {
@@ -405,6 +406,10 @@ public class Simulation{
             {
                 activeEvent.end();
             }
+            */
+            // Gli eventi già in corso terminano prima dei due turni di
+            // preparazione; la città resta libera da eventi fino al 512.
+            activeEvent.end();
             activeEvent = null;
             eventTicksPassed = 0;
         }
@@ -415,11 +420,13 @@ public class Simulation{
         PerformanceMonitor.end("Tick: citta", phaseStarted);
         phaseStarted = PerformanceMonitor.start();
 
+        /* Invasione nemica temporaneamente disattivata.
         if (!quietPeriod && pausedInvasion != null)
         {
             activeEvent = pausedInvasion;
             pausedInvasion = null;
         }
+        */
 
         if (!quietPeriod && isEventActive())
         {
@@ -428,11 +435,15 @@ public class Simulation{
 
             if (activeEvent.isFinished(eventTicksPassed))
             {
-                finishEvent();
+                // finishEvent();
+                activeEvent.end();
+                activeEvent = null;
+                eventTicksPassed = 0;
             }
         }
         else if (!quietPeriod)
         {
+            /* Invasione nemica temporaneamente disattivata.
             // L'invasione ha un tiro proprio, così con probabilità 1 è subito verificabile al tick 100.
             if (currentTick + 1 >= EnemyInvasion.UNLOCK_TICK)
             {
@@ -442,6 +453,8 @@ public class Simulation{
             {
                 startEventForTick(createRandomEvent(), currentTick + 1);
             }
+            */
+            startEventForTick(createRandomEvent(), currentTick + 1);
         }
 
         PerformanceMonitor.end("Tick: eventi", phaseStarted);
@@ -637,12 +650,15 @@ public class Simulation{
         if (event == null || isEventActive() || isUfoQuietPeriod(eventTick))
             return;
 
+        /* Invasione nemica temporaneamente disattivata.
         int unlockTick = currentTick;
         if (event instanceof EnemyInvasion)
         {
             unlockTick = eventTick;
         }
         if (!event.canBeChosen(unlockTick))
+        */
+        if (!event.canBeChosen(currentTick))
             return;
 
         event.randomProbability();
@@ -652,11 +668,13 @@ public class Simulation{
             eventTicksPassed = 0;
             activeEvent.start();
 
+            /* Invasione nemica temporaneamente disattivata.
             // Quattro basi possono respingere l'intera invasione già al primo turno.
             if (activeEvent instanceof EnemyInvasion invasion && invasion.isFinished(0))
             {
                 finishEvent();
             }
+            */
             if (activeEvent instanceof Tsunami)
             {
                 Tsunami tsunami = (Tsunami) activeEvent;
@@ -666,6 +684,7 @@ public class Simulation{
         }
     }
 
+    /* Invasione nemica temporaneamente disattivata.
     // La GUI deve poter mostrare anche il turno in cui cade l'ultimo invasore.
     private void finishEvent()
     {
@@ -686,6 +705,7 @@ public class Simulation{
         }
         return getActiveInvasion();
     }
+    */
 
     /** Riserva i due turni prima e dopo l'avvistamento al sindaco massone. */
     private boolean isUfoQuietPeriod(int tick)
@@ -862,6 +882,7 @@ public class Simulation{
         return currentTick;
     }
 
+    /* Invasione nemica temporaneamente disattivata.
     // Restituisce alla GUI solo l'ingresso e le coordinate degli edifici realmente colpiti.
     public EnemyInvasion.Plan getActiveInvasion()
     {
@@ -871,6 +892,7 @@ public class Simulation{
         }
         return null;
     }
+    */
 
     // Espone la linea del terremoto alla GUI senza farle accedere alle celle del modello.
     public String getActiveEarthquakeDirection()

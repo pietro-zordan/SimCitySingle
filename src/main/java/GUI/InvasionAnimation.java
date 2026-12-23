@@ -1,5 +1,7 @@
 package GUI;
 
+/* Invasione nemica temporaneamente disattivata.
+
 import Events.EnemyInvasion;
 import Events.EnemyInvasion.Position;
 import javafx.scene.canvas.GraphicsContext;
@@ -345,3 +347,4 @@ final class InvasionAnimation
         return t * t * (3 - 2 * t);
     }
 }
+*/

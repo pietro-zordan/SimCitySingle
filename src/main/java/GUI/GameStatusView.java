@@ -120,6 +120,7 @@ public final class GameStatusView
     {
         EventType eventType = controller.getActiveEventType();
 
+        /* Invasione nemica temporaneamente disattivata.
         if (controller.getInvasionTurn() != null)
         {
             int remaining = controller.getInvasionTurn().remaining();
@@ -132,6 +133,8 @@ public final class GameStatusView
             eventBanner.setVisible(true);
         }
         else if (eventType != null)
+        */
+        if (eventType != null)
         {
             String bannerText = "Evento in corso:\n" + eventType.getDisplayName().toUpperCase();
 

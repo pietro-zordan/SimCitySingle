@@ -1,5 +1,7 @@
 package GUI;
 
+/* Invasione nemica temporaneamente disattivata.
+
 import Events.EnemyInvasion;
 import model.*;
 import org.junit.jupiter.api.Test;
@@ -54,3 +56,4 @@ class InvasionAnimationTest
         assertEquals(List.of(0, 1, 2, 3, 4), rings);
     }
 }
+*/

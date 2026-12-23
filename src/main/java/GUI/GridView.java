@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
 
-import Events.EnemyInvasion;
+// import Events.EnemyInvasion;
 import Events.EventType;
 import controller.Controller;
 import javafx.animation.KeyFrame;
@@ -40,7 +40,7 @@ import javafx.scene.paint.ImagePattern;
 import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 import model.ConstructionType;
-import model.ExplosionInfo;
+// import model.ExplosionInfo;
 
 // Rappresenta la griglia con due Canvas: uno per gli edifici, uno per gli effetti temporanei.
 // Il modello e il controller restano separati dalla rappresentazione grafica.
@@ -94,11 +94,13 @@ public final class GridView
     private Timeline crisisSparkTimeline;
     private boolean energyCrisisActive;
 
+    /* Invasione nemica temporaneamente disattivata.
     private InvasionAnimation invasion;
     private double invasionTime;
     private Runnable invasionExplosionSound;
     private EnemyInvasion.Plan survivors;
     private boolean mouseTransparentBeforeInvasion;
+    */
     private boolean earthquakeActive;
     private boolean mouseTransparentBeforeEarthquake;
     private final List<CellPosition> earthquakeCells = new ArrayList<>();
@@ -158,7 +160,7 @@ public final class GridView
     // Ricrea la rappresentazione grafica quando cambia la dimensione della griglia.
     private void rebuildCells()
     {
-        clearInvasion();
+        // clearInvasion();
         clearEarthquake();
         stop();
         pressedCell = null;
@@ -571,7 +573,8 @@ public final class GridView
     public void refresh()
     {
         ensureGridSize();
-        if (earthquakeActive || invasion != null)
+        // if (earthquakeActive || invasion != null)
+        if (earthquakeActive)
         {
             return;
         }
@@ -601,7 +604,7 @@ public final class GridView
             }
         }
 
-        survivors = controller.getActiveInvasion();
+        // survivors = controller.getActiveInvasion();
         lastRenderedCrisisState = crisisNowActive;
         hasRenderedFrame = true;
         if (crisisNowActive && !energyCrisisActive)
@@ -768,8 +771,9 @@ public final class GridView
             return;
         }
 
-        boolean active = invasion != null || survivors != null || earthquakeActive || roadPreviewVisible
-                || !crisisVisibleSparks.isEmpty()
+        // boolean active = invasion != null || survivors != null || earthquakeActive || roadPreviewVisible
+        //         || !crisisVisibleSparks.isEmpty()
+        boolean active = earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty()
                 || !visibleTsunamiCells.isEmpty() || !visibleExplosionCells.isEmpty();
         if (!active && !effectsVisible)
         {
@@ -827,6 +831,7 @@ public final class GridView
         {
             drawEarthquake(gc);
         }
+        /* Invasione nemica temporaneamente disattivata.
         if (invasion != null)
         {
             drawInvasion(gc);
@@ -835,6 +840,7 @@ public final class GridView
         {
             InvasionAnimation.drawSurvivors(gc, survivors, cellX(1), cellY(1));
         }
+        */
         util.PerformanceMonitor.end("Griglia: effetti", started);
     }
 
@@ -918,6 +924,7 @@ public final class GridView
         demolitionActive = false;
     }
 
+    /* Invasione nemica temporaneamente disattivata.
     // Mantiene lo stato del tick precedente per poter dissolvere i bersagli sopra le celle vuote.
     double prepareInvasion(EnemyInvasion.Plan plan, Runnable explosionSound)
     {
@@ -981,6 +988,7 @@ public final class GridView
             refresh();
         }
     }
+    */
 
     // Conserva l'aspetto delle costruzioni distrutte e prepara la linea che deve tremare.
     public void prepareEarthquake(String direction, int lineIndex)
@@ -1196,11 +1204,13 @@ public final class GridView
                 if (Math.max(Math.abs(row - centerRow), Math.abs(column - centerColumn)) == radius)
                 {
                     renderCell(row, column, controller.getCellState(row, column), crisisActive);
+                    /* Invasione nemica temporaneamente disattivata.
                     if (invasion != null)
                     {
                         // L'invasione disegna e dissolve ogni onda sul proprio fotogramma.
                         continue;
                     }
+                    */
                     if (explosionColors[row][column] == null)
                     {
                         visibleExplosionCells.add(new CellPosition(row, column));
@@ -1210,10 +1220,13 @@ public final class GridView
                 }
             }
         }
+        /* Invasione nemica temporaneamente disattivata.
         if (invasion == null)
         {
             drawEffects();
         }
+        */
+        drawEffects();
     }
 
     // Rimuove tutti gli anelli dell'esplosione dal livello degli effetti.

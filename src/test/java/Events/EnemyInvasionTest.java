@@ -1,5 +1,7 @@
 package Events;
 
+/* Invasione nemica temporaneamente disattivata.
+
 import model.*;
 import org.junit.jupiter.api.Test;
 import policies.StandardPolicy;
@@ -168,3 +170,4 @@ class EnemyInvasionTest
         assertTrue(invasion.getPlan().blasts().isEmpty());
     }
 }
+*/

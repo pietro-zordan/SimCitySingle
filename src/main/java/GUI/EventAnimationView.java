@@ -1,9 +1,9 @@
 // La classe EventAnimationView gestisce le animazioni visive degli eventi speciali di gioco.
-// Controlla invasioni, terremoti, Tsunami, Hacker Attack, Missile Attack ed esplosioni nucleari.
+// Controlla terremoti, Tsunami, Hacker Attack, Missile Attack ed esplosioni nucleari.
 
 package GUI;
 
-import Events.EnemyInvasion;
+// import Events.EnemyInvasion;
 import Events.EventType;
 import audio.SoundManager;
 import controller.Controller;
@@ -80,8 +80,8 @@ public final class EventAnimationView
     private boolean earthquakeAnimationStarted;
     private boolean earthquakeAnimationRunning;
     private Transition earthquakeTransition;
-    private Transition invasionTransition;
-    private EnemyInvasion.Plan lastInvasion;
+    // private Transition invasionTransition;
+    // private EnemyInvasion.Plan lastInvasion;
     private boolean tsunamiAnimationRunning;
     private boolean economicBoomSoundStarted;
     private boolean energyCrisisSoundStarted;
@@ -195,7 +195,7 @@ public final class EventAnimationView
     {
         try
         {
-            updateInvasionAnimation();
+            // updateInvasionAnimation();
             updateEarthquakeAnimation();
             updateTsunamiAnimation();
             updateEconomicBoomSound();
@@ -492,6 +492,7 @@ public final class EventAnimationView
         return new Group(flame, upperFin, lowerFin, body, nose);
     }
 
+    /* Invasione nemica temporaneamente disattivata.
     // Ogni piano viene animato una volta sola, anche se la GUI viene aggiornata più volte nello stesso tick.
     private void updateInvasionAnimation()
     {
@@ -550,6 +551,7 @@ public final class EventAnimationView
     {
         return invasionTransition != null;
     }
+    */
 
     // Avvia l'animazione del terremoto quando viene rilevato un nuovo evento.
     private void updateEarthquakeAnimation()
@@ -1269,11 +1271,14 @@ public final class EventAnimationView
 
         for (ExplosionInfo explosion : newExplosions)
         {
+            /* Invasione nemica temporaneamente disattivata.
             // Le esplosioni legate all'invasione hanno già un istante preciso nell'animazione.
             if (lastInvasion == null || lastInvasion.blasts().stream().noneMatch(blast -> blast.explosion() == explosion))
             {
                 pendingExplosions.offer(explosion);
             }
+            */
+            pendingExplosions.offer(explosion);
         }
 
         startWaitingExplosionIfReady();
@@ -1283,7 +1288,8 @@ public final class EventAnimationView
     private void startWaitingExplosionIfReady()
     {
         if (explosionAnimationRunning || missileAnimationRunning
-                || earthquakeAnimationRunning || isInvasionAnimationRunning() || pendingExplosions.isEmpty())
+                // || earthquakeAnimationRunning || isInvasionAnimationRunning() || pendingExplosions.isEmpty())
+                || earthquakeAnimationRunning || pendingExplosions.isEmpty())
         {
             return;
         }
@@ -1513,12 +1519,14 @@ public final class EventAnimationView
     // Interrompe le animazioni e gli effetti sonori gestiti dalla vista.
     public void stop()
     {
+        /* Invasione nemica temporaneamente disattivata.
         if (invasionTransition != null)
         {
             invasionTransition.stop();
             invasionTransition = null;
         }
         gridView.clearInvasion();
+        */
         if (earthquakeTransition != null)
         {
             earthquakeTransition.stop();

@@ -1,5 +1,7 @@
 package Events;
 
+/* Invasione nemica temporaneamente disattivata.
+
 import model.Cell;
 import model.City;
 import model.Construction;
@@ -258,3 +260,4 @@ public class EnemyInvasion extends Event
         return spaced;
     }
 }
+*/

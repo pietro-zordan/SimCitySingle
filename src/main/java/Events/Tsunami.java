@@ -74,7 +74,7 @@ public class Tsunami extends Event{
         }
     }
 
-    // Salva edificio e coordinate per la ricostruzione prima di togliere l'edificio dalla griglia.
+    // La griglia registra sia i danni diretti dell'onda sia quelli delle esplosioni provocate.
     private void destroyBuildingIfNeeded(Grid targetGrid, int row, int column)
     {
         Cell cell = targetGrid.getCell(row, column);
@@ -83,9 +83,7 @@ public class Tsunami extends Event{
 
         if (construction != null && !(construction instanceof Road) && !(construction instanceof Grass))
         {
-            destroyedBuildings.add(new ReconstructionEntry(construction, row, column));
-
-            targetGrid.removeConstruction(row, column);
+            targetGrid.removeConstruction(row, column, destroyedBuildings);
         }
     }
 

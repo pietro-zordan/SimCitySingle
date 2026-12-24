@@ -237,7 +237,6 @@ public final class EventAnimationView
     {
         System.err.println("Unable to animate event at tick " + controller.getCurrentTick());
         error.printStackTrace();
-        boolean tsunamiInterrupted = tsunamiAnimationRunning;
         try
         {
             stop();
@@ -246,10 +245,6 @@ public final class EventAnimationView
         {
             // I comandi vengono ripristinati prima di arrestare i suoni.
             cleanupError.printStackTrace();
-        }
-        if (tsunamiInterrupted)
-        {
-            controller.startTsunamiReconstruction();
         }
         gridView.refresh();
     }
@@ -761,8 +756,6 @@ public final class EventAnimationView
         tsunamiCurrentStep = -1;
         tsunamiDirection = null;
         tsunamiAdvancementLength = 0;
-
-        controller.startTsunamiReconstruction();
 
         startWaitingExplosionIfReady();
 

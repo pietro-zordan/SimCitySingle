@@ -34,6 +34,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 import model.Achievement;
 import model.ConstructionType;
@@ -559,6 +560,8 @@ public final class GameView implements GameObserver
                 tsunamiInsuranceButton, tsunamiInsuranceBox, nuclearFireProtectionBox,
                 missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton);
         actions.setAlignment(Pos.TOP_CENTER);
+        // Quando manca spazio si scorre il pannello senza tagliare le spiegazioni.
+        actions.setMinHeight(VBox.USE_PREF_SIZE);
 
         // Next Tick torna sotto la posta, al centro con Change policy.
         // Le due zone si dividono lo spazio libero senza spostare i pulsanti.
@@ -665,7 +668,9 @@ public final class GameView implements GameObserver
         section.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         section.setMinHeight(0);
         section.setPrefHeight(0);
-        section.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        // Il tema JavaFX sceglie testo bianco se lo sfondo ereditato è trasparente.
+        section.setStyle("-fx-background-color: transparent; -fx-background: transparent;"
+                + "-fx-text-background-color: #263446; -fx-padding: 0;");
         VBox.setVgrow(section, Priority.ALWAYS);
         return section;
     }
@@ -758,10 +763,25 @@ public final class GameView implements GameObserver
         }
     }
 
+    // Mantiene leggibili i pulsanti affiancati anche quando compare la barra di scorrimento.
+    private void configureInsuranceActions(HBox actions, Button confirm, Button cancel)
+    {
+        actions.setAlignment(Pos.CENTER);
+        for (Button button : List.of(confirm, cancel))
+        {
+            button.setMaxWidth(Double.MAX_VALUE);
+            button.setWrapText(true);
+            button.setTextAlignment(TextAlignment.CENTER);
+            button.setPadding(new Insets(5, 6, 5, 6));
+        }
+    }
+
     // Configura i controlli grafici dell'assicurazione contro lo tsunami.
     private void configureTsunamiInsuranceButton()
     {
         tsunamiInsuranceButton.setMaxWidth(Double.MAX_VALUE);
+        tsunamiInsuranceButton.setWrapText(true);
+        tsunamiInsuranceButton.setTextAlignment(TextAlignment.CENTER);
 
         tsunamiInsuranceButton.managedProperty().bind(tsunamiInsuranceButton.visibleProperty());
 
@@ -775,11 +795,8 @@ public final class GameView implements GameObserver
 
         tsunamiInsuranceInfoLabel.setWrapText(true);
 
-        tsunamiInsuranceActions.setAlignment(Pos.CENTER);
-
-        confirmTsunamiInsuranceButton.setMaxWidth(Double.MAX_VALUE);
-
-        cancelTsunamiInsuranceButton.setMaxWidth(Double.MAX_VALUE);
+        configureInsuranceActions(tsunamiInsuranceActions,
+                confirmTsunamiInsuranceButton, cancelTsunamiInsuranceButton);
 
         tsunamiInsuranceButton.setOnAction(
                 new EventHandler<ActionEvent>()
@@ -881,10 +898,8 @@ public final class GameView implements GameObserver
         nuclearFireProtectionBox.setVisible(false);
 
         nuclearFireProtectionInfoLabel.setWrapText(true);
-        nuclearFireProtectionActions.setAlignment(Pos.CENTER);
-
-        confirmNuclearFireProtectionButton.setMaxWidth(Double.MAX_VALUE);
-        cancelNuclearFireProtectionButton.setMaxWidth(Double.MAX_VALUE);
+        configureInsuranceActions(nuclearFireProtectionActions,
+                confirmNuclearFireProtectionButton, cancelNuclearFireProtectionButton);
 
         confirmNuclearFireProtectionButton.setOnAction(
                 new EventHandler<ActionEvent>()
@@ -1299,6 +1314,9 @@ public final class GameView implements GameObserver
         boolean canApplyInsurance = controller.canBuyTsunamiInsurance();
 
         tsunamiInsuranceButton.setDisable(!canApplyInsurance);
+        // Lo stato della polizza deve restare leggibile anche con il pulsante disabilitato.
+        tsunamiInsuranceButton.setStyle(canApplyInsurance ? "" :
+                "-fx-opacity: 1; -fx-text-fill: #475569; -fx-background-color: #e2e8f0;");
 
         if (!canApplyInsurance)
         {
@@ -1315,7 +1333,7 @@ public final class GameView implements GameObserver
         }
         else
         {
-            tsunamiInsuranceButton.setText("Tsunami insurance up to date");
+            tsunamiInsuranceButton.setText("Tsunami insurance\nup to date");
         }
     }
 

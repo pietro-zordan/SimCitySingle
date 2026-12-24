@@ -223,7 +223,7 @@ public class InsuranceManager
         {
             if (entry != null && entry.construction().isTsunamiInsured() && isInsurable(entry.construction().getType()))
             {
-                reconstructionQueue.addLast(entry);
+                queueForReconstruction(entry);
 
                 hasCoveredDamage = true;
             }
@@ -235,6 +235,13 @@ public class InsuranceManager
 
             reserveTsunamiArea(direction);
         }
+    }
+
+    // Un'esplosione può raggiungere un edificio assicurato anche oltre la fascia allagata.
+    private void queueForReconstruction(ReconstructionEntry entry)
+    {
+        grid.reserveCellForReconstruction(entry.row(), entry.column());
+        reconstructionQueue.addLast(entry);
     }
 
     // Avvia la ricostruzione se ci sono edifici in coda e azzera gli esiti del tick precedente.
@@ -371,7 +378,7 @@ public class InsuranceManager
         {
             if (entry != null)
             {
-                reconstructionQueue.addLast(entry);
+                queueForReconstruction(entry);
             }
         }
 
@@ -385,13 +392,6 @@ public class InsuranceManager
         if (direction != null)
         {
             reserveTsunamiArea(direction);
-        }
-        else
-        {
-            for (ReconstructionEntry entry : reconstructionQueue)
-            {
-                grid.reserveCellForReconstruction(entry.row(), entry.column());
-            }
         }
 
         reconstructionActive = true;
@@ -472,7 +472,7 @@ public class InsuranceManager
     {
         return type == ConstructionType.PARK || type == ConstructionType.RESIDENTIAL
                 || type == ConstructionType.COMMERCIAL || type == ConstructionType.INDUSTRIAL
-                || type == ConstructionType.POWER_PLANT
+                || type == ConstructionType.POWER_PLANT || type == ConstructionType.WASTE_TREATMENT_PLANT
                 || type == ConstructionType.BANK || type == ConstructionType.CONSTRUCTION_COMPANY
                 || type == ConstructionType.POLICE_STATION || type == ConstructionType.MILITARY_BASE;
     }

@@ -192,11 +192,17 @@ public class Grid
     // Rimuove la costruzione e applica l'eventuale effetto di distruzione preparato dalla costruzione stessa.
     public void removeConstruction(int row, int column)
     {
-        removeConstructionInternal(row, column, false);
+        removeConstructionInternal(row, column, false, null);
+    }
+
+    // Registra anche le distruzioni a catena causate dalla stessa rimozione.
+    public void removeConstruction(int row, int column, List<ReconstructionEntry> damage)
+    {
+        removeConstructionInternal(row, column, false, damage);
     }
 
     // Rimuove una costruzione, rispettando i vincoli salvo rimozione forzata e gestendo eventuali esplosioni.
-    private void removeConstructionInternal(int row, int column, boolean forced)
+    private void removeConstructionInternal(int row, int column, boolean forced, List<ReconstructionEntry> damage)
     {
         if (!isInside(row, column))
         {
@@ -223,12 +229,18 @@ public class Grid
 
         cell.removeConstruction();
 
+        // Una cella svuotata da un'esplosione non verrà registrata una seconda volta.
+        if (damage != null && !(construction instanceof Grass))
+        {
+            damage.add(new ReconstructionEntry(construction, row, column));
+        }
+
         if (destructionRadius > 0)
         {
             explosions.add(new ExplosionInfo(row, column,
                     destructionRadius, construction.getType() == ConstructionType.NUCLEAR_PLANT));
 
-            makeExplosion(row, column, destructionRadius);
+            makeExplosion(row, column, destructionRadius, damage);
         }
     }
 
@@ -354,7 +366,7 @@ public class Grid
     }
 
     // Distrugge tutte le costruzioni presenti nell'area dell'esplosione.
-    private void makeExplosion(int centerRow, int centerColumn, int radius)
+    private void makeExplosion(int centerRow, int centerColumn, int radius, List<ReconstructionEntry> damage)
     {
         List<Cell> explosionCells = getExplosionCells(centerRow, centerColumn, radius);
 
@@ -362,7 +374,7 @@ public class Grid
         {
             if (!cell.isEmpty() && !(cell.getConstruction() instanceof Road))
             {
-                removeConstruction(cell.getRow(), cell.getColumn());
+                removeConstruction(cell.getRow(), cell.getColumn(), damage);
             }
         }
     }
@@ -693,7 +705,7 @@ public class Grid
 
                     if (!cell.isEmpty() && !(cell.getConstruction() instanceof Road))
                     {
-                        removeConstructionInternal(row, column, true);
+                        removeConstructionInternal(row, column, true, null);
                     }
                 }
             }
@@ -723,7 +735,7 @@ public class Grid
 
             if (!cell.isEmpty() && !(cell.getConstruction() instanceof Road))
             {
-                removeConstructionInternal(row, column, true);
+                removeConstructionInternal(row, column, true, null);
             }
 
             if (!roadsUpdated)

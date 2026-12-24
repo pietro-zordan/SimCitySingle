@@ -392,6 +392,12 @@ public class Simulation{
 
         blackoutOccurredThisTick = false;
         // finalAssault = null;
+        // La prima ricostruzione avviene nel turno successivo all'onda, anche senza animazione.
+        if (activeEvent instanceof Tsunami && eventTicksPassed == 0)
+        {
+            insuranceManager.startTsunamiReconstruction();
+        }
+
         boolean quietPeriod = isUfoQuietPeriod(currentTick + 1);
 
         if (quietPeriod && isEventActive())

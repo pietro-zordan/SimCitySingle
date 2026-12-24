@@ -265,6 +265,7 @@ public final class Controller
     public void removeConstruction(int row, int column)
     {
         grid.removeConstruction(row, column);
+        simulation.forgetFireAt(row, column);
         city.refreshStatistics();
         simulation.tryToPlaceMasonicLodge();
         notifyObservers();
@@ -729,6 +730,24 @@ public final class Controller
     public String getCurrentPolicyName()
     {
         return city.getCurrentPolicy().getName();
+    }
+
+    public boolean igniteFromLightning(int row, int column)
+    {
+        if (!simulation.igniteFromLightning(row, column)) return false;
+        notifyObservers();
+        return true;
+    }
+
+    public List<List<EnergyManager.Position>> fireRoutes() { return simulation.fireRoutes(); }
+
+    public boolean hasFlames() { return simulation.hasFlames(); }
+
+    public boolean extinguish(int row, int column)
+    {
+        if (!simulation.extinguish(row, column)) return false;
+        notifyObservers();
+        return true;
     }
 
     // Restituisce il numero del tick corrente.

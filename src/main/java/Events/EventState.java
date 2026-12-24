@@ -9,8 +9,14 @@ import java.util.List;
 // Dati persistenti dell'evento: nessun riferimento agli oggetti della vecchia griglia.
 public record EventState(EventType type, int elapsed, String direction, int row, int column,
                          boolean intercepted, double boost, List<Position> pending,
-                         List<Position> involved)
+                         List<Position> involved, List<Position> queued)
 {
+    public EventState(EventType type, int elapsed, String direction, int row, int column,
+                      boolean intercepted, double boost, List<Position> pending, List<Position> involved)
+    {
+        this(type, elapsed, direction, row, column, intercepted, boost, pending, involved, List.of());
+    }
+
     public static EventState capture(Event event, int elapsed, Grid grid)
     {
         if (event == null) return null;
@@ -21,6 +27,7 @@ public record EventState(EventType type, int elapsed, String direction, int row,
         double boost = 0;
         List<Position> pending = new ArrayList<>();
         List<Position> involved = new ArrayList<>();
+        List<Position> queued = new ArrayList<>();
 
         if (event instanceof Earthquake earthquake)
         {
@@ -71,10 +78,11 @@ public record EventState(EventType type, int elapsed, String direction, int row,
         }
         else if (event instanceof Fire fire)
         {
+            for (Cell cell : fire.getQueuedCells()) queued.add(new Position(cell.getRow(), cell.getColumn()));
             for (Cell cell : fire.getPendingCells()) pending.add(new Position(cell.getRow(), cell.getColumn()));
             for (Cell cell : fire.getInvolvedCells()) involved.add(new Position(cell.getRow(), cell.getColumn()));
         }
-        return new EventState(event.getType(), elapsed, direction, row, column, intercepted, boost, pending, involved);
+        return new EventState(event.getType(), elapsed, direction, row, column, intercepted, boost, pending, involved, queued);
     }
 
     private List<Cell> cells(Grid grid, List<Position> positions)
@@ -130,6 +138,7 @@ public record EventState(EventType type, int elapsed, String direction, int row,
             case FIRE:
                 Fire fire = new Fire(city, grid);
                 fire.restoreFire(cells(grid, pending), cells(grid, involved));
+                fire.restoreSpread(elapsed, cells(grid, queued));
                 return fire;
             default: throw new IllegalArgumentException("Unknown saved event: " + type);
         }

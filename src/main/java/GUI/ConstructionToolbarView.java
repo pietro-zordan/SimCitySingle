@@ -28,7 +28,8 @@ public final class ConstructionToolbarView
             ConstructionType.RESIDENTIAL, ConstructionType.PARK,
             ConstructionType.ROAD, ConstructionType.POWER_PLANT, ConstructionType.COMMERCIAL,
             ConstructionType.BANK, ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION,
-            ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT, ConstructionType.MILITARY_BASE);
+            ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT, ConstructionType.MILITARY_BASE,
+            ConstructionType.FIRE_STATION);
 
     private static final List<ConstructionType> ZONES = List.of(ConstructionType.RESIDENTIAL,
             ConstructionType.COMMERCIAL, ConstructionType.INDUSTRIAL);
@@ -37,7 +38,8 @@ public final class ConstructionToolbarView
             ConstructionType.POWER_PLANT, ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT);
 
     private static final List<ConstructionType> SERVICES = List.of(ConstructionType.PARK, ConstructionType.BANK,
-            ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION, ConstructionType.MILITARY_BASE);
+            ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION, ConstructionType.FIRE_STATION,
+            ConstructionType.MILITARY_BASE);
 
     private final Controller controller;
     private final Consumer<ConstructionType> selectionHandler;
@@ -234,6 +236,7 @@ public final class ConstructionToolbarView
             case CONSTRUCTION_COMPANY -> "Construction Company";
             case CRIMINAL_ACTIVITY -> "Criminal Activity";
             case POLICE_STATION -> "Police station";
+            case FIRE_STATION -> "Fire station";
             case GRASS -> "Grass";
             case TERRORISTIC_GROUP -> "Terroristic Group";
             case NUCLEAR_PLANT -> "Nuclear Plant";

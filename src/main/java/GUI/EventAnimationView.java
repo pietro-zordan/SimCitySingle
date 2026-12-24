@@ -262,7 +262,7 @@ public final class EventAnimationView
     // Aggiorna la riproduzione del suono dell'incendio in base all'evento attivo.
     private void updateFireSound()
     {
-        boolean fireActive = controller.getActiveEventType() == EventType.FIRE;
+        boolean fireActive = controller.hasFlames();
 
         if (fireActive && !fireSoundPlaying)
         {

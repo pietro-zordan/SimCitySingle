@@ -3,6 +3,8 @@ package Events;
 import model.Cell;
 import model.City;
 import model.Grid;
+import model.FireStation;
+import model.EnergyManager.Position;
 import model.NuclearPlant;
 import model.Road;
 
@@ -17,7 +19,11 @@ import java.util.Set;
    Distrugge le costruzioni (tranne le strade) e può propagarsi alle celle vicine. */
 public class Fire extends Event{
 
-    private Grid grid;
+    private final Grid grid;
+    private final Random random = new Random();
+    private int generation;
+    // Le fiamme vicine si vedranno solo al prossimo tick, anche se il mezzo è già arrivato.
+    private final Set<Cell> queued = new LinkedHashSet<>();
 
     // Celle che verranno bruciate durante il tick successivo
     private final Set<Cell> cellsToBurnNextTick = new LinkedHashSet<>();
@@ -63,11 +69,14 @@ public class Fire extends Event{
             return;
         }
 
+        grid.removeConstruction(cell.getRow(), cell.getColumn());
+        spread(cell);
+    }
+
+    private void spread(Cell cell)
+    {
         int row = cell.getRow();
         int col = cell.getColumn();
-
-        grid.removeConstruction(row, col);
-
 
         int[][] directions = {
                 {-1, 0}, // up
@@ -89,38 +98,90 @@ public class Fire extends Event{
         }
     }
 
-    // Decide se la cella prende fuoco e in caso la salva per il tick successivo
-    public void willItBurn(Cell cell) {
-        if (!isBurnable(cell)) {
-            return;
-        }
+    // La probabilità è identica per tutte le diramazioni della stessa ondata.
+    public int spreadPercent()
+    {
+        return Math.max(0, 50 - 10 * generation * grid.getFireStationCount());
+    }
 
-        Random random = new Random();
-
-        if (!involvedCells.contains(cell) && random.nextBoolean())
+    public void willItBurn(Cell cell)
+    {
+        if (!isBurnable(cell) || involvedCells.contains(cell)) return;
+        if (random.nextInt(100) < spreadPercent())
         {
-            cellsToBurnNextTick.add(cell);
+            queued.add(cell);
             involvedCells.add(cell);
         }
     }
 
-    // Brucia le celle previste per il tick corrente e aggiorna le statistiche della città.
+    // I fulmini non possono incendiare acqua, asfalto, prati o parchi.
+    public boolean igniteBuilding(Cell cell)
+    {
+        if (!isBurnable(cell)) return false;
+        switch (cell.getConstruction().getType())
+        {
+            case GRASS, PARK -> { return false; }
+            default -> {
+                cellsToBurnNextTick.add(cell);
+                involvedCells.add(cell);
+                return true;
+            }
+        }
+    }
+
+    public List<List<Position>> routes()
+    {
+        var result = new ArrayList<List<Position>>();
+        for (Cell target : cellsToBurnNextTick)
+        {
+            if (!isBurnable(target)) continue;
+            var route = FireStation.route(grid, target, cellsToBurnNextTick);
+            if (!route.isEmpty()) result.add(route);
+        }
+        return result;
+    }
+
+    // Si salva la costruzione raggiunta. Le scintille possono aver già acceso i vicini.
+    public boolean extinguish(Cell target)
+    {
+        if (!cellsToBurnNextTick.contains(target) || !isBurnable(target)
+                || FireStation.route(grid, target, cellsToBurnNextTick).isEmpty()) return false;
+        cellsToBurnNextTick.remove(target);
+        spread(target);
+        return true;
+    }
+
     @Override
     public void updateOfOneTick()
     {
-        List<Cell> current = new ArrayList<>(cellsToBurnNextTick);
-
-        cellsToBurnNextTick.clear();
-
-        for (Cell cell : current)
+        for (Cell cell : new ArrayList<>(cellsToBurnNextTick))
         {
-            if (isBurnable(cell))
-            {
-                burn(cell);
-            }
+            // Saltare l'animazione non deve modificare il risultato del soccorso.
+            if (!extinguish(cell)) burn(cell);
         }
-
+        cellsToBurnNextTick.clear();
+        for (Cell cell : queued)
+        {
+            if (isBurnable(cell)) cellsToBurnNextTick.add(cell);
+        }
+        queued.clear();
+        generation++;
         city.refreshStatistics();
+    }
+
+    public void forget(Cell cell)
+    {
+        cellsToBurnNextTick.remove(cell);
+        queued.remove(cell);
+    }
+
+    public List<Cell> getQueuedCells() { return new ArrayList<>(queued); }
+
+    public void restoreSpread(int elapsed, List<Cell> saved)
+    {
+        generation = Math.max(0, elapsed);
+        queued.clear();
+        queued.addAll(saved);
     }
 
     // Una centrale nucleare con protezione avanzata non può essere coinvolta dall'incendio.
@@ -152,6 +213,8 @@ public class Fire extends Event{
     {
         cellsToBurnNextTick.clear();
         involvedCells.clear();
+        queued.clear();
+        generation = 0;
         cellsToBurnNextTick.addAll(pending);
         involvedCells.addAll(involved);
     }
@@ -168,7 +231,7 @@ public class Fire extends Event{
     //l'evento finisce quando la lista che contiene le celle che bruceranno il prossimo turno è vuota
     @Override
     public boolean isFinished(int tickPassed){
-        return (cellsToBurnNextTick.isEmpty());
+        return cellsToBurnNextTick.isEmpty() && queued.isEmpty();
     }
 
     //aggiunge un controllo se non ci sono edifici bruciabili l'evento non parte
@@ -184,7 +247,6 @@ public class Fire extends Event{
     {
         List<Cell> burnableCells = getBurnableCells();
 
-        Random random = new Random();
         int selectedCell = random.nextInt(burnableCells.size());
 
         Cell startCell = burnableCells.get(selectedCell);

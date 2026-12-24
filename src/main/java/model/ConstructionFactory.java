@@ -36,6 +36,9 @@ public class ConstructionFactory
             case CRIMINAL_ACTIVITY:
                 return new CriminalActivity();
 
+            case FIRE_STATION:
+                return new FireStation();
+
             case POLICE_STATION:
                 return new PoliceStation();
 

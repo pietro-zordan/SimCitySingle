@@ -124,6 +124,28 @@ final class CityTiles
                 bolt(g, GOLD);
             }
             case WASTE_TREATMENT_PLANT -> recyclingBin(g);
+            case FIRE_STATION -> {
+                // Autorimessa a due portoni, torre di avvistamento e insegna.
+                box(g, MIDNIGHT, 2, 10, 26, 17);
+                box(g, WALL, 3, 10, 24, 15);
+                box(g, INK, 18, 3, 9, 10);
+                box(g, AMBER, 20, 5, 5, 5);
+                box(g, MIDNIGHT, 16, 2, 12, 3);
+                box(g, MIDNIGHT, 2, 10, 26, 3);
+                for (int x : new int[]{5, 16})
+                {
+                    box(g, INK, x, 14, 9, 11);
+                    box(g, ROOF, x + 1, 15, 7, 9);
+                    box(g, PANE, x + 1, 17, 7, 3);
+                    box(g, LIGHT, x + 1, 22, 2, 1);
+                    box(g, LIGHT, x + 6, 22, 2, 1);
+                }
+                g.save();
+                g.translate(2, 0);
+                g.scale(0.42, 0.42);
+                fire(g);
+                g.restore();
+            }
             case POLICE_STATION -> {
                 polygon(g, WALL, 4, 7, 15, 3, 26, 7, 24, 19, 15, 27, 6, 19);
                 polygon(g, PANE, 6, 8, 15, 5, 24, 8, 22, 18, 15, 24, 8, 18);
@@ -382,6 +404,11 @@ final class CityTiles
         Color glow = (row + 2 * column) % 3 == 0 ? LIGHT : GOLD;
         switch (type)
         {
+            case FIRE_STATION -> {
+                box(g, LIGHT, 20, 5, 5, 5);
+                box(g, GOLD, 6, 17, 7, 3);
+                box(g, GOLD, 17, 17, 7, 3);
+            }
             case POLICE_STATION -> star(g, LIGHT);
             case CONSTRUCTION_COMPANY -> box(g, GOLD, 4, 10, 3, 3);
             case POWER_PLANT -> bolt(g, LIGHT);

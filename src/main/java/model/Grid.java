@@ -529,6 +529,11 @@ public class Grid
         return countConstructions(ConstructionType.NUCLEAR_PLANT, true);
     }
 
+    public int getFireStationCount()
+    {
+        return countConstructions(ConstructionType.FIRE_STATION, false);
+    }
+
     // Conta le costruzioni del tipo indicato, considerando solo quelle alimentate se richiesto.
     private int countConstructions(ConstructionType type, boolean onlyPowered)
     {

@@ -19,5 +19,6 @@ public enum ConstructionType
         NUCLEAR_PLANT,
         WASTE_TREATMENT_PLANT,
         MILITARY_BASE,
-        MASONIC_LODGE
+        MASONIC_LODGE,
+        FIRE_STATION
 }

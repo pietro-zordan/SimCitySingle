@@ -1,0 +1,112 @@
+package model;
+
+import Events.EventState;
+import Events.Fire;
+import com.google.gson.Gson;
+import controller.Controller;
+import model.EnergyManager.Position;
+import org.junit.jupiter.api.Test;
+import policies.StandardPolicy;
+import progress.Progress;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class FireStationTest
+{
+    private Grid street()
+    {
+        var grid = new Grid();
+        for (int col = 2; col <= 7; col++) grid.restoreConstruction(new Road(), 3, col);
+        return grid;
+    }
+
+    @Test
+    void costsExactly1500AndUnlocksAt120()
+    {
+        var early = new Controller(street(), new StandardPolicy(), 2000, 119, 0);
+        assertThrows(IllegalStateException.class, () -> early.placeConstruction(ConstructionType.FIRE_STATION, 2, 2));
+        var game = new Controller(street(), new StandardPolicy(), 2000, 120, 0);
+        assertThrows(IllegalStateException.class, () -> game.placeConstruction(ConstructionType.FIRE_STATION, 9, 8));
+        game.placeConstruction(ConstructionType.FIRE_STATION, 2, 2);
+        assertEquals(500, game.getBudget());
+        assertThrows(IllegalStateException.class, () -> game.placeConstruction(ConstructionType.FIRE_STATION, 2, 3));
+        assertEquals(ConstructionType.FIRE_STATION, game.getCellState(2, 2).type());
+    }
+
+    @Test
+    void percentageFallsPerWaveAndStationAndSurvivesSaving()
+    {
+        Grid grid = street();
+        var city = new City(grid, new StandardPolicy());
+        var fire = new Fire(city, grid);
+        for (int stations = 0; stations <= 3; stations++)
+        {
+            if (stations > 0) grid.restoreConstruction(new FireStation(), 2, stations + 1);
+            for (int wave = 0; wave < 8; wave++)
+            {
+                var state = EventState.capture(fire, wave, grid);
+                var restored = (Fire) state.restore(city, grid, new MissileDefense());
+                assertEquals(Math.max(0, 50 - 10 * wave * stations), restored.spreadPercent());
+            }
+        }
+    }
+
+    @Test
+    void closestReachableStationSavesTheBuildingEvenIfThePlayerSkipsTheAnimation()
+    {
+        for (boolean skip : new boolean[]{true, false})
+        {
+            var grid = street();
+            grid.restoreConstruction(new FireStation(), 2, 2);
+            grid.restoreConstruction(new FireStation(), 2, 7);
+            grid.restoreConstruction(new Residential(), 4, 6);
+            var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
+            assertTrue(game.igniteFromLightning(4, 6));
+            assertEquals(120, game.getCurrentTick());
+            assertFalse(game.igniteFromLightning(2, 2));
+            assertEquals(List.of(new Position(2, 7), new Position(3, 7), new Position(3, 6),
+                    new Position(4, 6)), game.fireRoutes().get(0));
+            if (skip) game.updateOfOneTick();
+            else assertTrue(game.extinguish(4, 6));
+            assertFalse(game.hasFlames());
+            assertFalse(game.getCellState(4, 6).empty());
+            assertNull(game.getActiveEventType());
+        }
+    }
+
+    @Test
+    void unconnectedStationCannotDriveAcrossEmptyLand()
+    {
+        var grid = street();
+        grid.restoreConstruction(new FireStation(), 10, 10);
+        grid.restoreConstruction(new Residential(), 4, 6);
+        var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
+        assertTrue(game.igniteFromLightning(4, 6));
+        assertTrue(game.fireRoutes().isEmpty());
+        assertFalse(game.extinguish(4, 6));
+        game.updateOfOneTick();
+        assertTrue(game.getCellState(4, 6).empty());
+    }
+
+    @Test
+    void lightningRespectsProtectionAndSavedInterventions()
+    {
+        var grid = street();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        var nuclear = new NuclearPlant();
+        nuclear.setFireProtected(true);
+        grid.restoreConstruction(nuclear, 2, 4);
+        grid.restoreConstruction(new Residential(), 4, 6);
+        var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
+        assertFalse(game.igniteFromLightning(2, 4));
+        assertFalse(game.igniteFromLightning(3, 4));
+        assertFalse(game.igniteFromLightning(9, 9));
+        assertTrue(game.igniteFromLightning(4, 6));
+        var gson = new Gson();
+        var loaded = gson.fromJson(gson.toJson(game.createProgress()), Progress.class).restoreController();
+        assertEquals(game.fireRoutes(), loaded.fireRoutes());
+        assertTrue(loaded.extinguish(4, 6));
+    }
+}

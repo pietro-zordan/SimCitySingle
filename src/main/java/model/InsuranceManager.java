@@ -472,7 +472,8 @@ public class InsuranceManager
                 || type == ConstructionType.COMMERCIAL || type == ConstructionType.INDUSTRIAL
                 || type == ConstructionType.POWER_PLANT || type == ConstructionType.WASTE_TREATMENT_PLANT
                 || type == ConstructionType.BANK || type == ConstructionType.CONSTRUCTION_COMPANY
-                || type == ConstructionType.POLICE_STATION || type == ConstructionType.MILITARY_BASE;
+                || type == ConstructionType.POLICE_STATION || type == ConstructionType.FIRE_STATION
+                || type == ConstructionType.MILITARY_BASE;
     }
 
     // Restituisce il costo base dell'assicurazione per il tipo di costruzione.
@@ -488,7 +489,7 @@ public class InsuranceManager
             case BANK -> BANK_COST;
             case CONSTRUCTION_COMPANY ->
                     CONSTRUCTION_COMPANY_COST;
-            case POLICE_STATION ->
+            case POLICE_STATION, FIRE_STATION ->
                     POLICE_STATION_COST;
             case WASTE_TREATMENT_PLANT -> WASTE_TREATMENT_COST;
             case MILITARY_BASE -> MILITARY_BASE_COST;

@@ -743,6 +743,56 @@ public class Simulation{
                 && tick >= UFO_QUIET_START_TICK && tick <= UFO_QUIET_END_TICK;
     }
 
+    // Il fulmine non consuma un turno e non sostituisce un altro evento.
+    public boolean igniteFromLightning(int row, int column)
+    {
+        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)
+                || !grid.isInside(row, column)) return false;
+        Fire fire = new Fire(city, grid);
+        if (!fire.igniteBuilding(grid.getCell(row, column))) return false;
+        activeEvent = fire;
+        eventTicksPassed = 0;
+        return true;
+    }
+
+    public List<List<EnergyManager.Position>> fireRoutes()
+    {
+        if (activeEvent instanceof Fire fire) return fire.routes();
+        return List.of();
+    }
+
+    public boolean hasFlames()
+    {
+        return activeEvent instanceof Fire fire && !fire.getPendingCells().isEmpty();
+    }
+
+    public boolean extinguish(int row, int column)
+    {
+        if (!(activeEvent instanceof Fire fire) || !grid.isInside(row, column)
+                || !fire.extinguish(grid.getCell(row, column))) return false;
+        finishFireIfContained(fire);
+        return true;
+    }
+
+    public void forgetFireAt(int row, int column)
+    {
+        if (activeEvent instanceof Fire fire)
+        {
+            fire.forget(grid.getCell(row, column));
+            finishFireIfContained(fire);
+        }
+    }
+
+    private void finishFireIfContained(Fire fire)
+    {
+        if (fire.isFinished(eventTicksPassed))
+        {
+            fire.end();
+            activeEvent = null;
+            eventTicksPassed = 0;
+        }
+    }
+
     // Controlla se una cella è coinvolta nell'incendio attivo.
     public boolean isCellOnFire(int row, int column)
     {

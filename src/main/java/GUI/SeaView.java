@@ -1,5 +1,6 @@
 package GUI;
 
+import audio.SoundManager;
 import java.util.Random;
 
 import javafx.animation.AnimationTimer;
@@ -31,7 +32,8 @@ final class SeaView extends Pane
     private final StackPane island = new StackPane();
     private final Canvas ocean = new Canvas();
     private final Button next = new Button("Next Tick");
-    private final SeaJump jump = new SeaJump(ocean.getGraphicsContext2D());
+    private final SeaJump jump;
+    private final SoundManager soundManager;
     private long startTime;
     private double seconds;
     private DayNightView lighting;
@@ -52,10 +54,12 @@ final class SeaView extends Pane
         }
     };
 
-    SeaView(StackPane normalView, MapViewport viewport, Button nextTurn)
+    SeaView(StackPane normalView, MapViewport viewport, Button nextTurn, SoundManager soundManager)
     {
         this.normalView = normalView;
         this.viewport = viewport;
+        this.soundManager = soundManager;
+        jump = new SeaJump(ocean.getGraphicsContext2D(), soundManager);
         setVisible(false);
         setManaged(false);
         setMinSize(0, 0);
@@ -97,6 +101,8 @@ final class SeaView extends Pane
         if (active)
         {
             viewport.moveToSea(island);
+            jump.reset();
+            soundManager.startSea();
             seconds = 0;
             startTime = 0;
             requestLayout();
@@ -105,6 +111,7 @@ final class SeaView extends Pane
         else
         {
             timer.stop();
+            soundManager.stopSea();
             viewport.restoreFromSea(island);
         }
     }
@@ -137,7 +144,7 @@ final class SeaView extends Pane
         double w = ocean.getWidth();
         double h = ocean.getHeight();
         Bounds coast = island.localToParent(island.getLayoutBounds());
-        if (w <= 0 || h <= 0 || coast.getWidth() <= 0)
+        if (!isVisible() || w <= 0 || h <= 0 || coast.getWidth() <= 0)
         {
             return;
         }

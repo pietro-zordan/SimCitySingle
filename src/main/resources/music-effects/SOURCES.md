@@ -96,15 +96,26 @@ The clips were trimmed, adjusted for volume and exported as 44.1 kHz mono PCM16 
 
 ## Day and night, navigation
 
-Eight original effects generated with OpenAI Sound. The four ambient tracks
+Original recordings generated with OpenAI Sound. The four ambient tracks
 are filtered, leveled mono PCM16 WAVs at 22.05 kHz. The game crossfades them using the sky clock.
 The short menu effects are trimmed mono PCM16 WAV files. These use 44.1 kHz.
 
 - `ambient_dawn.wav` — overlapping songbird calls.
-- `ambient_day.wav` — breeze and dove calls.
-- `ambient_dusk.wav` — water lapping along the shore.
+- `ambient_day.wav` — café terrace, distant voices and traffic with passing bicycle bells.
+- `ambient_dusk.wav` — slow beach surf with distant gull calls.
 - `ambient_night.wav` — crickets and distant cicadas.
 - `menu_home.wav` — short soft pop.
 - `menu_restart.wav` — rewind and click.
 - `menu_new_game.wav` — rising glassy pop.
 - `menu_achievements.wav` — small metallic clinks when opening the list.
+
+## Sea monster
+
+Original instrumental music and water effects generated with OpenAI Sound.
+
+- `sea_theme.wav` — 32-second orchestral pirate theme, 22.05 kHz mono PCM16.
+  Repeats while the sea is visible, replacing the city ambience.
+- `sea_breach.wav` — rising spray as the creature breaks the surface.
+- `sea_plunge.wav` — heavier splash on contact with the water, louder after a roll.
+
+Both splashes are trimmed 44.1 kHz mono PCM16 effects.

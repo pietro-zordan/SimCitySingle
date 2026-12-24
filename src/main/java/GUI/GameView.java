@@ -555,6 +555,7 @@ public final class GameView implements GameObserver
         leftPanel.setPrefWidth(305);
         chartView.getView().getStyleClass().add("chart-card");
         nextTurnButton.getStyleClass().add("next-turn");
+        VBox.setMargin(nextTurnButton, new Insets(0, 3, 0, 3));
 
         // ---------- PANNELLO LATERALE DESTRO ----------
         VBox notifications = new VBox(10, statusView.getEventBanner(),
@@ -676,7 +677,7 @@ public final class GameView implements GameObserver
 
         DayNightView dayNight = gridView.getDayNight();
         rootWithToast.getChildren().add(0, dayNight.attach(rootWithToast));
-        sea = new SeaView(rootWithToast, mapViewport, nextTurnButton);
+        sea = new SeaView(rootWithToast, mapViewport, nextTurnButton, soundManager);
         sea.setLighting(dayNight);
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);

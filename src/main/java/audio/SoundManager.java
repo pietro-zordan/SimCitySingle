@@ -15,6 +15,12 @@ public class SoundManager
     private final AudioClip newGameSound;
     private final AudioClip achievementsMenuSound;
     private final EnumMap<Ambience, MediaPlayer> ambience = new EnumMap<>(Ambience.class);
+    private final MediaPlayer seaTheme;
+    private final AudioClip seaBreach;
+    private final AudioClip seaPlunge;
+    private boolean atSea;
+    private boolean resumeAmbience;
+    private double lastSeaTime;
     private final AudioClip achievementSound;
     private final AudioClip tickAdvanceSound;
     private final AudioClip blackoutSound;
@@ -57,6 +63,11 @@ public class SoundManager
             player.setVolume(0);
             ambience.put(phase, player);
         }
+        seaTheme = loadPlayer("sea_theme.wav");
+        seaTheme.setCycleCount(MediaPlayer.INDEFINITE);
+        seaTheme.setVolume(0.35);
+        seaBreach = loadClip("sea_breach.wav");
+        seaPlunge = loadClip("sea_plunge.wav");
         achievementSound = loadClip("achievement.wav");
         tickAdvanceSound = loadClip("tick_advance.wav");
         blackoutSound = loadClip("blackout.wav");
@@ -355,32 +366,74 @@ public class SoundManager
         achievementsMenuSound.play(0.55);
     }
 
+    // L'orologio del cielo continua anche mentre la musica del mare ha la precedenza.
+    public void startSea()
+    {
+        atSea = true;
+        for (MediaPlayer player : ambience.values())
+        {
+            if (player.getVolume() > 0)
+            {
+                player.pause();
+            }
+        }
+        seaTheme.play();
+    }
+
+    public void stopSea()
+    {
+        atSea = false;
+        seaTheme.stop();
+        seaBreach.stop();
+        seaPlunge.stop();
+        resumeAmbience = true;
+    }
+
+    public void playSeaBreach()
+    {
+        seaBreach.play(0.64);
+    }
+
+    public void playSeaPlunge(boolean acrobatic)
+    {
+        seaPlunge.play(acrobatic ? 0.62 : 0.48);
+    }
+
     // Usa il tempo del paesaggio. Avvia e ferma le tracce solo ai confini delle fasi.
     public void updateAmbience(double seconds, double period)
     {
-        double intro = Math.min(1, seconds / 0.8);
+        if (atSea)
+        {
+            lastSeaTime = seconds;
+            return;
+        }
+        double intro = Math.min(1, (seconds - lastSeaTime) / 0.8);
         ambience.forEach((phase, player) ->
         {
             double volume = intro * phase.volume * phase.gain(seconds, period);
             double previous = player.getVolume();
-            if (previous == volume)
+            if (previous == volume && !resumeAmbience)
             {
                 return;
             }
             player.setVolume(volume);
-            if (previous == 0)
-            {
-                player.play();
-            }
-            else if (volume == 0)
+            // Se la fase è cambiata durante i salti, riparte solo quella attuale.
+            if (volume == 0 && previous > 0)
             {
                 player.stop();
             }
+            else if (volume > 0 && (previous == 0 || resumeAmbience))
+            {
+                player.play();
+            }
         });
+        resumeAmbience = false;
     }
 
     public void stopAmbience()
     {
+        lastSeaTime = 0;
+        resumeAmbience = false;
         for (MediaPlayer player : ambience.values())
         {
             player.setVolume(0);
@@ -390,6 +443,7 @@ public class SoundManager
 
     public void disposeAmbience()
     {
+        seaTheme.dispose();
         ambience.values().forEach(MediaPlayer::dispose);
     }
 

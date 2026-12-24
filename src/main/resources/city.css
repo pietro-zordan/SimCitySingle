@@ -51,10 +51,8 @@
 }
 .city-game .next-turn {
     -fx-background-color: #102b46, -city-accent;
-    -fx-padding: 9 10;
-    -fx-font-size: 16px;
-    -fx-font-weight: bold;
-    -fx-background-radius: 12, 11;
+    -fx-padding: 0.333333em 0.666667em;
+    -fx-background-radius: 9, 8;
 }
 .city-game .next-turn:hover {
     -fx-background-color: #102b46, derive(-city-accent, 25%);

@@ -1,5 +1,6 @@
 package GUI;
 
+import audio.SoundManager;
 import javafx.geometry.Bounds;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
@@ -10,6 +11,7 @@ import java.util.Random;
 final class SeaJump
 {
     private static final double INTERVAL = 3.35;
+    private static final double TAKEOFF_TIME = 0.55;
     private static final int ROLL_INTERVAL = 15;
     private static final Color FOAM = Color.web("#f5ffff");
     private static final Color SPRAY = Color.web("#6af2fc");
@@ -17,16 +19,24 @@ final class SeaJump
     private final Random random = new Random();
     private final GraphicsContext g;
     private final SeaMonster monster;
+    private final SoundManager soundManager;
+    private double lastTime;
     private int cycle = -1;
     private int side;
     private double position;
     private double heightFactor;
     private int direction;
 
-    SeaJump(GraphicsContext graphics)
+    SeaJump(GraphicsContext graphics, SoundManager soundManager)
     {
+        this.soundManager = soundManager;
         g = graphics;
         monster = new SeaMonster(graphics);
+    }
+
+    void reset()
+    {
+        cycle = -1;
     }
 
     // Il primo ciclo vale zero. Si contano i salti, indipendentemente dai tick.
@@ -66,6 +76,7 @@ final class SeaJump
             side = (side + 1 + random.nextInt(3)) % 4;
         }
         cycle = current;
+        lastTime = 0;
         position = random.nextDouble();
         heightFactor = 0.82 + 0.18 * random.nextDouble();
         direction = random.nextBoolean() ? 1 : -1;
@@ -153,7 +164,18 @@ final class SeaJump
             monster.draw(phase, roll);
             g.restore();
         }
-        splash(takeoff, time - 0.55, 0.84);
+        // Il ridimensionamento può ridisegnare lo stesso fotogramma più volte.
+        // Se un fotogramma salta direttamente al tuffo, evita lo spruzzo di uscita in ritardo.
+        if (lastTime < TAKEOFF_TIME && time >= TAKEOFF_TIME && time < impactTime)
+        {
+            soundManager.playSeaBreach();
+        }
+        if (lastTime < impactTime && time >= impactTime)
+        {
+            soundManager.playSeaPlunge(acrobatic);
+        }
+        lastTime = time;
+        splash(takeoff, time - TAKEOFF_TIME, 0.84);
         // Il volo più lungo lascia meno tempo alle onde prima del salto successivo.
         double elapsed = time - impactTime;
         if (acrobatic)

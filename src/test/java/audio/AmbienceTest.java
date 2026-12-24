@@ -42,11 +42,15 @@ class AmbienceTest
     }
 
     @Test
-    void includesAmbienceAndNavigationClips()
+    void includesAmbienceSeaAndNavigationClips()
     {
         for (Ambience phase : Ambience.values())
         {
             assertNotNull(getClass().getResource("/music-effects/" + phase.file), phase.file);
+        }
+        for (String sound : new String[]{"theme", "breach", "plunge"})
+        {
+            assertNotNull(getClass().getResource("/music-effects/sea_" + sound + ".wav"), sound);
         }
         for (String action : new String[]{"home", "restart", "achievements", "new_game"})
         {

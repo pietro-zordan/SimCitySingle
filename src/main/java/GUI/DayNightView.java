@@ -18,8 +18,7 @@ import java.util.Random;
 // Un solo orologio per paesaggio, interfaccia, città e mare. I tick non lo modificano.
 final class DayNightView
 {
-    // Prova rapida. Per la durata normale riportare questo valore a 300.
-    static final double CYCLE_SECONDS = 60;
+    static final double CYCLE_SECONDS = 300;
     private static final long FRAME_INTERVAL = 80_000_000L;
 
     record Lighting(Color top, Color sky, Color horizon, Color tint, Color accent, Color panel,

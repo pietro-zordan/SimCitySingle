@@ -678,7 +678,7 @@ public final class GameView implements GameObserver
         rootWithToast.getChildren().add(0, dayNight.attach(rootWithToast));
         sea = new SeaView(rootWithToast, mapViewport, nextTurnButton);
         sea.setLighting(dayNight);
-        dayNight.start();
+        dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
         return gameScene;
@@ -1244,6 +1244,7 @@ public final class GameView implements GameObserver
 
             if (!defeatSoundPlayed)
             {
+                gridView.getDayNight().stopAmbience();
                 soundManager.stopGameplaySounds();
                 soundManager.playDefeatSound();
                 defeatSoundPlayed = true;

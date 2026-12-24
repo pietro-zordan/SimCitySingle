@@ -124,6 +124,7 @@ public class Main
                     @Override
                     public void handle(ActionEvent event)
                     {
+                        soundManager.playNewGameSound();
                         controller = new Controller(achievementManager);
                         activeSavePath = SAVE_FILE_PATH;
                         showGameScreen();
@@ -159,6 +160,7 @@ public class Main
                     @Override
                     public void handle(ActionEvent event)
                     {
+                        soundManager.playAchievementsMenuSound();
                         showAchievementsScreen();
                     }
                 }
@@ -233,7 +235,7 @@ public class Main
                     @Override
                     public void run()
                     {
-                        showHomeScreen();
+                        returnToHome();
                     }
                 }
         );
@@ -307,6 +309,7 @@ public class Main
     @Override
     public void returnToHome()
     {
+        soundManager.playHomeSound();
         showHomeScreen();
     }
 
@@ -314,6 +317,7 @@ public class Main
     @Override
     public void restartGame()
     {
+        soundManager.playRestartSound();
         controller = new Controller(achievementManager);
         activeSavePath = SAVE_FILE_PATH;
         showGameScreen();
@@ -353,5 +357,6 @@ public class Main
     {
         saveAchievements();
         closeGameView();
+        soundManager.disposeAmbience();
     }
 }

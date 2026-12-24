@@ -93,3 +93,18 @@ The clips were trimmed, adjusted for volume and exported as 44.1 kHz mono PCM16 
 - `resume_game.wav` gives a short, rising electronic cue when resuming play.
 - `load_game.wav` gives a mechanical click when loading a saved city.
 - `defeat.wav` combines a low impact with a fading power-down effect on the defeat screen.
+
+## Day and night, navigation
+
+Eight original effects generated with OpenAI Sound. The four ambient tracks
+are filtered, leveled mono PCM16 WAVs at 22.05 kHz. The game crossfades them using the sky clock.
+The short menu effects are trimmed mono PCM16 WAV files. These use 44.1 kHz.
+
+- `ambient_dawn.wav` — overlapping songbird calls.
+- `ambient_day.wav` — breeze and dove calls.
+- `ambient_dusk.wav` — water lapping along the shore.
+- `ambient_night.wav` — crickets and distant cicadas.
+- `menu_home.wav` — short soft pop.
+- `menu_restart.wav` — rewind and click.
+- `menu_new_game.wav` — rising glassy pop.
+- `menu_achievements.wav` — small metallic clinks when opening the list.

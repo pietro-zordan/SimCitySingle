@@ -5,10 +5,16 @@ import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;
 import java.net.URL;
+import java.util.EnumMap;
 
 public class SoundManager
 {
 
+    private final AudioClip homeSound;
+    private final AudioClip restartSound;
+    private final AudioClip newGameSound;
+    private final AudioClip achievementsMenuSound;
+    private final EnumMap<Ambience, MediaPlayer> ambience = new EnumMap<>(Ambience.class);
     private final AudioClip achievementSound;
     private final AudioClip tickAdvanceSound;
     private final AudioClip blackoutSound;
@@ -40,6 +46,17 @@ public class SoundManager
     // Carica le risorse audio utilizzate durante la partita.
     public SoundManager()
     {
+        homeSound = loadClip("menu_home.wav");
+        restartSound = loadClip("menu_restart.wav");
+        newGameSound = loadClip("menu_new_game.wav");
+        achievementsMenuSound = loadClip("menu_achievements.wav");
+        for (Ambience phase : Ambience.values())
+        {
+            MediaPlayer player = loadPlayer(phase.file);
+            player.setCycleCount(MediaPlayer.INDEFINITE);
+            player.setVolume(0);
+            ambience.put(phase, player);
+        }
         achievementSound = loadClip("achievement.wav");
         tickAdvanceSound = loadClip("tick_advance.wav");
         blackoutSound = loadClip("blackout.wav");
@@ -316,6 +333,64 @@ public class SoundManager
     public void playLoadGameSound()
     {
         loadGameSound.play();
+    }
+
+    public void playHomeSound()
+    {
+        homeSound.play(0.60);
+    }
+
+    public void playRestartSound()
+    {
+        restartSound.play(0.72);
+    }
+
+    public void playNewGameSound()
+    {
+        newGameSound.play(0.55);
+    }
+
+    public void playAchievementsMenuSound()
+    {
+        achievementsMenuSound.play(0.55);
+    }
+
+    // Usa il tempo del paesaggio. Avvia e ferma le tracce solo ai confini delle fasi.
+    public void updateAmbience(double seconds, double period)
+    {
+        double intro = Math.min(1, seconds / 0.8);
+        ambience.forEach((phase, player) ->
+        {
+            double volume = intro * phase.volume * phase.gain(seconds, period);
+            double previous = player.getVolume();
+            if (previous == volume)
+            {
+                return;
+            }
+            player.setVolume(volume);
+            if (previous == 0)
+            {
+                player.play();
+            }
+            else if (volume == 0)
+            {
+                player.stop();
+            }
+        });
+    }
+
+    public void stopAmbience()
+    {
+        for (MediaPlayer player : ambience.values())
+        {
+            player.setVolume(0);
+            player.stop();
+        }
+    }
+
+    public void disposeAmbience()
+    {
+        ambience.values().forEach(MediaPlayer::dispose);
     }
 
     // Interrompe gli effetti sonori della partita.

@@ -1,5 +1,6 @@
 package GUI;
 
+import audio.SoundManager;
 import controller.Controller;
 import javafx.animation.AnimationTimer;
 import javafx.scene.canvas.Canvas;
@@ -57,6 +58,7 @@ final class DayNightView
     private long startedAt;
     private long lastFrame;
     private double seconds;
+    private SoundManager soundManager;
 
     private final AnimationTimer timer = new AnimationTimer()
     {
@@ -74,6 +76,10 @@ final class DayNightView
             lastFrame = now;
             seconds = (now - startedAt) / 1_000_000_000.0;
             apply(lightingAt(seconds));
+            if (soundManager != null)
+            {
+                soundManager.updateAmbience(seconds, CYCLE_SECONDS);
+            }
         }
     };
 
@@ -163,8 +169,9 @@ final class DayNightView
     Rectangle getShade() { return shade; }
     Canvas getLights() { return lights; }
 
-    void start()
+    void start(SoundManager soundManager)
     {
+        this.soundManager = soundManager;
         startedAt = 0;
         lastFrame = 0;
         timer.start();
@@ -173,6 +180,17 @@ final class DayNightView
     void stop()
     {
         timer.stop();
+        stopAmbience();
+    }
+
+    // Alla sconfitta il panorama rimane animato, ma lascia spazio al suono finale.
+    void stopAmbience()
+    {
+        if (soundManager != null)
+        {
+            soundManager.stopAmbience();
+            soundManager = null;
+        }
     }
 
     void resize(double width, double height)

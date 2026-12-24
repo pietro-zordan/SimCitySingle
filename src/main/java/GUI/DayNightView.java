@@ -11,7 +11,7 @@ import model.ConstructionType;
 // Illumina la mappa senza modificare il modello o far avanzare i tick.
 final class DayNightView
 {
-    static final double CYCLE_SECONDS = 25.0;
+    static final double CYCLE_SECONDS = 300.0;
     private static final long FRAME_INTERVAL = 33_000_000L;
     private static final Color NIGHT = Color.rgb(10, 23, 65, 0.56);
     private static final Color DAY = Color.rgb(255, 255, 255, 0);
@@ -20,7 +20,7 @@ final class DayNightView
 
     record Lighting(Color tint, double lights) { }
 
-    private static final double[] TIMES = {0, 1.3, 3, 15, 17, 19, 25};
+    private static final double[] TIMES = {0, 15.6, 36, 180, 204, 228, CYCLE_SECONDS};
     private static final Lighting[] FRAMES = {
             new Lighting(NIGHT, 1), new Lighting(DAWN, 0.35),
             new Lighting(DAY, 0), new Lighting(DAY, 0),

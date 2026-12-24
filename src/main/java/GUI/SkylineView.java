@@ -12,6 +12,7 @@ final class SkylineView extends Canvas
     private static final Color INK = Color.web("#07152f");
     private static final Color SUN = Color.web("#fff3b9");
     private static final Color MOON = Color.web("#e7faff");
+    private final WaterfrontLife life = new WaterfrontLife(new Random().nextLong());
     private final GraphicsContext g = getGraphicsContext2D();
 
     SkylineView()
@@ -61,6 +62,7 @@ final class SkylineView extends Canvas
             }
             g.setGlobalAlpha(1);
         }
+        life.draw(g, w, h, seconds, light, snow, rain);
     }
 
     // Banchi di nubi a due profondità, con una base ondulata che scorre nel vento.

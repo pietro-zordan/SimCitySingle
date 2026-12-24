@@ -29,6 +29,8 @@ public class Main
         implements GameNavigation
 {
     private static final String SAVE_FILE_PATH = "progress.json";
+    private static final String DEMO_FILE_PATH = "city-demo.json";
+    private String activeSavePath = SAVE_FILE_PATH;
 
     private static final String ACHIEVEMENTS_FILE_PATH = "achievements.json";
 
@@ -89,6 +91,7 @@ public class Main
         Button startButton = new Button(controller == null ? "Inizia simulazione" : "Nuova partita");
 
         Button loadButton = new Button("Carica simulazione");
+        Button demoButton = new Button("Città avanzata (demo)");
 
         Button achievementsButton = new Button("Achievements");
 
@@ -101,6 +104,7 @@ public class Main
 
         startButton.setPrefWidth(200);
         loadButton.setPrefWidth(200);
+        demoButton.setPrefWidth(200);
         achievementsButton.setPrefWidth(200);
         String menuButtonStyle = "-fx-background-color: #fff7e8; -fx-text-fill: #7d561f;"
                         + "-fx-border-color: #e5c995; -fx-border-radius: 7;"
@@ -109,6 +113,7 @@ public class Main
                         + "-fx-faint-focus-color: transparent;";
         startButton.setStyle(menuButtonStyle);
         loadButton.setStyle(menuButtonStyle);
+        demoButton.setStyle(menuButtonStyle);
         achievementsButton.setStyle(menuButtonStyle);
 
         // Avvia una nuova partita.
@@ -120,6 +125,7 @@ public class Main
                     public void handle(ActionEvent event)
                     {
                         controller = new Controller(achievementManager);
+                        activeSavePath = SAVE_FILE_PATH;
                         showGameScreen();
                     }
                 }
@@ -134,10 +140,17 @@ public class Main
                     public void handle(ActionEvent event)
                     {
                         soundManager.playLoadGameSound();
-                        loadGame();
+                        loadGame(SAVE_FILE_PATH);
                     }
                 }
         );
+
+        // La demo ha un salvataggio separato e non modifica gli achievement globali.
+        demoButton.setOnAction(event ->
+        {
+            soundManager.playLoadGameSound();
+            loadGame(DEMO_FILE_PATH);
+        });
 
         achievementsButton.setOnAction(
                 new EventHandler<ActionEvent>()
@@ -151,7 +164,7 @@ public class Main
                 }
         );
 
-        VBox layout = new VBox(15, startButton, loadButton, achievementsButton);
+        VBox layout = new VBox(15, startButton, loadButton, demoButton, achievementsButton);
 
         // Aggiunge il pulsante per riprendere una partita già iniziata.
         if (controller != null)
@@ -229,11 +242,17 @@ public class Main
 
     /* Carica la partita dal file e mostra un messaggio
        di errore se il caricamento non riesce. */
-    private void loadGame()
+    private void loadGame(String filePath)
     {
         try
         {
-            controller = progressManager.loadGame(SAVE_FILE_PATH, achievementManager);
+            AchievementManager manager = achievementManager;
+            if (DEMO_FILE_PATH.equals(filePath))
+            {
+                manager = new AchievementManager();
+            }
+            controller = progressManager.loadGame(filePath, manager);
+            activeSavePath = filePath;
 
             showGameScreen();
         }
@@ -269,7 +288,7 @@ public class Main
     {
         closeGameView();
 
-        gameView = new GameView(controller, this, progressManager, SAVE_FILE_PATH, soundManager,
+        gameView = new GameView(controller, this, progressManager, activeSavePath, soundManager,
                 new Runnable()
                 {
                     // Salva lo stato degli obiettivi.
@@ -296,6 +315,7 @@ public class Main
     public void restartGame()
     {
         controller = new Controller(achievementManager);
+        activeSavePath = SAVE_FILE_PATH;
         showGameScreen();
     }
 

@@ -44,6 +44,7 @@ public final class MapViewport
     private final StackPane mapHolder;
     private final ScrollPane scrollPane;
     private final StackPane viewportLayer;
+    private final SeaView sea;
     private final StackPane eventOverlay;
     private final Label zoomLabel = new Label();
     private final VBox view;
@@ -123,6 +124,8 @@ public final class MapViewport
         eventOverlay.setClip(overlayClip);
 
         viewportLayer = new StackPane(scrollPane, eventOverlay);
+        sea = new SeaView(scrollPane);
+        viewportLayer.getChildren().add(0, sea);
         viewportLayer.setAlignment(Pos.CENTER);
 
         Button zoomOutButton = new Button("-");
@@ -413,6 +416,17 @@ public final class MapViewport
                 scrollPane.setVvalue(0.5);
             }
         });
+    }
+
+    // Il mare resta dietro la mappa e fuori dai calcoli di zoom e scorrimento.
+    public void updateSea(int tick, boolean gameOver)
+    {
+        sea.setActive(!gameOver && SeaView.isVisibleAt(tick));
+    }
+
+    public void stopSea()
+    {
+        sea.setActive(false);
     }
 
     // Restituisce il livello grafico dedicato agli effetti degli eventi.

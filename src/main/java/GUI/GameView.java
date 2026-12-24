@@ -54,6 +54,7 @@ public final class GameView implements GameObserver
     private final Runnable achievementSaveAction;
     private final String saveFilePath;
     private final GridView gridView;
+    private MapViewport mapViewport;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -577,7 +578,7 @@ public final class GameView implements GameObserver
         rightPanel.setMaxWidth(220);
 
         // ---------- GRIGLIA CENTRATA ----------
-        MapViewport mapViewport = new MapViewport(gridView.getView(),
+        mapViewport = new MapViewport(gridView.getView(),
                 gridView.getGridVisualWidth(), gridView.getGridVisualHeight(), controller.getNumberOfRows() > 20
                 || controller.getNumberOfColumns() > 20);
 
@@ -1140,6 +1141,7 @@ public final class GameView implements GameObserver
         statusView.updateBudget();
         statusView.updateStatistics();
         statusView.updateTick();
+        mapViewport.updateSea(controller.getCurrentTick(), controller.isGameOver());
 
         constructionToolbarView.refreshCosts();
 
@@ -1280,6 +1282,7 @@ public final class GameView implements GameObserver
         refreshDemolitionButton();
 
         statusView.updateTick();
+        mapViewport.updateSea(controller.getCurrentTick(), controller.isGameOver());
         statusView.updateEventBanner();
         raEyeView.refresh(controller.getFreemasonryChoice());
 
@@ -1381,6 +1384,7 @@ public final class GameView implements GameObserver
         achievementNotificationView.stop();
         mailboxView.stop();
         ufoEncounterView.stop();
+        mapViewport.stopSea();
         eventAnimationView.stop();
         gridView.stop();
         invitationView.stop();

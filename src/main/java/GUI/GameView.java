@@ -735,6 +735,7 @@ public final class GameView implements GameObserver
         DayNightView dayNight = gridView.getDayNight();
         rootWithToast.getChildren().add(0, dayNight.attach(rootWithToast, ufoEncounterView.getView()));
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
+        rootWithToast.getChildren().add(2, dayNight.getSkyRain());
         sea = new SeaView(rootWithToast, mapViewport, nextTurnButton, soundManager);
         sea.setLighting(dayNight);
         dayNight.start(soundManager);
@@ -745,6 +746,13 @@ public final class GameView implements GameObserver
             if (!tickInProgress && !blockingAnimation())
             {
                 dayNight.toggleSnow();
+            }
+        });
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.P, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), () ->
+        {
+            if (!closed && !tickInProgress && !blockingAnimation() && !gameRoot.isDisabled())
+            {
+                dayNight.toggleRain();
             }
         });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), this::toggleSea);

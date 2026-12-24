@@ -51,6 +51,10 @@ final class DayNightView
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
     private final SkylineView skyline = new SkylineView();
+    private final RainWeather shower = new RainWeather();
+    private RainWeather.Frame rain = RainWeather.CLEAR;
+    private final RainLayer skyRain = new RainLayer(false);
+    private final RainLayer mapRain = new RainLayer(true);
     private final SnowWeather weather = new SnowWeather();
     private final SnowCover snowCover = new SnowCover();
     private final Snowflakes skyFlakes = new Snowflakes(false);
@@ -62,7 +66,7 @@ final class DayNightView
     private long startedAt;
     private long lastFrame;
     private long lastPaletteFrame;
-    private long lastFlakeFrame;
+    private long lastWeatherFrame;
     private double seconds;
     private SoundManager soundManager;
 
@@ -87,11 +91,19 @@ final class DayNightView
                 lastPaletteFrame = now;
                 updatePalette();
             }
-            if (snow.flakes() > 0 && now - lastFlakeFrame >= 30_000_000L)
+            if (now - lastWeatherFrame >= 30_000_000L)
             {
-                lastFlakeFrame = now;
-                skyFlakes.draw(seconds, snow.flakes());
-                mapFlakes.draw(seconds, snow.flakes());
+                lastWeatherFrame = now;
+                if (snow.flakes() > 0)
+                {
+                    skyFlakes.draw(seconds, snow.flakes());
+                    mapFlakes.draw(seconds, snow.flakes());
+                }
+                if (rain.drops() > 0 || rain.wet() > 0)
+                {
+                    skyRain.draw(seconds, rain, lighting.lights());
+                    mapRain.draw(seconds, rain, lighting.lights());
+                }
             }
         }
     };
@@ -107,6 +119,8 @@ final class DayNightView
     SkylineView attach(Pane gameRoot, Pane blackout)
     {
         this.blackout = blackout;
+        skyRain.widthProperty().bind(gameRoot.widthProperty());
+        skyRain.heightProperty().bind(gameRoot.heightProperty());
         skyFlakes.widthProperty().bind(gameRoot.widthProperty());
         skyFlakes.heightProperty().bind(gameRoot.heightProperty());
         controls = gameRoot;
@@ -119,6 +133,8 @@ final class DayNightView
         return skyline;
     }
 
+    RainLayer getSkyRain() { return skyRain; }
+    RainLayer getMapRain() { return mapRain; }
     SnowCover getSnowCover() { return snowCover; }
     Snowflakes getSkyFlakes() { return skyFlakes; }
     Snowflakes getMapFlakes() { return mapFlakes; }
@@ -132,7 +148,17 @@ final class DayNightView
     {
         if (weatherAllowed())
         {
+            shower.suspend();
             weather.toggle(seconds);
+        }
+    }
+
+    void toggleRain()
+    {
+        if (weatherAllowed())
+        {
+            weather.suspend();
+            shower.toggle(seconds);
         }
     }
 
@@ -141,11 +167,14 @@ final class DayNightView
         if (weatherAllowed())
         {
             snow = weather.update(time);
+            rain = shower.update(time);
         }
         else
         {
             weather.suspend();
             snow = SnowWeather.CLEAR;
+            shower.suspend();
+            rain = RainWeather.CLEAR;
         }
         snowCover.setOpacity(snow.cover());
         if (snow.flakes() == 0)
@@ -153,10 +182,19 @@ final class DayNightView
             skyFlakes.setVisible(false);
             mapFlakes.setVisible(false);
         }
-        apply(winterLight(lightingAt(time), snow.clouds()));
+        if (rain.drops() == 0)
+        {
+            skyRain.setVisible(false);
+        }
+        if (rain.wet() == 0 && rain.drops() == 0)
+        {
+            mapRain.setVisible(false);
+        }
+        apply(rainLight(winterLight(lightingAt(time), snow.clouds()), rain.clouds()));
         if (soundManager != null)
         {
             soundManager.setSnowIntensity(snow.flakes());
+            soundManager.setRainIntensity(rain.drops());
             soundManager.updateAmbience(time, CYCLE_SECONDS);
         }
     }
@@ -177,6 +215,25 @@ final class DayNightView
                 base.accent(), base.panel(), base.lights(),
                 base.sun() * 0.55, base.moon() * 0.66);
         return base.mix(winter, amount);
+    }
+
+    // Le nubi velano gli astri e rendono visibili le prime luci anche di giorno.
+    static Lighting rainLight(Lighting base, double amount)
+    {
+        if (amount == 0)
+        {
+            return base;
+        }
+        double night = base.lights();
+        Lighting overcast = new Lighting(
+                Color.web("#344c69").interpolate(Color.web("#0b1630"), night),
+                Color.web("#66869f").interpolate(Color.web("#1e3551"), night),
+                Color.web("#b1ceda").interpolate(Color.web("#425775"), night),
+                Color.web("#1a3b61", 0.24).interpolate(Color.web("#091c3a", 0.50), night),
+                base.accent().interpolate(Color.web("#aeddf6"), 0.55),
+                base.panel().interpolate(Color.web("#162d4d"), 0.6),
+                0.36 + 0.64 * night, base.sun() * 0.08, base.moon() * 0.16);
+        return base.mix(overcast, amount);
     }
 
     static Lighting lightingAt(double seconds)
@@ -219,7 +276,7 @@ final class DayNightView
     {
         if (controls != null && controls.isVisible())
         {
-            skyline.draw(lighting, seconds, snow.cover());
+            skyline.draw(lighting, seconds, snow.cover(), rain);
         }
     }
 
@@ -275,6 +332,7 @@ final class DayNightView
 
     void resize(double width, double height)
     {
+        mapRain.resetGrid(width, height);
         snowCover.setWidth(width);
         snowCover.setHeight(height);
         mapFlakes.setWidth(width);
@@ -289,6 +347,7 @@ final class DayNightView
     // Le finestre si ridisegnano solo quando cambia l'edificio, poi varia l'intensità comune.
     void renderCell(double x, double y, int row, int column, int size, Controller.CellState state)
     {
+        mapRain.updateRoad(x, y, row, column, state);
         GraphicsContext g = lights.getGraphicsContext2D();
         g.clearRect(x, y, size, size);
         if (state == null || state.empty())

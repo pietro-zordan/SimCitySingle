@@ -130,6 +130,12 @@ Original instrumental music and water effects generated with OpenAI Sound.
 
 Both splashes are trimmed 44.1 kHz mono PCM16 effects.
 
+## Rain
+
+`city_rain.wav` is an original rainfall recording generated with OpenAI Sound.
+It was filtered, levelled and crossfaded into a 20-second loop (22.05 kHz mono
+PCM16). Its volume follows the rain, leaving room for game effects.
+
 ## Snow
 
 `snow_bells.wav` is an original 20-second sleigh bell effect generated with OpenAI

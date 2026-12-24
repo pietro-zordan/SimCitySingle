@@ -20,7 +20,7 @@ final class SkylineView extends Canvas
         setMouseTransparent(true);
     }
 
-    void draw(DayNightView.Lighting light, double seconds, double snow)
+    void draw(DayNightView.Lighting light, double seconds, double snow, RainWeather.Frame rain)
     {
         double w = getWidth();
         double h = getHeight();
@@ -32,6 +32,14 @@ final class SkylineView extends Canvas
         g.setFill(gradient(0, water, light.top(), light.sky(), light.horizon()));
         g.fillRect(0, 0, w, water + 1);
         sky(light, w, h, seconds);
+        if (rain.clouds() > 0)
+        {
+            rainClouds(light, w, h, seconds, rain.clouds());
+        }
+        if (rain.rainbow() > 0 && light.sun() > 0)
+        {
+            rainbow(w, h, rain.rainbow() * light.sun());
+        }
         g.setFill(gradient(water, h, light.horizon().interpolate(light.sky(), 0.5),
                 light.sky().interpolate(INK, 0.42), light.top().interpolate(INK, 0.5)));
         g.fillRect(0, water, w, h - water);
@@ -53,6 +61,50 @@ final class SkylineView extends Canvas
             }
             g.setGlobalAlpha(1);
         }
+    }
+
+    // Banchi di nubi a due profondità, con una base ondulata che scorre nel vento.
+    private void rainClouds(DayNightView.Lighting light, double w, double h, double time, double amount)
+    {
+        g.save();
+        for (int layer = 0; layer < 2; layer++)
+        {
+            double unit = h * (0.09 + 0.04 * layer);
+            double y = h * (0.18 - layer * 0.09);
+            double offset = time * (8 + 7 * layer) % (unit * 4);
+            g.setFill(light.top().interpolate(INK, 0.28 + 0.19 * layer));
+            g.setGlobalAlpha(amount * (0.4 + 0.18 * layer));
+            g.beginPath();
+            g.moveTo(-unit * 5, -1);
+            for (double x = offset - unit * 5; x < w + unit; x += unit * 4)
+            {
+                g.lineTo(x, y);
+                g.bezierCurveTo(x + unit * 0.2, y + unit, x + unit * 1.1, y + unit, x + unit * 1.5, y + unit * 0.4);
+                g.bezierCurveTo(x + unit * 2, y + unit, x + unit * 3.7, y + unit * 0.5, x + unit * 4, y);
+            }
+            g.lineTo(w + unit * 5, -1);
+            g.closePath();
+            g.fill();
+        }
+        g.restore();
+    }
+
+    // L'arcobaleno compare dietro ai palazzi solo se torna la luce del sole.
+    private void rainbow(double w, double h, double strength)
+    {
+        double radius = Math.min(w * 0.25, h * 0.40);
+        double band = radius * 0.018;
+        g.save();
+        g.setGlobalAlpha(0.33 * strength);
+        g.setLineWidth(band + 0.5);
+        for (String color : new String[]{"#ff7169", "#ffba62", "#fff38a", "#76f3bf", "#7edfff", "#a18aff"})
+        {
+            g.setStroke(Color.web(color));
+            g.strokeArc(w * 0.74 - radius, h * 0.55 - radius, radius * 2, radius * 2,
+                    0, 180, javafx.scene.shape.ArcType.OPEN);
+            radius -= band;
+        }
+        g.restore();
     }
 
     private LinearGradient gradient(double top, double bottom, Color a, Color b, Color c)

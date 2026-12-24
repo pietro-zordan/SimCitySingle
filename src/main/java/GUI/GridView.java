@@ -77,7 +77,7 @@ public final class GridView
     private final DayNightView dayNight = new DayNightView();
     private final StackPane canvasLayer = new StackPane(buildingsCanvas,
             dayNight.getSnowCover(), dayNight.getShade(), dayNight.getLights(),
-            dayNight.getMapFlakes(), effectsCanvas);
+            dayNight.getMapFlakes(), dayNight.getMapRain(), effectsCanvas);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
     private boolean[][] tsunamiCells;
@@ -1182,6 +1182,7 @@ public final class GridView
         for (CellPosition cell : earthquakeCells)
         {
             gc.clearRect(cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
+            dayNight.getMapRain().updateRoad(cellX(cell.column()), cellY(cell.row()), cell.row(), cell.column(), null);
             dayNight.getSnowCover().getGraphicsContext2D().clearRect(
                     cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
         }

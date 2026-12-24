@@ -24,6 +24,8 @@ public class SoundManager
     private AudioClip currentCue;
     private final MediaPlayer snowBells;
     private double snowIntensity;
+    private final MediaPlayer rainPlayer;
+    private double rainIntensity;
     private final MediaPlayer seaTheme;
     private final AudioClip seaBreach;
     private final AudioClip seaPlunge;
@@ -77,6 +79,7 @@ public class SoundManager
         {
             dayClips.put(cue, loadClip(cue.file));
         }
+        rainPlayer = loadLoop("city_rain.wav");
         snowBells = loadPlayer("snow_bells.wav");
         seaTheme = loadPlayer("sea_theme.wav");
         seaTheme.setCycleCount(MediaPlayer.INDEFINITE);
@@ -401,6 +404,7 @@ public class SoundManager
     public void startSea()
     {
         setSnowIntensity(0);
+        setRainIntensity(0);
         atSea = true;
         silenceAmbience();
         seaTheme.play();
@@ -444,6 +448,25 @@ public class SoundManager
         snowIntensity = intensity;
     }
 
+    // La pioggia segue le gocce sullo schermo e sfuma prima che si asciughino le strade.
+    public void setRainIntensity(double intensity)
+    {
+        if (rainIntensity == intensity)
+        {
+            return;
+        }
+        rainPlayer.setVolume(intensity * 0.26);
+        if (intensity == 0)
+        {
+            rainPlayer.stop();
+        }
+        else if (rainIntensity == 0)
+        {
+            rainPlayer.play();
+        }
+        rainIntensity = intensity;
+    }
+
     public void setCityPopulation(int population)
     {
         daytime.setPopulation(population);
@@ -468,6 +491,12 @@ public class SoundManager
     // Un dettaglio alla volta. Il fondo si abbassa per lasciarlo distinguere.
     private double updateDaytime(double seconds, double period)
     {
+        // Il volume cala già con la pioggia. Evita un secondo abbassamento improvviso.
+        if (rainIntensity > 0)
+        {
+            stopDayCue();
+            return daytime.backgroundGain(seconds);
+        }
         if (snowIntensity > 0 || eventAudible())
         {
             stopDayCue();
@@ -544,7 +573,7 @@ public class SoundManager
                 gain *= updateDaytime(seconds, period);
             }
             double intro = Math.max(0, Math.min(1, (seconds - lastSeaTime) / 0.8));
-            double volume = intro * selected.volume * gain * (1 - 0.8 * snowIntensity);
+            double volume = intro * selected.volume * gain * (1 - 0.8 * Math.max(snowIntensity, rainIntensity));
             player.setVolume(volume);
             // play() è asincrono: richiedilo una sola volta per cambio di fase.
             if (changed)
@@ -569,6 +598,7 @@ public class SoundManager
     public void stopAmbience()
     {
         setSnowIntensity(0);
+        setRainIntensity(0);
         lastSeaTime = 0;
         daytime.reset();
         silenceAmbience();
@@ -576,6 +606,7 @@ public class SoundManager
 
     public void disposeAmbience()
     {
+        rainPlayer.dispose();
         snowBells.dispose();
         seaTheme.dispose();
         stopDayCue();

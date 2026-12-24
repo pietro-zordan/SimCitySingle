@@ -1,6 +1,7 @@
 package GUI;
 
 import javafx.geometry.BoundingBox;
+import util.DayCycle;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,22 +31,43 @@ class IslandViewTest
     }
 
     @Test
-    void sunAndMoonStayBetweenTheMapAndTheButtons()
+    void orbitFollowsAllFourEdgesAtConstantDistance()
     {
-        double[][] windows = {{960, 600, 741, 209}, {1080, 720, 854, 254},
-                {1400, 900, 1052, 332}, {1680, 1050, 1206, 426}};
-        for (double[] size : windows)
+        var grid = new BoundingBox(100, 100, 619, 619);
+        double gap = SkylineView.ORBIT_SPACE * 0.53;
+        assertEquals(grid.getMaxY() + gap, SkylineView.orbit(grid, 1, 0).y(), 1e-8);
+        assertEquals(grid.getMinX() - gap, SkylineView.orbit(grid, 1, 0.25).x(), 1e-8);
+        assertEquals(grid.getMinY() - gap, SkylineView.orbit(grid, 1, 0.5).y(), 1e-8);
+        assertEquals(grid.getMaxX() + gap, SkylineView.orbit(grid, 1, 0.75).x(), 1e-8);
+        assertEquals(SkylineView.orbit(grid, 1, 0).x(), SkylineView.orbit(grid, 1, 1).x(), 1e-8);
+    }
+
+    @Test
+    void raysStayInTheReservedSpaceEvenOnCornersAndRectangularMaps()
+    {
+        var grid = new BoundingBox(200, 80, 650, 400);
+        for (double scale : new double[]{0.55, 0.8, 1})
         {
-            for (double altitude : new double[]{0, 0.5, 1})
+            for (int i = 0; i <= 1000; i++)
             {
-                var orbit = SkylineView.orbit(size[0], size[1], size[2], size[3], altitude);
-                double rays = orbit.radius() * 1.55;
-                assertTrue(rays > 0);
-                assertTrue(orbit.x() - rays > size[2]);
-                assertTrue(orbit.x() + rays < size[0]);
-                assertTrue(orbit.y() - rays > 0);
-                assertTrue(orbit.y() + rays < size[3]);
+                var orbit = SkylineView.orbit(grid, scale, i / 1000.0);
+                double dx = Math.max(0, Math.max(grid.getMinX() - orbit.x(), orbit.x() - grid.getMaxX()));
+                double dy = Math.max(0, Math.max(grid.getMinY() - orbit.y(), orbit.y() - grid.getMaxY()));
+                double distance = Math.hypot(dx, dy);
+                assertEquals(SkylineView.ORBIT_SPACE * scale * 0.53, distance, 1e-7);
+                assertTrue(distance > orbit.radius() * 1.55);
+                assertTrue(distance + orbit.radius() * 1.55 < SkylineView.ORBIT_SPACE * scale);
             }
         }
+    }
+
+    @Test
+    void moonDoesNotJumpWhenTheClockWraps()
+    {
+        double midnight = (1 - DayCycle.DAWN) * DayCycle.SECONDS;
+        double before = DayCycle.moon(midnight - 0.01).progress();
+        double after = DayCycle.moon(midnight + 0.01).progress();
+        assertTrue(after > before && after - before < 0.001);
+        assertTrue(DayCycle.sun(80).progress() < DayCycle.sun(100).progress());
     }
 }

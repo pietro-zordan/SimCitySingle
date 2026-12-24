@@ -44,8 +44,8 @@ public final class DayCycle
         }
     }
 
-    // Altezza normalizzata sopra l'orizzonte visivo e visibilità dell'astro.
-    public record Celestial(double height, double visibility) { }
+    // Altezza, visibilità e frazione del giro già percorsa nel cielo.
+    public record Celestial(double height, double visibility, double progress) { }
 
     private DayCycle() { }
 
@@ -95,11 +95,12 @@ public final class DayCycle
     {
         if (time <= rise || time >= set)
         {
-            return new Celestial(0, 0);
+            return new Celestial(0, 0, 0);
         }
-        double height = Math.sin(Math.PI * (time - rise) / (set - rise));
+        double progress = (time - rise) / (set - rise);
+        double height = Math.sin(Math.PI * progress);
         double visibility = smooth(Math.min(time - rise, set - time) / ASTRO_FADE);
-        return new Celestial(height, visibility);
+        return new Celestial(height, visibility, progress);
     }
 
     private static double smooth(double value)

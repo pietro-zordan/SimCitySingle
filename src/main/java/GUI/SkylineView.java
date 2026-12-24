@@ -1,7 +1,6 @@
 package GUI;
 
 import javafx.geometry.Bounds;
-import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.Pane;
@@ -27,7 +26,7 @@ final class SkylineView extends Pane
     private final GraphicsContext g = passing.getGraphicsContext2D();
     private final WaterfrontLife life = new WaterfrontLife(new Random().nextLong());
     private MapViewport viewport;
-    private Node nextTurn;
+    static final double ORBIT_SPACE = 60;
     private DayNightView.Lighting lighting = DayNightView.lightingAt(0);
     private double time;
     private double snow;
@@ -43,10 +42,9 @@ final class SkylineView extends Pane
         getChildren().addAll(water, disc, passing);
     }
 
-    void follow(MapViewport viewport, Node nextTurn)
+    void follow(MapViewport viewport)
     {
         this.viewport = viewport;
-        this.nextTurn = nextTurn;
     }
 
     @Override
@@ -67,31 +65,57 @@ final class SkylineView extends Pane
         Bounds coast = viewport.visibleIsland(this);
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
         water.update(w, h, coast, light, seconds);
-        Bounds button = sceneToLocal(nextTurn.localToScene(nextTurn.getLayoutBounds()));
-        drawSky(coast, button);
+        drawSky(coast);
         drawPassages(w, h);
     }
 
-    // Il disco sale e scende nello spazio libero fra la costa e il bordo destro.
     record Orbit(double x, double y, double radius) { }
 
-    static Orbit orbit(double width, double height, double rightEdge, double buttonTop, double altitude)
+    // Un giro in senso orario dal centro del lato inferiore, con angoli arrotondati.
+    // Si misura la distanza lungo i lati e gli archi per non accelerare nelle curve.
+    static Orbit orbit(Bounds coast, double scale, double progress)
     {
-        double channel = Math.max(0, width - rightEdge);
-        double room = Math.min(buttonTop, height * 0.39);
-        double radius = Math.max(0, Math.min(53, Math.min(channel * 0.15, room * 0.136)));
-        double x = rightEdge + 0.55 * channel;
-        double y = room * (0.57 - altitude * 0.24);
-        return new Orbit(x, y, radius);
+        double offset = ORBIT_SPACE * 0.53 * scale;
+        double radius = offset * 0.55;
+        double width = coast.getWidth();
+        double height = coast.getHeight();
+        double arc = Math.PI * offset / 2;
+        double perimeter = 2 * (width + height) + 4 * arc;
+        double distance = (progress * perimeter + width / 2) % perimeter;
+        double x = coast.getMaxX();
+        double y = coast.getMaxY();
+
+        for (int side = 0; side < 4; side++)
+        {
+            double length = side % 2 == 0 ? width : height;
+            double angle = (side + 1) * Math.PI / 2;
+            double dx = -Math.sin(angle);
+            double dy = Math.cos(angle);
+            if (distance < length)
+            {
+                return new Orbit(x + dx * distance + dy * offset, y + dy * distance - dx * offset, radius);
+            }
+            x += dx * length;
+            y += dy * length;
+            distance -= length;
+            if (distance <= arc)
+            {
+                double theta = angle + distance / offset;
+                return new Orbit(x + Math.cos(theta) * offset, y + Math.sin(theta) * offset, radius);
+            }
+            distance -= arc;
+        }
+        return new Orbit(coast.getMaxX(), coast.getMaxY() + offset, radius);
     }
 
-    private void drawSky(Bounds coast, Bounds button)
+    private void drawSky(Bounds coast)
     {
         DayCycle.Celestial sun = DayCycle.sun(time);
         DayCycle.Celestial moon = DayCycle.moon(time);
         boolean night = moon.visibility() > sun.visibility();
         DayCycle.Celestial astro = night ? moon : sun;
-        Orbit position = orbit(getWidth(), getHeight(), coast.getMaxX(), button.getMinY(), astro.height());
+        double scale = viewport.getView().getLocalToSceneTransform().getMxx();
+        Orbit position = orbit(coast, scale, astro.progress());
         double r = position.radius();
         disc.setVisible(r > 1 && astro.visibility() > 0);
         if (!disc.isVisible()) return;
@@ -116,7 +140,10 @@ final class SkylineView extends Pane
                 new Stop(1, Color.TRANSPARENT)));
         pen.fillRect(-3 * r, -3 * r, 6 * r, 6 * r);
         pen.setLineCap(StrokeLineCap.ROUND);
-        pen.setStroke(color);
+        // Il bordo scuro separa il disco dalla schiuma chiara.
+        pen.setFill(Color.web("#0d3b5f", 0.46));
+        pen.fillOval(-1.48 * r, -1.48 * r, 2.96 * r, 2.96 * r);
+        pen.setStroke(night ? MOON : Color.web("#ffc34c"));
         if (night)
         {
             for (int i = 0; i < 10; i++)
@@ -130,7 +157,7 @@ final class SkylineView extends Pane
         }
         else
         {
-            pen.setLineWidth(r * 0.065);
+            pen.setLineWidth(r * 0.10);
             for (int i = 0; i < 12; i++)
             {
                 double angle = i * Math.PI / 6 + 0.04 * Math.sin(time * 0.54);
@@ -144,7 +171,8 @@ final class SkylineView extends Pane
         pen.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.WHITE), new Stop(0.4, color), new Stop(1, bottom)));
         pen.fillOval(-r, -r, 2 * r, 2 * r);
-        pen.setLineWidth(0.05 * r);
+        pen.setStroke(night ? MOON : Color.web("#ed921d"));
+        pen.setLineWidth(0.075 * r);
         pen.strokeOval(-r, -r, 2 * r, 2 * r);
         if (night)
         {

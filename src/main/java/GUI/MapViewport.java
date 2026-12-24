@@ -9,6 +9,7 @@ import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Bounds;
 import javafx.geometry.BoundingBox;
@@ -199,7 +200,9 @@ public final class MapViewport
         zoomControls.setVisible(expanded);
         zoomControls.setManaged(expanded);
 
-        view = new VBox(5, viewportLayer, zoomControls);
+        // Il passaggio di sole e luna rimane libero anche fra griglia e controlli dello zoom.
+        view = new VBox(SkylineView.ORBIT_SPACE, viewportLayer, zoomControls);
+        if (expanded) VBox.setMargin(viewportLayer, new Insets(SkylineView.ORBIT_SPACE, 0, 0, 0));
         view.setAlignment(Pos.CENTER);
 
         updateZoomLabel();
@@ -347,6 +350,7 @@ public final class MapViewport
             scrollPane.setPrefViewportWidth(VIEWPORT_WIDTH);
             scrollPane.setPrefViewportHeight(VIEWPORT_HEIGHT);
             scrollPane.setMaxSize(VIEWPORT_WIDTH + 18, VIEWPORT_HEIGHT + 18);
+            VBox.setMargin(viewportLayer, new Insets(SkylineView.ORBIT_SPACE, 0, 0, 0));
             zoomControls.setVisible(true);
             zoomControls.setManaged(true);
         }

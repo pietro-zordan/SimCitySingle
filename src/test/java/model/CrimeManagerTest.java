@@ -21,6 +21,7 @@ class CrimeManagerTest
         City city = new City(grid, new StandardPolicy());
 
         grid.placeConstruction(new Road(), 10, 10);
+        grid.placeConstruction(new PowerPlant(), 9, 10);
 
         Random random = mock(Random.class);
         when(random.nextDouble()).thenReturn(0.30);
@@ -40,6 +41,7 @@ class CrimeManagerTest
     {
         Grid grid = new Grid();
         grid.placeConstruction(new Road(), 10, 10);
+        grid.placeConstruction(new PowerPlant(), 9, 10);
         City city = new City(grid, new StandardPolicy());
         Random random = mock(Random.class);
         when(random.nextDouble()).thenReturn(0.01);

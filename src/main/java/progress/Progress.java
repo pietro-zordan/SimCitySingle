@@ -31,6 +31,9 @@ public class Progress
     private int gridColumns;
     // Nei vecchi salvataggi il campo manca e Gson usa zero.
     private int criticalTicks;
+    private City.HappinessState happinessState;
+    private model.TerrorManager.State terrorState;
+    private List<model.EnergyManager.PlantState> energyState;
     // Le vecchie partite prive del campo restano in attesa della scelta.
     private FreemasonryChoice freemasonryChoice;
     // Nei vecchi salvataggi il valore predefinito 0 non blocca i tick successivi.
@@ -158,6 +161,9 @@ public class Progress
         progress.demolitionTicks = simulation.getDemolitionTicks();
 
         progress.criticalTicks = simulation.getCriticalTicks();
+        progress.happinessState = city.saveHappinessState();
+        progress.terrorState = simulation.saveTerrorState();
+        progress.energyState = grid.saveEnergyState();
 
         return progress;
     }
@@ -264,6 +270,7 @@ public class Progress
         }
 
         restoredGrid.rebuildConnectionsAfterLoad();
+        restoredGrid.restoreEnergyState(energyState);
 
         return restoredGrid;
     }
@@ -292,6 +299,7 @@ public class Progress
                 restoredPolicy, budget, currentTick, lastPolicyChangeTick, tsunamiInsuranceActive, achievementManager);
 
         controller.restoreBankruptcyState(criticalTicks);
+        controller.restoreHappinessAndTerrorState(happinessState, terrorState);
 
         if (demolitionTicks != null)
         {

@@ -74,7 +74,11 @@ public class City
         {
             population += construction.getPopulation();
             pollution += construction.getPollutionImpact();
-            economy += construction.getMoneyProduction();
+            // Una centrale sospesa non deve lasciare entrate commerciali fantasma.
+            if (!(construction instanceof EconomicBuilding) || construction.isPowered())
+            {
+                economy += construction.getMoneyProduction();
+            }
             happiness += construction.getHappinessImpact();
             maintenance += construction.getMaintenanceCost();
 
@@ -168,6 +172,21 @@ public class City
         temporaryHappinessPenalty += amount;
         happinessPenaltyAppliedSinceLastTick = true;
         happiness -= amount;
+    }
+
+    public record HappinessState(int penalty, boolean appliedSinceLastTick) { }
+
+    public HappinessState saveHappinessState()
+    {
+        return new HappinessState(temporaryHappinessPenalty, happinessPenaltyAppliedSinceLastTick);
+    }
+
+    public void restoreHappinessState(HappinessState state)
+    {
+        if (state == null) return;
+        temporaryHappinessPenalty = Math.max(0, state.penalty());
+        happinessPenaltyAppliedSinceLastTick = state.appliedSinceLastTick();
+        refreshStatistics();
     }
 
     // Recupera gradualmente la felicità quando nell'ultimo tick non è stata applicata una nuova penalità.

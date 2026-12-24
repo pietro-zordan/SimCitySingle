@@ -61,21 +61,20 @@ public class CrimeManager {
             return false;
         }
 
-        List<Cell> buildableCells = grid.getBuildableCells();
+        CriminalActivity criminalActivity = (CriminalActivity) ConstructionFactory.create(ConstructionType.CRIMINAL_ACTIVITY);
+        List<Cell> buildableCells = grid.getPoweredThreatCells(criminalActivity);
 
-        // L'ultima cella costruibile viene riservata alle strade da Grid.
-        if (buildableCells.size() <= 1) {
+        // Grid ha già escluso l'ultima cella e le zone senza alimentazione.
+        if (buildableCells.isEmpty()) {
             return false;
         }
 
         int randomIndex = random.nextInt(buildableCells.size());
         Cell randomCell = buildableCells.get(randomIndex);
-        CriminalActivity criminalActivity = (CriminalActivity) ConstructionFactory.create(ConstructionType.CRIMINAL_ACTIVITY);
-
         criminalActivity.setCreationTick(currentTick);
         tryToDisguise(criminalActivity);
 
-        grid.placeConstruction(criminalActivity, randomCell.getRow(), randomCell.getColumn());
+        if (!grid.placePoweredThreat(criminalActivity, randomCell)) return false;
         lastActivityDisguised = criminalActivity.isDisguised();
         city.refreshStatistics();
 

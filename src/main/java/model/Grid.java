@@ -123,6 +123,38 @@ public class Grid
        la disponibilità della cella e il collegamento stradale. */
     public void placeConstruction(Construction construction, int row, int column)
     {
+        placeConstruction(construction, row, column, null);
+    }
+
+    // Le minacce richiedono una strada e una centrale con potenza residua.
+    public List<Cell> getPoweredThreatCells(Construction threat)
+    {
+        List<Cell> available = getBuildableCells();
+        if (available.size() <= 1 || !canSupportConstruction(threat))
+        {
+            return new ArrayList<>();
+        }
+        available.removeIf(cell -> energyManager.findAvailablePlant(cell, threat) == null);
+        return available;
+    }
+
+    public boolean placePoweredThreat(Construction threat, Cell cell)
+    {
+        if (cell == null || !getPoweredThreatCells(threat).contains(cell))
+        {
+            return false;
+        }
+        PowerPlant plant = energyManager.findAvailablePlant(cell, threat);
+        if (plant == null)
+        {
+            return false;
+        }
+        placeConstruction(threat, cell.getRow(), cell.getColumn(), plant);
+        return true;
+    }
+
+    private void placeConstruction(Construction construction, int row, int column, PowerPlant assignedPlant)
+    {
         if (construction == null)
         {
             throw new IllegalArgumentException("model.Construction cannot be null");
@@ -182,7 +214,14 @@ public class Grid
             construction.setRoadConnected(true);
         }
 
-        energyManager.updatePowerConnections();
+        if (assignedPlant != null)
+        {
+            energyManager.connectReservedConstruction(assignedPlant, construction);
+        }
+        else
+        {
+            energyManager.updatePowerConnections();
+        }
         fillTrappedCellsWithGrass();
 
         expandIfNeeded();
@@ -667,6 +706,27 @@ public class Grid
     {
         updateRoadConnections();
         energyManager.rebuildConnections();
+    }
+
+    // Ripristina soltanto l'edificio ricostruito senza azzerare le code delle centrali.
+    public void restoreReconstructedBuilding(Construction construction, int row, int column)
+    {
+        restoreConstruction(construction, row, column);
+        construction.setRoadConnected(hasAdjacentRoad(getCell(row, column)));
+        energyManager.updatePowerConnections();
+    }
+
+    public List<EnergyManager.PlantState> saveEnergyState()
+    {
+        return energyManager.saveState();
+    }
+
+    public void restoreEnergyState(List<EnergyManager.PlantState> state)
+    {
+        if (state != null)
+        {
+            energyManager.restoreState(state);
+        }
     }
 
     // Restituisce tutte le costruzioni presenti nella griglia.

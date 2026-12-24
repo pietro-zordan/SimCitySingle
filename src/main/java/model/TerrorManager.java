@@ -77,6 +77,23 @@ public class TerrorManager {
         return groupCreated;
     }
 
+    public record State(int sadnessTicks, int spawnCooldown, int one, int two, int three) { }
+
+    public State saveState()
+    {
+        return new State(sadnessTicks, spawnCooldown, happinessOneTickAgo, happinessTwoTicksAgo, happinessThreeTicksAgo);
+    }
+
+    public void restoreState(State state)
+    {
+        if (state == null) return;
+        sadnessTicks = Math.max(0, state.sadnessTicks());
+        spawnCooldown = Math.max(0, state.spawnCooldown());
+        happinessOneTickAgo = state.one();
+        happinessTwoTicksAgo = state.two();
+        happinessThreeTicksAgo = state.three();
+    }
+
     // Controlla se la felicità è scesa di almeno 1200 punti rispetto a uno degli ultimi tre tick.
     private boolean hasSuddenHappinessDrop(int currentHappiness) {
         return happinessOneTickAgo - currentHappiness >= HAPPINESS_DROP_THRESHOLD
@@ -144,19 +161,18 @@ public class TerrorManager {
 
     // Piazza un nuovo gruppo terroristico in una cella edificabile disponibile.
     public boolean placeTG() {
-        List<Cell> cells = grid.getBuildableCells();
+        TerroristicGroup group = new TerroristicGroup();
+        List<Cell> cells = grid.getPoweredThreatCells(group);
 
-        // Non occupa l'ultima cella costruibile: Grid la riserva alle strade.
-        if (cells.size() <= 1) {
+        // La cella deve essere adiacente alla strada e alimentabile.
+        if (cells.isEmpty()) {
             return false;
         }
 
         Random random = new Random();
         Cell cell = cells.get(random.nextInt(cells.size()));
-        TerroristicGroup group = new TerroristicGroup();
-
-        // Il gruppo viene generato automaticamente dal gioco e non dipende dal budget del giocatore.
-        grid.placeConstruction(group, cell.getRow(), cell.getColumn());
+        // Il gruppo non dipende dal budget del giocatore.
+        if (!grid.placePoweredThreat(group, cell)) return false;
         city.refreshStatistics();
 
         return true;
@@ -177,6 +193,6 @@ public class TerrorManager {
 
     // Verifica il tempo di attesa, il limite dei gruppi e la disponibilità di celle edificabili.
     public boolean canPlaceTG() {
-        return spawnCooldown == 0 && getNumOfTG() < MAX_GROUPS && grid.getBuildableCells().size() > 1;
+        return spawnCooldown == 0 && getNumOfTG() < MAX_GROUPS && !grid.getPoweredThreatCells(new TerroristicGroup()).isEmpty();
     }
 }

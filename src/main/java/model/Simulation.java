@@ -98,6 +98,16 @@ public class Simulation{
         this.crimeManager = new CrimeManager(city, grid);
     }
 
+    public TerrorManager.State saveTerrorState()
+    {
+        return terrorManager.saveState();
+    }
+
+    public void restoreTerrorState(TerrorManager.State state)
+    {
+        terrorManager.restoreState(state);
+    }
+
     // Controlla se sono trascorsi almeno dodici tick dall'ultimo cambio di policy.
     public boolean canChangePolicy()
     {

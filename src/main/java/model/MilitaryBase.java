@@ -42,4 +42,15 @@ public class MilitaryBase extends Construction implements DefenceSystem{
         lastRemovalTick = currentTick;
     }
 
+    public int getLastRemovalTick()
+    {
+        return lastRemovalTick;
+    }
+
+    public void restoreLastRemovalTick(int tick)
+    {
+        if (tick < -1) throw new IllegalArgumentException("Invalid military removal tick");
+        lastRemovalTick = tick;
+    }
+
 }

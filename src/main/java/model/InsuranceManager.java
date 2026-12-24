@@ -280,9 +280,7 @@ public class InsuranceManager
 
         if (cell.isEmpty())
         {
-            grid.restoreConstruction(entry.construction(), entry.row(), entry.column());
-
-            grid.rebuildConnectionsAfterLoad();
+            grid.restoreReconstructedBuilding(entry.construction(), entry.row(), entry.column());
             city.refreshStatistics();
             reconstructionRestoredThisTick = true;
         }

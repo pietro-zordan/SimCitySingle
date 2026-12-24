@@ -1375,6 +1375,17 @@ public final class GameView implements GameObserver
 
         gridView.ensureGridSize();
 
+        // Ripristina il layout normale prima di calcolare le coordinate di un'animazione.
+        EventType activeEvent = controller.getActiveEventType();
+        if (sea.isVisible() && (activeEvent == EventType.MISSILE_ATTACK
+                || activeEvent == EventType.EARTHQUAKE || activeEvent == EventType.TSUNAMI
+                || controller.hasPendingExplosions()))
+        {
+            sea.setActive(false);
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+        }
+
         if (gameOver)
         {
             eventAnimationView.stop();

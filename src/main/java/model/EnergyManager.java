@@ -68,6 +68,108 @@ public class EnergyManager {
         }
     }
 
+    // Una minaccia può occupare solo una cella servibile senza scollegare altri edifici.
+    PowerPlant findAvailablePlant(Cell cell, Construction construction)
+    {
+        for (PowerPlant plant : grid.getAllPowerPlants())
+        {
+            if (plant.isActive() && plant.getPowerCapacity() - calculateUsedPower(plant) >= construction.getPowerConsumption())
+            {
+                Cell[] range = nearbyCells.get(plant);
+                if (range != null)
+                {
+                    for (Cell nearby : range)
+                    {
+                        if (nearby == cell)
+                        {
+                            return plant;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    void connectReservedConstruction(PowerPlant plant, Construction construction)
+    {
+        construction.connectToPowerPlant(plant);
+        servedConstructions.get(plant).offer(construction);
+    }
+
+    // Posizioni e ordine delle code, non riferimenti agli oggetti Java.
+    public record Position(int row, int column) { }
+    public record PlantState(Position plant, boolean active, List<Position> served, List<Position> candidates) { }
+
+    public List<PlantState> saveState()
+    {
+        Map<Construction, Position> positions = new IdentityHashMap<>();
+        for (int row = 0; row < grid.getNumberOfRows(); row++)
+        {
+            for (int column = 0; column < grid.getNumberOfColumns(); column++)
+            {
+                Construction construction = grid.getCell(row, column).getConstruction();
+                if (construction != null)
+                {
+                    positions.put(construction, new Position(row, column));
+                }
+            }
+        }
+        List<PlantState> state = new ArrayList<>();
+        for (PowerPlant plant : grid.getAllPowerPlants())
+        {
+            List<Position> served = new ArrayList<>();
+            for (Construction construction : servedConstructions.get(plant))
+            {
+                if (positions.containsKey(construction)) served.add(positions.get(construction));
+            }
+            List<Position> candidates = new ArrayList<>();
+            PriorityQueue<Construction> queue = new PriorityQueue<>(candidatesForReconnection.get(plant));
+            while (!queue.isEmpty())
+            {
+                Position position = positions.get(queue.poll());
+                if (position != null) candidates.add(position);
+            }
+            state.add(new PlantState(positions.get(plant), plant.isActive(), served, candidates));
+        }
+        return state;
+    }
+
+    private Construction at(Position position)
+    {
+        if (position == null || !grid.isInside(position.row(), position.column())) return null;
+        return grid.getCell(position.row(), position.column()).getConstruction();
+    }
+
+    public void restoreState(List<PlantState> state)
+    {
+        for (PowerPlant plant : grid.getAllPowerPlants()) disconnectAll(plant);
+        for (PlantState saved : state)
+        {
+            if (!(at(saved.plant()) instanceof PowerPlant plant)) continue;
+            if (saved.active()) plant.resume();
+            else plant.suspend();
+
+            for (Position position : saved.served())
+            {
+                Construction construction = at(position);
+                if (construction != null && construction.requiresPower()
+                        && !construction.isPowerPlantConnected() && isStillNearby(plant, construction))
+                {
+                    connectReservedConstruction(plant, construction);
+                }
+            }
+            for (Position position : saved.candidates())
+            {
+                Construction construction = at(position);
+                if (construction != null && construction.requiresPower() && isStillNearby(plant, construction))
+                {
+                    candidatesForReconnection.get(plant).offer(construction);
+                }
+            }
+        }
+    }
+
     // Collega alla centrale le costruzioni nella sua area finché la capacità massima non viene superata.
     public void serveConstruction(PowerPlant powerPlant) {
         Cell[] cellsInRange = nearbyCells.get(powerPlant);
@@ -325,7 +427,7 @@ public class EnergyManager {
             return false;
         }
 
-        if (construction instanceof NuclearPlant) {
+        if (construction instanceof NuclearPlant || !construction.requiresPower()) {
             return true;
         }
 

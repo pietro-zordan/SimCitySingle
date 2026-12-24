@@ -586,6 +586,17 @@ public final class Controller
         return simulation.didBlackoutOccurThisTick();
     }
 
+    public void restoreHappinessAndTerrorState(City.HappinessState happiness, TerrorManager.State terror)
+    {
+        city.restoreHappinessState(happiness);
+        simulation.restoreTerrorState(terror);
+    }
+
+    public boolean hasPendingExplosions()
+    {
+        return !grid.getExplosions().isEmpty();
+    }
+
     // Ripristina gli edifici in attesa di ricostruzione e la direzione dello tsunami.
     public void restoreTsunamiReconstruction(List<ReconstructionEntry> entries, String direction)
     {

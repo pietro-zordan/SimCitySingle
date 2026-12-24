@@ -25,6 +25,7 @@ public class ConstructionProgress {
     private boolean fireProtected;
     private int terroristicGroupLifetimeTicks;
     private int policeLastRemovalTick;
+    private Integer militaryLastRemovalTick;
     private int criminalActivityCreationTick;
     private ConstructionType disguise;
 
@@ -100,6 +101,11 @@ public class ConstructionProgress {
         if (construction instanceof PoliceStation)
         {
             progress.policeLastRemovalTick = ((PoliceStation) construction).getLastRemovalTick();
+        }
+
+        if (construction instanceof model.MilitaryBase base)
+        {
+            progress.militaryLastRemovalTick = base.getLastRemovalTick();
         }
 
         if (construction instanceof CriminalActivity activity)
@@ -209,6 +215,11 @@ public class ConstructionProgress {
         if (construction instanceof PoliceStation)
         {
             ((PoliceStation) construction).restoreLastRemovalTick(policeLastRemovalTick);
+        }
+
+        if (construction instanceof model.MilitaryBase base && militaryLastRemovalTick != null)
+        {
+            base.restoreLastRemovalTick(militaryLastRemovalTick);
         }
 
         if (construction instanceof CriminalActivity activity)

@@ -150,3 +150,9 @@ of the snowfall, while the regular ambient track continues at a lower volume.
 
 The two existing effects, `ufo_powerdown.mp3` and `ufo_howl.mp3`, are played
 from PCM16 WAV copies at 44.1 kHz to avoid a dependency on an MP3 decoder.
+
+## Coastal storm
+
+`thunder.wav` is a single original thunderclap generated with OpenAI Sound,
+filtered below 32 Hz and exported as 22.05 kHz mono PCM16. Playback follows
+the distance and direction of each visible strike.

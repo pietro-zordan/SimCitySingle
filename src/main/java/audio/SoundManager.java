@@ -24,6 +24,7 @@ public class SoundManager
     private AudioClip currentCue;
     private final MediaPlayer snowBells;
     private double snowIntensity;
+    private final AudioClip thunder;
     private final AudioClip wetTires;
     private final MediaPlayer rainPlayer;
     private double rainIntensity;
@@ -80,6 +81,7 @@ public class SoundManager
         {
             dayClips.put(cue, loadClip(cue.file));
         }
+        thunder = loadClip("thunder.wav");
         wetTires = loadClip("wet_tires.wav");
         rainPlayer = loadLoop("city_rain.wav");
         snowBells = loadPlayer("snow_bells.wav");
@@ -450,6 +452,15 @@ public class SoundManager
         snowIntensity = intensity;
     }
 
+    // Il tuono arriva dal lato della scarica. Le scariche lontane sono più basse e più deboli.
+    public void playThunder(double strength, double balance)
+    {
+        if (!atSea && rainIntensity > 0 && !eventAudible() && !thunder.isPlaying())
+        {
+            thunder.play(0.68 * strength, balance, 0.86 + 0.20 * strength, 0, 0);
+        }
+    }
+
     // La pioggia segue le gocce sullo schermo e sfuma prima che si asciughino le strade.
     public void setRainIntensity(double intensity)
     {
@@ -460,6 +471,7 @@ public class SoundManager
         rainPlayer.setVolume(intensity * 0.26);
         if (intensity == 0)
         {
+            thunder.stop();
             wetTires.stop();
             rainPlayer.stop();
         }
@@ -619,6 +631,7 @@ public class SoundManager
 
     public void disposeAmbience()
     {
+        thunder.stop();
         rainPlayer.dispose();
         snowBells.dispose();
         seaTheme.dispose();

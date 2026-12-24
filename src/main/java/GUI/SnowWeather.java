@@ -1,6 +1,6 @@
 package GUI;
 
-// La neve parte solo su richiesta del giocatore e non consuma un tick.
+// La neve si accumula e si scioglie senza consumare tick.
 final class SnowWeather
 {
     static final double DURATION = 26;

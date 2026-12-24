@@ -720,7 +720,7 @@ public final class GameView implements GameObserver
         SkylineView background = dayNight.attach(rootWithToast, ufoEncounterView.getView());
         background.follow(mapViewport);
         // Il volo passa davanti alla mappa e dietro ai pannelli. Non entra nel layout.
-        centralContent.getChildren().add(background.flight());
+        centralContent.getChildren().addAll(background.flight(), dayNight.effects());
         leftPanel.setViewOrder(-1);
         rightPanel.setViewOrder(-1);
         rootWithToast.getChildren().add(0, background);
@@ -729,21 +729,23 @@ public final class GameView implements GameObserver
         dayNight.start(soundManager);
         Scene gameScene = new Scene(rootWithToast, 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
-        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.N, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), () ->
-        {
-            if (!tickInProgress && !blockingAnimation())
-            {
-                dayNight.toggleSnow();
-            }
-        });
-        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.P, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), () ->
+        addWeatherShortcut(gameScene, KeyCode.N, dayNight, WeatherCycle.Type.SNOW);
+        addWeatherShortcut(gameScene, KeyCode.P, dayNight, WeatherCycle.Type.RAIN);
+        addWeatherShortcut(gameScene, KeyCode.T, dayNight, WeatherCycle.Type.STORM);
+        addWeatherShortcut(gameScene, KeyCode.F, dayNight, WeatherCycle.Type.FOG);
+        return gameScene;
+    }
+
+    private void addWeatherShortcut(Scene scene, KeyCode key, DayNightView dayNight, WeatherCycle.Type type)
+    {
+        scene.getAccelerators().put(new KeyCodeCombination(key, KeyCombination.META_DOWN,
+                KeyCombination.SHIFT_DOWN), () ->
         {
             if (!closed && !tickInProgress && !blockingAnimation() && !gameRoot.isDisabled())
             {
-                dayNight.toggleRain();
+                dayNight.toggleWeather(type);
             }
         });
-        return gameScene;
     }
 
     // Nelle finestre piccole riduce insieme la città e i comandi, lasciando il panorama a piena risoluzione.

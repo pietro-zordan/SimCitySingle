@@ -1,10 +1,10 @@
 package GUI;
 
-// Il temporale usa il tempo del paesaggio. La strada resta bagnata dopo le ultime gocce.
+// La pioggia usa il tempo del paesaggio. La strada resta bagnata dopo le ultime gocce.
 final class RainWeather
 {
     static final double DURATION = 36;
-    private static final double DRYING = 9;
+    static final double DRYING = 9;
     private static final Frame FULL = new Frame(1, 1, 1, 0);
     record Frame(double drops, double wet, double clouds, double rainbow) { }
     static final Frame CLEAR = new Frame(0, 0, 0, 0);

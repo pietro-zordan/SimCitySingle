@@ -52,11 +52,11 @@ final class DayNightView
     private final Canvas lights = new Canvas();
     private final CityLife cityLife = new CityLife();
     private final SkylineView skyline = new SkylineView();
-    private final RainWeather shower = new RainWeather();
+    private final WeatherCycle weather = new WeatherCycle(new java.util.Random());
+    private final WeatherEffects effects = new WeatherEffects();
     private RainWeather.Frame rain = RainWeather.CLEAR;
     private final RainLayer skyRain = new RainLayer(false);
     private final RainLayer mapRain = new RainLayer(true);
-    private final SnowWeather weather = new SnowWeather();
     private final SnowCover snowCover = new SnowCover();
     private final Snowflakes skyFlakes = new Snowflakes(false);
     private final Snowflakes mapFlakes = new Snowflakes(true);
@@ -95,6 +95,7 @@ final class DayNightView
             if (now - lastWeatherFrame >= 30_000_000L)
             {
                 lastWeatherFrame = now;
+                effects.draw(controls, seconds, weather, lighting.lights());
                 cityLife.setVisible(weatherAllowed() && lights.isVisible());
                 if (cityLife.isVisible())
                 {
@@ -149,38 +150,19 @@ final class DayNightView
         return soundManager != null && controls.isVisible() && !blackout.isVisible();
     }
 
-    void toggleSnow()
-    {
-        if (weatherAllowed())
-        {
-            shower.suspend();
-            weather.toggle(seconds);
-        }
-    }
+    WeatherEffects effects() { return effects; }
 
-    void toggleRain()
+    void toggleWeather(WeatherCycle.Type type)
     {
-        if (weatherAllowed())
-        {
-            weather.suspend();
-            shower.toggle(seconds);
-        }
+        if (weatherAllowed()) weather.toggle(type, seconds);
     }
 
     private void update(double time)
     {
-        if (weatherAllowed())
-        {
-            snow = weather.update(time);
-            rain = shower.update(time);
-        }
-        else
-        {
-            weather.suspend();
-            snow = SnowWeather.CLEAR;
-            shower.suspend();
-            rain = RainWeather.CLEAR;
-        }
+        if (weatherAllowed()) weather.update(time);
+        else weather.suspend(time);
+        snow = weather.snow();
+        rain = weather.rain();
         snowCover.setOpacity(snow.cover());
         if (snow.flakes() == 0)
         {
@@ -195,11 +177,14 @@ final class DayNightView
         {
             mapRain.setVisible(false);
         }
-        apply(rainLight(winterLight(lightingAt(time), snow.clouds()), rain.clouds()));
+        Lighting base = rainLight(winterLight(lightingAt(time), snow.clouds()), rain.clouds());
+        apply(atmosphere(base, weather.storm(), weather.fog()));
         if (soundManager != null)
         {
             soundManager.setSnowIntensity(snow.flakes());
             soundManager.setRainIntensity(rain.drops());
+            var thunder = weather.thunder(time);
+            if (thunder != null) soundManager.playThunder(thunder.strength(), thunder.x() * 2 - 1);
             soundManager.updateAmbience(time, CYCLE_SECONDS);
         }
     }
@@ -239,6 +224,23 @@ final class DayNightView
                 base.panel().interpolate(Color.web("#162d4d"), 0.6),
                 0.36 + 0.64 * night, base.sun() * 0.08, base.moon() * 0.16);
         return base.mix(overcast, amount);
+    }
+
+    private static Lighting atmosphere(Lighting base, double storm, double fog)
+    {
+        if (storm == 0 && fog == 0) return base;
+        double night = base.lights();
+        if (storm > 0)
+        {
+            Lighting dark = new Lighting(Color.web("#21293d").interpolate(Color.web("#091125"), night),
+                    Color.web("#47546c").interpolate(Color.web("#172642"), night),
+                    Color.web("#8595a3").interpolate(Color.web("#344763"), night), Color.web("#182443", 0.36 + night * 0.18),
+                    base.accent(), base.panel(), 0.68 + night * 0.32, 0, 0);
+            return base.mix(dark, storm);
+        }
+        Color mist = Color.web("#cedee1").interpolate(Color.web("#42516c"), night);
+        return base.mix(new Lighting(mist.darker(), mist, mist, base.tint(), base.accent(),
+                base.panel(), 0.4 + night * 0.6, base.sun() * 0.2, base.moon() * 0.32), fog);
     }
 
     static Lighting lightingAt(double seconds)

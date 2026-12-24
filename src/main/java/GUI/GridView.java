@@ -347,6 +347,18 @@ public final class GridView
             {
                 message = "Grass";
             }
+            else if (state.displayType() == ConstructionType.CRIMINAL_ACTIVITY)
+            {
+                message = "Criminal Activity";
+            }
+            else if (state.displayType() == ConstructionType.TERRORISTIC_GROUP)
+            {
+                message = "Terrorist Group";
+            }
+            else if (state.displayType() == ConstructionType.WASTE_TREATMENT_PLANT)
+            {
+                message = "Waste Treatment Plant";
+            }
             else if (state.type() == ConstructionType.POWER_PLANT)
             {
                 message = "Energy: " + controller.getPowerPlantEnergyConsumed(row, column)
@@ -751,7 +763,7 @@ public final class GridView
             {
                 int row = (int) (y / (CELL_SIZE + view.getVgap()));
                 int col = (int) (x / (CELL_SIZE + view.getHgap()));
-                CityTiles.road(gc, isRoad(row - 1, col), isRoad(row, col + 1),
+                CityTiles.road(gc, row, col, isRoad(row - 1, col), isRoad(row, col + 1),
                         isRoad(row + 1, col), isRoad(row, col - 1));
             }
             else

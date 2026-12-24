@@ -17,7 +17,7 @@ import java.util.Locale;
 final class DayNightView
 {
     // Prova rapida. Per la durata normale riportare questo valore a 300.
-    static final double CYCLE_SECONDS = 30;
+    static final double CYCLE_SECONDS = 60;
     private static final long FRAME_INTERVAL = 80_000_000L;
 
     record Lighting(Color top, Color sky, Color horizon, Color tint, Color accent, Color panel,

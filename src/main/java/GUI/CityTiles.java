@@ -2,6 +2,9 @@ package GUI;
 
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
 import model.ConstructionType;
 
 // Piccoli edifici sulle caselle da 30 px. I colori dei lotti restano quelli della barra.
@@ -19,6 +22,13 @@ final class CityTiles
     private static final Color STREET = Color.web("#495b68");
     private static final Color TREE = Color.web("#0d624d");
     private static final Color LEAF = Color.web("#67be75");
+
+    private static final Color MIDNIGHT = Color.web("#142338");
+    private static final Color METAL = Color.web("#859eb0");
+    private static final Color AMBER = Color.web("#ffb829");
+    private static final RadialGradient LAMP = new RadialGradient(0, 0, 8, 7, 8, false,
+            CycleMethod.NO_CYCLE, new Stop(0, LIGHT), new Stop(0.4, Color.rgb(255, 203, 86, 0.62)),
+            new Stop(1, Color.rgb(255, 174, 42, 0)));
 
     private CityTiles() { }
 
@@ -42,7 +52,7 @@ final class CityTiles
                 box(g, WALL, 6, 5, 18, 3);
                 windows(g, SHADE, 9, 10, 6, 2, 3);
             }
-            case INDUSTRIAL, POWER_PLANT, WASTE_TREATMENT_PLANT -> {
+            case INDUSTRIAL -> {
                 box(g, INK, 19, 5, 4, 17);
                 box(g, WALL, 19, 7, 4, 3);
                 g.setFill(SHADE);
@@ -75,14 +85,105 @@ final class CityTiles
                 }
                 box(g, INK, 5, 23, 21, 2);
             }
-            case POLICE_STATION, CONSTRUCTION_COMPANY -> {
-                box(g, SHADE, 5, 11, 20, 13);
-                box(g, WALL, 4, 9, 22, 3);
-                box(g, INK, 13, 18, 4, 6);
-                windows(g, PANE, 8, 14, 10, 2, 1);
+            case POWER_PLANT -> {
+                box(g, INK, 4, 8, 22, 17);
+                box(g, SHADE, 3, 6, 24, 3);
+                box(g, PANE, 6, 10, 18, 13);
+                bolt(g, GOLD);
             }
-            default -> { } // I simboli speciali e il mimetico sono già disegnati da GridView.
+            case WASTE_TREATMENT_PLANT -> recyclingBin(g);
+            case POLICE_STATION -> {
+                polygon(g, WALL, 4, 7, 15, 3, 26, 7, 24, 19, 15, 27, 6, 19);
+                polygon(g, PANE, 6, 8, 15, 5, 24, 8, 22, 18, 15, 24, 8, 18);
+                star(g, GOLD);
+            }
+            case CONSTRUCTION_COMPANY -> {
+                box(g, MIDNIGHT, 5, 24, 15, 3);
+                box(g, AMBER, 9, 3, 5, 21);
+                for (int y = 10; y <= 20; y += 5)
+                {
+                    polygon(g, INK, 10, y, 13, y, 10, y + 4);
+                }
+                box(g, AMBER, 3, 6, 24, 3);
+                box(g, SHADE, 3, 9, 5, 5);
+                box(g, MIDNIGHT, 22, 9, 2, 8);
+                box(g, WALL, 19, 17, 8, 5);
+            }
+            case MILITARY_BASE -> {
+                for (int y = 6; y <= 15; y += 9)
+                {
+                    polygon(g, MIDNIGHT, 3, y, 15, y+5, 27, y, 27, y+7, 15, y+12, 3, y+7);
+                    polygon(g, GOLD, 4, y, 15, y+5, 26, y, 26, y+4, 15, y+9, 4, y+4);
+                }
+            }
+            case CRIMINAL_ACTIVITY -> {
+                // Cappello a tesa larga e maschera.
+                polygon(g, SHADE, 6, 12, 10, 4, 15, 6, 20, 4, 24, 12);
+                box(g, INK, 7, 10, 16, 3);
+                box(g, WALL, 2, 12, 26, 3);
+                polygon(g, WALL, 4, 17, 26, 17, 24, 23, 19, 25, 15, 22, 11, 25, 6, 23);
+                box(g, MIDNIGHT, 8, 19, 5, 2);
+                box(g, MIDNIGHT, 17, 19, 5, 2);
+            }
+            case TERRORISTIC_GROUP -> {
+                hood(g, 7, 11);
+                hood(g, 23, 11);
+                hood(g, 15, 7);
+                polygon(g, GOLD, 15, 11, 25, 27, 5, 27);
+                box(g, MIDNIGHT, 14, 17, 2, 5);
+                box(g, MIDNIGHT, 14, 23, 2, 2);
+            }
+            default -> { } // La strada dipende dai vicini. Erba e loggia hanno simboli propri.
         }
+    }
+
+    private static void hood(GraphicsContext g, int x, int y)
+    {
+        g.setFill(MIDNIGHT);
+        g.fillRoundRect(x - 5, y - 5, 10, 13, 9, 9);
+        g.fillOval(x - 6, y + 5, 12, 7);
+        box(g, WALL, x - 3, y, 6, 2);
+    }
+
+    private static void bolt(GraphicsContext g, Color color)
+    {
+        polygon(g, color, 15, 4, 22, 4, 17, 13, 23, 13, 11, 27, 14, 17, 8, 17);
+    }
+
+    private static void star(GraphicsContext g, Color color)
+    {
+        polygon(g, color, 15, 7, 17, 12, 23, 12, 18, 16, 20, 21,
+                15, 18, 10, 21, 12, 16, 7, 12, 13, 12);
+    }
+
+    private static void recyclingBin(GraphicsContext g)
+    {
+        box(g, MIDNIGHT, 8, 23, 4, 4);
+        box(g, MIDNIGHT, 18, 23, 4, 4);
+        polygon(g, TREE, 5, 8, 25, 8, 23, 24, 7, 24);
+        box(g, TREE, 11, 3, 8, 4);
+        box(g, LEAF, 4, 6, 22, 3);
+        g.save();
+        g.translate(15, 17);
+        for (int i = 0; i < 3; i++)
+        {
+            polygon(g, LIGHT, 6, 2, 6, 5, 0, 5, 0, 7, -4, 3.5, 0, 0, 0, 2);
+            g.rotate(120);
+        }
+        g.restore();
+    }
+
+    private static void polygon(GraphicsContext g, Color color, double... points)
+    {
+        g.setFill(color);
+        g.beginPath();
+        g.moveTo(points[0], points[1]);
+        for (int i = 2; i < points.length; i += 2)
+        {
+            g.lineTo(points[i], points[i + 1]);
+        }
+        g.closePath();
+        g.fill();
     }
 
     private static void tree(GraphicsContext g, int x, int y)
@@ -95,7 +196,7 @@ final class CityTiles
     }
 
     // Le corsie arrivano fino ai bordi solo dove continua la strada.
-    static void road(GraphicsContext g, boolean north, boolean east, boolean south, boolean west)
+    static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south, boolean west)
     {
         box(g, SHADE, 0, 0, 30, 30);
         box(g, STREET, 4, 4, 22, 22);
@@ -113,6 +214,20 @@ final class CityTiles
             box(g, WALL, 3, 14, 8, 2);
             box(g, WALL, 18, 14, 8, 2);
         }
+        if (hasLamp(row, column))
+        {
+            box(g, MIDNIGHT, 2, 5, 3, 15);
+            box(g, METAL, 3, 6, 1, 13);
+            box(g, MIDNIGHT, 1, 18, 5, 3);
+            box(g, MIDNIGHT, 3, 4, 9, 3);
+            box(g, SHADE, 5, 4, 6, 1);
+            box(g, WALL, 6, 7, 5, 2);
+        }
+    }
+
+    private static boolean hasLamp(int row, int column)
+    {
+        return (row + column) % 2 == 0;
     }
 
     static void lights(GraphicsContext g, ConstructionType type, int row, int column)
@@ -121,7 +236,9 @@ final class CityTiles
         switch (type)
         {
             case RESIDENTIAL -> windows(g, glow, 8, 17, 10, 2, 1);
-            case POLICE_STATION, CONSTRUCTION_COMPANY -> windows(g, LIGHT, 8, 14, 10, 2, 1);
+            case POLICE_STATION -> star(g, LIGHT);
+            case CONSTRUCTION_COMPANY -> box(g, GOLD, 4, 10, 3, 3);
+            case POWER_PLANT -> bolt(g, LIGHT);
             case COMMERCIAL -> {
                 for (int i = 0; i < 6; i++)
                 {
@@ -131,15 +248,18 @@ final class CityTiles
                     }
                 }
             }
-            case INDUSTRIAL, POWER_PLANT, WASTE_TREATMENT_PLANT -> windows(g, glow, 7, 19, 6, 3, 1);
+            case INDUSTRIAL -> windows(g, glow, 7, 19, 6, 3, 1);
             case NUCLEAR_PLANT -> windows(g, LIGHT, 7, 7, 11, 2, 1);
             case BANK -> box(g, glow, 6, 22, 18, 2);
             case ROAD -> {
-                if ((row + column) % 3 == 0)
+                if (hasLamp(row, column))
                 {
-                    g.setFill(Color.rgb(255, 195, 86, 0.18));
-                    g.fillOval(0, 0, 12, 12);
-                    box(g, LIGHT, 4, 4, 3, 3);
+                    polygon(g, Color.rgb(255, 207, 97, 0.18), 6, 8, 11, 8, 18, 21, 2, 21);
+                    g.setFill(Color.rgb(255, 213, 122, 0.28));
+                    g.fillOval(2, 18, 16, 6);
+                    g.setFill(LAMP);
+                    g.fillRect(0, 0, 16, 15);
+                    box(g, LIGHT, 6, 7, 5, 2);
                 }
             }
             default -> { }

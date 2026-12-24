@@ -19,8 +19,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Rectangle;
+import javafx.scene.canvas.Canvas;
 import model.ConstructionType;
 
 public final class ConstructionToolbarView
@@ -173,13 +172,20 @@ public final class ConstructionToolbarView
 
         buttons.put(type, button);
 
-        Rectangle colorBox = new Rectangle(12, 12);
-
-        colorBox.setFill(getConstructionColor(type));
-        colorBox.setStroke(Color.BLACK);
-        colorBox.setStrokeWidth(0.5);
-
-        button.setGraphic(colorBox);
+        Canvas icon = new Canvas(20, 20);
+        var g = icon.getGraphicsContext2D();
+        g.scale(20.0 / 30, 20.0 / 30);
+        g.setFill(GridView.getConstructionColor(type));
+        g.fillRoundRect(0, 0, 30, 30, 6, 6);
+        if (type == ConstructionType.ROAD)
+        {
+            CityTiles.road(g, 0, 0, true, false, true, false);
+        }
+        else
+        {
+            CityTiles.draw(g, type);
+        }
+        button.setGraphic(icon);
         button.setContentDisplay(ContentDisplay.LEFT);
 
         button.setOnAction(
@@ -234,30 +240,6 @@ public final class ConstructionToolbarView
             case WASTE_TREATMENT_PLANT -> "Waste Treatment Plant";
             case MILITARY_BASE -> "Military Base";
             case MASONIC_LODGE -> "Masonic Lodge";
-        };
-    }
-
-    // Restituisce il colore grafico associato al tipo di costruzione.
-    private Color getConstructionColor(ConstructionType type)
-    {
-        return switch (type)
-        {
-            case INDUSTRIAL -> Color.DARKGRAY;
-            case RESIDENTIAL -> Color.LIGHTGREEN;
-            case PARK -> Color.FORESTGREEN;
-            case ROAD -> Color.DIMGRAY;
-            case POWER_PLANT -> Color.ORANGE;
-            case COMMERCIAL -> Color.CORNFLOWERBLUE;
-            case BANK -> Color.GOLD;
-            case CONSTRUCTION_COMPANY -> Color.web("#7B5E3B");
-            case CRIMINAL_ACTIVITY -> Color.BLACK;
-            case POLICE_STATION -> Color.DARKBLUE;
-            case GRASS -> Color.PALEGREEN;
-            case TERRORISTIC_GROUP -> Color.DARKRED;
-            case NUCLEAR_PLANT -> Color.PURPLE;
-            case WASTE_TREATMENT_PLANT -> Color.web("#A0522D");
-            case MILITARY_BASE -> Color.DARKOLIVEGREEN;
-            case MASONIC_LODGE -> Color.YELLOW;
         };
     }
 

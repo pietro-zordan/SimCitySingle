@@ -147,7 +147,8 @@ public class SoundManager
     // Riproduce il suono dello sblocco di un obiettivo.
     public void playAchievementSound()
     {
-        achievementSound.play();
+        achievementSound.stop();
+        achievementSound.play(0.25);
     }
 
     // Riproduce il suono dell'avanzamento del tick senza sovrapporne copie.

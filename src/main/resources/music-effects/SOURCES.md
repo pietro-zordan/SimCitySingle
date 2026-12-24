@@ -103,7 +103,7 @@ The short menu effects are trimmed mono PCM16 WAV files. These use 44.1 kHz.
 - `ambient_dawn.wav` — overlapping songbird calls.
 - `ambient_day.wav` — café terrace, distant voices and traffic with passing bicycle bells.
 - `ambient_dusk.wav` — slow beach surf with distant gull calls.
-- `ambient_night.wav` — crickets and distant cicadas.
+- `ambient_night.wav` — a cricket and a cicada alternate over a quiet, steady noise bed. The two calls are separated by a three-second gap.
 - `menu_home.wav` — short soft pop.
 - `menu_restart.wav` — rewind and click.
 - `menu_new_game.wav` — rising glassy pop.

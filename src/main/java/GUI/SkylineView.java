@@ -26,7 +26,7 @@ final class SkylineView extends Pane
     private final GraphicsContext g = passing.getGraphicsContext2D();
     private final WaterfrontLife life = new WaterfrontLife(new Random().nextLong());
     private MapViewport viewport;
-    static final double ORBIT_SPACE = 60;
+    private static final double DAWN_OFFSET = DayCycle.sun(0).progress();
     private DayNightView.Lighting lighting = DayNightView.lightingAt(0);
     private double time;
     private double snow;
@@ -65,57 +65,34 @@ final class SkylineView extends Pane
         Bounds coast = viewport.visibleIsland(this);
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
         water.update(w, h, coast, light, seconds);
-        drawSky(coast);
+        drawSky(w, h);
         drawPassages(w, h);
     }
 
     record Orbit(double x, double y, double radius) { }
 
-    // Un giro in senso orario dal centro del lato inferiore, con angoli arrotondati.
-    // Si misura la distanza lungo i lati e gli archi per non accelerare nelle curve.
-    static Orbit orbit(Bounds coast, double scale, double progress)
+    // Il centro segue il bordo dello schermo, anche durante lo zoom della griglia.
+    static Orbit orbit(double w, double h, double progress)
     {
-        double offset = ORBIT_SPACE * 0.53 * scale;
-        double radius = offset * 0.55;
-        double width = coast.getWidth();
-        double height = coast.getHeight();
-        double arc = Math.PI * offset / 2;
-        double perimeter = 2 * (width + height) + 4 * arc;
-        double distance = (progress * perimeter + width / 2) % perimeter;
-        double x = coast.getMaxX();
-        double y = coast.getMaxY();
-
-        for (int side = 0; side < 4; side++)
-        {
-            double length = side % 2 == 0 ? width : height;
-            double angle = (side + 1) * Math.PI / 2;
-            double dx = -Math.sin(angle);
-            double dy = Math.cos(angle);
-            if (distance < length)
-            {
-                return new Orbit(x + dx * distance + dy * offset, y + dy * distance - dx * offset, radius);
-            }
-            x += dx * length;
-            y += dy * length;
-            distance -= length;
-            if (distance <= arc)
-            {
-                double theta = angle + distance / offset;
-                return new Orbit(x + Math.cos(theta) * offset, y + Math.sin(theta) * offset, radius);
-            }
-            distance -= arc;
-        }
-        return new Orbit(coast.getMaxX(), coast.getMaxY() + offset, radius);
+        double radius = Math.min(78, Math.min(w, h) * 0.079);
+        double distance = (progress % 1) * 2 * (w + h);
+        if (distance <= w) return new Orbit(distance, 0, radius);
+        distance -= w;
+        if (distance <= h) return new Orbit(w, distance, radius);
+        distance -= h;
+        if (distance <= w) return new Orbit(w - distance, h, radius);
+        return new Orbit(0, h - (distance - w), radius);
     }
 
-    private void drawSky(Bounds coast)
+    private void drawSky(double w, double h)
     {
         DayCycle.Celestial sun = DayCycle.sun(time);
         DayCycle.Celestial moon = DayCycle.moon(time);
         boolean night = moon.visibility() > sun.visibility();
         DayCycle.Celestial astro = night ? moon : sun;
-        double scale = viewport.getView().getLocalToSceneTransform().getMxx();
-        Orbit position = orbit(coast, scale, astro.progress());
+        double progress = astro.progress() - DAWN_OFFSET;
+        if (progress < 0) progress++;
+        Orbit position = orbit(w, h, progress);
         double r = position.radius();
         disc.setVisible(r > 1 && astro.visibility() > 0);
         if (!disc.isVisible()) return;
@@ -124,7 +101,7 @@ final class SkylineView extends Pane
         if (disc.getWidth() != size)
         {
             disc.setWidth(size);
-            disc.setHeight(Math.ceil(r * 7.5));
+            disc.setHeight(size);
         }
         disc.relocate(position.x() - 3 * r, position.y() - 3 * r);
         double brightness = night ? lighting.moon() : lighting.sun();
@@ -140,10 +117,8 @@ final class SkylineView extends Pane
                 new Stop(1, Color.TRANSPARENT)));
         pen.fillRect(-3 * r, -3 * r, 6 * r, 6 * r);
         pen.setLineCap(StrokeLineCap.ROUND);
-        // Il bordo scuro separa il disco dalla schiuma chiara.
-        pen.setFill(Color.web("#0d3b5f", 0.46));
-        pen.fillOval(-1.48 * r, -1.48 * r, 2.96 * r, 2.96 * r);
-        pen.setStroke(night ? MOON : Color.web("#ffc34c"));
+        // Il bagliore rimane sul mare dietro ai pulsanti.
+        pen.setStroke(night ? MOON : Color.web("#ffdb62"));
         if (night)
         {
             for (int i = 0; i < 10; i++)
@@ -167,12 +142,12 @@ final class SkylineView extends Pane
                 pen.strokeLine(1.19 * dx, 1.19 * dy, reach * dx, reach * dy);
             }
         }
-        Color bottom = night ? Color.web("#acd9fb") : Color.web("#ffc552");
+        Color bottom = night ? Color.web("#acd9fb") : Color.web("#ffce39");
         pen.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.WHITE), new Stop(0.4, color), new Stop(1, bottom)));
         pen.fillOval(-r, -r, 2 * r, 2 * r);
-        pen.setStroke(night ? MOON : Color.web("#ed921d"));
-        pen.setLineWidth(0.075 * r);
+        pen.setStroke(night ? MOON : Color.web("#ffb532"));
+        pen.setLineWidth(0.048 * r);
         pen.strokeOval(-r, -r, 2 * r, 2 * r);
         if (night)
         {
@@ -181,16 +156,22 @@ final class SkylineView extends Pane
             pen.fillOval(-0.38 * r, 0.3 * r, 0.32 * r, 0.32 * r);
             pen.fillOval(0.32 * r, -0.35 * r, 0.24 * r, 0.24 * r);
         }
-        // Riflesso spezzato delle onde, più tenue allontanandosi dal disco.
-        for (int i = 0; i < 16; i++)
+        // Il riflesso si allunga verso l'interno, anche sui lati e agli angoli.
+        double inward = Math.hypot(w / 2 - position.x(), h / 2 - position.y());
+        double dx = (w / 2 - position.x()) / inward;
+        double dy = (h / 2 - position.y()) / inward;
+        pen.setStroke(color);
+        for (int i = 0; i < 13; i++)
         {
-            double t = i / 16.0;
-            double offset = r * (0.21 + t * 0.6) * Math.sin(time * 1.4 + i * 2.4);
-            double length = r * (0.66 - t * 0.35) * (1 + 0.5 * Math.sin(i + time * 2));
-            double y = r * (1.64 + t * 2.84);
-            pen.setLineWidth(r * 0.07);
-            pen.setGlobalAlpha(strength * (1 - t) * 0.78);
-            pen.strokeLine(offset - length, y, offset + length, y);
+            double t = i / 13.0;
+            double offset = r * (0.25 + t * 0.48) * Math.sin(time * 1.4 + i * 2.4);
+            double distance = r * (1.72 + t);
+            double x = dx * distance - dy * offset;
+            double y = dy * distance + dx * offset;
+            double length = r * (0.19 - t * 0.1) * (1 + 0.5 * Math.sin(i + time * 2));
+            pen.setLineWidth(r * 0.038);
+            pen.setGlobalAlpha(strength * (1 - t) * 0.65);
+            pen.strokeLine(x - length, y, x + length, y);
         }
         pen.restore();
     }

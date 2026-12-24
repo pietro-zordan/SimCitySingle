@@ -38,7 +38,7 @@ final class CityLife extends Canvas
     void reset(double width, double height, double step)
     {
         buildings.clear();
-        traffic.reset(step);
+        traffic.reset(step, (int) Math.round(height / step), (int) Math.round(width / step));
         setWidth(width);
         setHeight(height);
         g.clearRect(0, 0, width, height);
@@ -96,9 +96,9 @@ final class CityLife extends Canvas
         {
             StreetSprites.draw(g, v, time, lights, rain.wet());
             if (!v.bike && v.waiting == 0 && v.opacity >= 0.9 && rain.drops() > 0.55
-                    && time >= nextSplash && v.progress < 0.18)
+                    && time >= nextSplash && v.beyond == 0 && v.progress < 0.18)
             {
-                Point2D point = v.lane.point(v.progress);
+                Point2D point = v.position;
                 balance = (point.getX() / getWidth() - 0.5) * 1.2;
                 nextSplash = time + 11 + v.id * 2;
             }

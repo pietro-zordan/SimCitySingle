@@ -17,12 +17,12 @@ class StreetTrafficTest
         assertEquals(0, StreetTraffic.carCount(0, 40, 30));
         assertEquals(0, StreetTraffic.carCount(1500, 1, 30));
         assertEquals(1, StreetTraffic.carCount(100, 40, 30));
-        assertEquals(2, StreetTraffic.carCount(350, 40, 30));
-        assertEquals(3, StreetTraffic.carCount(1500, 40, 30));
-        assertEquals(2, StreetTraffic.carCount(1500, 40, 80));
-        assertEquals(3, StreetTraffic.carCount(1500, 40, 140));
-        assertEquals(1, StreetTraffic.carCount(1500, 40, 230));
-        assertEquals(3, StreetTraffic.carCount(1500, 40, 330));
+        assertEquals(3, StreetTraffic.carCount(350, 40, 30));
+        assertEquals(7, StreetTraffic.carCount(1500, 40, 30));
+        assertEquals(5, StreetTraffic.carCount(1500, 40, 80));
+        assertEquals(7, StreetTraffic.carCount(1500, 40, 140));
+        assertEquals(2, StreetTraffic.carCount(1500, 40, 230));
+        assertEquals(7, StreetTraffic.carCount(1500, 40, 330));
     }
 
     @Test
@@ -53,8 +53,8 @@ class StreetTrafficTest
     void isolatedRoadsDemolitionAndResizeCannotLeaveStrayVehicles()
     {
         var traffic = new StreetTraffic(new Random(5));
-        traffic.reset(31);
-        traffic.updateRoad(new Cell(1, 0), true);
+        traffic.reset(31, 32, 32);
+        traffic.updateRoad(new Cell(1, 2), true);
         assertTrue(traffic.advance(0.1, 10, 500, 0, 0).isEmpty());
         traffic.updateRoad(new Cell(1, 1), true);
         for (int i = 0; i < 300; i++)
@@ -63,26 +63,114 @@ class StreetTrafficTest
             assertEquals(1, cars.size());
             assertEquals(1, cars.get(0).lane.cell.row());
         }
-        traffic.updateRoad(new Cell(1, 0), false);
+        traffic.updateRoad(new Cell(1, 2), false);
         assertTrue(traffic.advance(0.1, 27, 500, 0, 0).isEmpty());
-        traffic.reset(31);
+        traffic.reset(31, 32, 32);
         assertTrue(traffic.advance(0.1, 30, 500, 0, 0).isEmpty());
     }
 
     @Test
-    void bikeAndThreeCarsShareTheRoadAndThinOutAtNight()
+    void bikeAndNineCarsShareTheRoadAndThinOutAtNight()
     {
         var traffic = new StreetTraffic(new Random(9));
-        traffic.reset(31);
-        for (int i = 0; i < 30; i++) traffic.updateRoad(new Cell(0, i), true);
-        for (int i = 0; i < 60; i++) traffic.advance(0.1, 20 + i * 0.1, 1500, 0, 0);
-        var vehicles = traffic.advance(0.1, 26, 1500, 0, 0);
-        assertEquals(3, vehicles.stream().filter(v -> !v.bike).count());
+        traffic.reset(31, 32, 32);
+        for (int i = 0; i < 21; i++)
+        {
+            for (int j = 0; j < 21; j++)
+            {
+                if (i % 5 == 0 || j % 5 == 0) traffic.updateRoad(new Cell(i + 2, j + 2), true);
+            }
+        }
+        for (int i = 0; i < 75; i++) traffic.advance(0.1, 20 + i * 0.1, 3250, 0, 0);
+        var vehicles = traffic.advance(0.1, 27.5, 3250, 0, 0);
+        assertEquals(9, vehicles.stream().filter(v -> !v.bike).count());
         assertEquals(1, vehicles.stream().filter(v -> v.bike).count());
-        for (int i = 0; i < 20; i++) traffic.advance(0.1, 200 + i * 0.1, 1500, 1, 0);
-        assertEquals(1, vehicles.size());
+        for (int i = 0; i < 20; i++) traffic.advance(0.1, 200 + i * 0.1, 3250, 1, 0);
+        assertEquals(3, vehicles.size());
         assertFalse(vehicles.get(0).bike);
         assertNotNull(getClass().getResource("/music-effects/wet_tires.wav"));
+    }
+
+    @Test
+    void carsEnterAndLeaveThroughAllFourEdgesWithoutTeleporting()
+    {
+        for (boolean horizontal : new boolean[]{true, false})
+        {
+            var traffic = new StreetTraffic(new Random(25));
+            traffic.reset(31, 7, 9);
+            int length = horizontal ? 9 : 7;
+            for (int i = 0; i < length; i++)
+                traffic.updateRoad(horizontal ? new Cell(3, i) : new Cell(i, 4), true);
+            boolean left = false, right = false;
+            StreetTraffic.Vehicle previous = null;
+            double last = 0;
+            for (int i = 0; i < 3000; i++)
+            {
+                var cars = traffic.advance(0.05, 200, 80, 1, 0);
+                if (cars.isEmpty()) continue;
+                var car = cars.get(0);
+                double pos = horizontal ? car.position.getX() : car.position.getY();
+                if (car != previous) assertTrue(car.beyond < 0);
+                else assertTrue(Math.abs(pos - last) <= 1.601);
+                if (car.beyond > 10)
+                {
+                    left |= pos < 0;
+                    right |= pos > length * 31;
+                }
+                last = pos;
+                previous = car;
+            }
+            assertTrue(left && right);
+        }
+    }
+
+    @Test
+    void closingAnEntranceRemovesTheCarAndRestoresTheRouteWhenRebuilt()
+    {
+        var traffic = new StreetTraffic(new Random(7));
+        traffic.reset(31, 5, 5);
+        var road = new Cell(2, 1);
+        traffic.updateRoad(new Cell(2, 0), true);
+        traffic.updateRoad(road, true);
+        assertTrue(traffic.advance(0.1, 10, 500, 0, 0).get(0).beyond < 0);
+        traffic.updateRoad(road, false);
+        assertTrue(traffic.advance(0.1, 11, 500, 0, 0).isEmpty());
+        traffic.updateRoad(road, true);
+        assertEquals(1, traffic.advance(0.1, 12, 500, 0, 0).size());
+    }
+
+    @Test
+    void trafficStaysSeparatedAtBusyJunctionsAcrossTwoDays()
+    {
+        var traffic = new StreetTraffic(new Random(1));
+        traffic.reset(31, 20, 20);
+        for (int row = 0; row < 20; row++)
+        {
+            for (int col = 0; col < 20; col++)
+            {
+                if (row % 3 == 0 || col % 7 == 0 || col == 19)
+                    traffic.updateRoad(new Cell(row, col), true);
+            }
+        }
+        int departures = 0;
+        for (int i = 0; i < 12000; i++)
+        {
+            var vehicles = traffic.advance(0.05, i * 0.05, 3250, 0, 0);
+            for (var v : vehicles)
+            {
+                assertTrue(v.waiting < 8);
+                assertTrue(Double.isFinite(v.position.getX()) && Double.isFinite(v.position.getY()));
+                if (v.bike) assertEquals(0, v.beyond);
+                if (v.beyond > 14) departures++;
+                for (var other : vehicles)
+                {
+                    if (v == other) continue;
+                    assertNotEquals(v.id, other.id);
+                    assertTrue(v.position.distance(other.position) >= 9);
+                }
+            }
+        }
+        assertTrue(departures > 10);
     }
 
     @Test

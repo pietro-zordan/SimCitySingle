@@ -673,7 +673,7 @@ public final class GameView implements GameObserver
         VBox gridColumn = new VBox(4, mapViewport.getView());
         gridColumn.setAlignment(Pos.CENTER);
 
-        HBox centralContent = new HBox(SkylineView.ORBIT_SPACE, leftPanel, gridColumn, rightPanel);
+        HBox centralContent = new HBox(20, leftPanel, gridColumn, rightPanel);
 
         // Permette al pannello destro di adattarsi anche alle finestre basse.
         centralContent.setMinHeight(0);
@@ -755,8 +755,8 @@ public final class GameView implements GameObserver
                     return;
                 }
                 boolean expanded = viewport.isExpanded();
-                double minWidth = expanded ? 1340 : 1280;
-                double minHeight = expanded ? 1020 : 920;
+                double minWidth = expanded ? 1250 : 1190;
+                double minHeight = expanded ? 890 : 810;
                 double scale = Math.min(1, Math.min(getWidth() / minWidth, getHeight() / minHeight));
                 double width = getWidth() / scale;
                 double height = getHeight() / scale;

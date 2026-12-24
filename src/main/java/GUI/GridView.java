@@ -809,6 +809,11 @@ public final class GridView
         boolean east = road && isRoad(row, col + 1);
         boolean south = road && isRoad(row + 1, col);
         boolean west = road && isRoad(row, col - 1);
+        // Prolunga al bordo solo le strade che arrivano da dentro l'isola.
+        if (row == 0 && south) north = true;
+        if (row == renderedStates.length - 1 && north) south = true;
+        if (col == 0 && east) west = true;
+        if (col == renderedStates[0].length - 1 && west) east = true;
         // Le celle in movimento durante il terremoto appartengono al livello degli effetti.
         if (gc.getCanvas() == buildingsCanvas)
         {

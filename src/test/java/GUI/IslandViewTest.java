@@ -31,32 +31,31 @@ class IslandViewTest
     }
 
     @Test
-    void orbitFollowsAllFourEdgesAtConstantDistance()
+    void cornersShowAQuarterOfTheDisc()
     {
-        var grid = new BoundingBox(100, 100, 619, 619);
-        double gap = SkylineView.ORBIT_SPACE * 0.53;
-        assertEquals(grid.getMaxY() + gap, SkylineView.orbit(grid, 1, 0).y(), 1e-8);
-        assertEquals(grid.getMinX() - gap, SkylineView.orbit(grid, 1, 0.25).x(), 1e-8);
-        assertEquals(grid.getMinY() - gap, SkylineView.orbit(grid, 1, 0.5).y(), 1e-8);
-        assertEquals(grid.getMaxX() + gap, SkylineView.orbit(grid, 1, 0.75).x(), 1e-8);
-        assertEquals(SkylineView.orbit(grid, 1, 0).x(), SkylineView.orbit(grid, 1, 1).x(), 1e-8);
+        double w = 1400, h = 900, perimeter = 2 * (w + h);
+        double r = SkylineView.orbit(w, h, 0).radius();
+        assertEquals(new SkylineView.Orbit(0, 0, r), SkylineView.orbit(w, h, 0));
+        assertEquals(new SkylineView.Orbit(w, 0, r), SkylineView.orbit(w, h, w / perimeter));
+        assertEquals(new SkylineView.Orbit(w, h, r), SkylineView.orbit(w, h, 0.5));
+        assertEquals(new SkylineView.Orbit(0, h, r), SkylineView.orbit(w, h, (2 * w + h) / perimeter));
+        assertEquals(SkylineView.orbit(w, h, 0), SkylineView.orbit(w, h, 1));
     }
 
     @Test
-    void raysStayInTheReservedSpaceEvenOnCornersAndRectangularMaps()
+    void orbitStaysOnTheScreenEdgeAtEveryAspectRatio()
     {
-        var grid = new BoundingBox(200, 80, 650, 400);
-        for (double scale : new double[]{0.55, 0.8, 1})
+        for (double w : new double[]{720, 1400, 1920})
         {
-            for (int i = 0; i <= 1000; i++)
+            double h = 900;
+            var last = SkylineView.orbit(w, h, 0);
+            for (int i = 1; i <= 1000; i++)
             {
-                var orbit = SkylineView.orbit(grid, scale, i / 1000.0);
-                double dx = Math.max(0, Math.max(grid.getMinX() - orbit.x(), orbit.x() - grid.getMaxX()));
-                double dy = Math.max(0, Math.max(grid.getMinY() - orbit.y(), orbit.y() - grid.getMaxY()));
-                double distance = Math.hypot(dx, dy);
-                assertEquals(SkylineView.ORBIT_SPACE * scale * 0.53, distance, 1e-7);
-                assertTrue(distance > orbit.radius() * 1.55);
-                assertTrue(distance + orbit.radius() * 1.55 < SkylineView.ORBIT_SPACE * scale);
+                var point = SkylineView.orbit(w, h, i / 1000.0);
+                assertTrue(point.x() == 0 || point.x() == w || point.y() == 0 || point.y() == h);
+                assertEquals(2 * (w + h) / 1000,
+                        Math.abs(point.x() - last.x()) + Math.abs(point.y() - last.y()), 1e-8);
+                last = point;
             }
         }
     }

@@ -12,6 +12,9 @@ import java.util.Set;
 // Traffico puramente grafico. La rete cambia soltanto quando cambia una strada.
 final class StreetTraffic
 {
+    static final int MAX_CARS = 9;
+    private record Gate(Cell cell, Direction outward) { }
+
     record Cell(int row, int column)
     {
         Cell next(Direction d)
@@ -49,6 +52,7 @@ final class StreetTraffic
     static final class Lane
     {
         final Cell cell;
+        final Cell target;
         final Direction in;
         final Direction out;
         final Point2D a, b, c, d;
@@ -57,6 +61,7 @@ final class StreetTraffic
         Lane(Cell cell, Direction in, Direction out, double step, boolean junction)
         {
             this.cell = cell;
+            target = cell.next(out);
             this.in = in;
             this.out = out;
             double half = step / 2;
@@ -106,6 +111,8 @@ final class StreetTraffic
         final int id;
         final boolean bike;
         Lane lane;
+        Point2D position;
+        double beyond;
         double progress;
         double opacity;
         double waiting;
@@ -113,8 +120,9 @@ final class StreetTraffic
         Vehicle(int id, Lane lane)
         {
             this.id = id;
-            bike = id == 3;
+            bike = id == MAX_CARS;
             this.lane = lane;
+            position = lane.a;
         }
     }
 
@@ -122,6 +130,9 @@ final class StreetTraffic
     private final Set<Cell> roads = new HashSet<>();
     private final List<Cell> connected = new ArrayList<>();
     private final List<Vehicle> vehicles = new ArrayList<>();
+    private final List<Gate> gates = new ArrayList<>();
+    private int rows;
+    private int columns;
     private double step;
     private boolean changed;
     private double spawnDelay;
@@ -131,9 +142,12 @@ final class StreetTraffic
         this.random = random;
     }
 
-    void reset(double step)
+    void reset(double step, int rows, int columns)
     {
         this.step = step;
+        this.rows = rows;
+        this.columns = columns;
+        gates.clear();
         roads.clear();
         connected.clear();
         vehicles.clear();
@@ -165,9 +179,27 @@ final class StreetTraffic
         return exits;
     }
 
-    private Lane route(Cell cell, Direction in)
+    private boolean outside(Cell cell)
+    {
+        return cell.row < 0 || cell.row >= rows || cell.column < 0 || cell.column >= columns;
+    }
+
+    // Una strada parallela al bordo non crea uscite a ogni casella.
+    private boolean gateway(Cell cell, Direction out)
+    {
+        return outside(cell.next(out)) && roads.contains(cell.next(out.opposite()));
+    }
+
+    private Lane route(Cell cell, Direction in, boolean bike)
     {
         List<Direction> options = exits(cell);
+        if (!bike)
+        {
+            for (Direction out : DIRECTIONS)
+            {
+                if (gateway(cell, out)) options.add(out);
+            }
+        }
         boolean junction = options.size() >= 3;
         if (options.size() > 1)
         {
@@ -179,16 +211,24 @@ final class StreetTraffic
 
     private boolean valid(Lane lane)
     {
-        return roads.contains(lane.cell) && roads.contains(lane.cell.next(lane.in.opposite()))
-                && roads.contains(lane.cell.next(lane.out));
+        Direction from = lane.in.opposite();
+        return roads.contains(lane.cell)
+                && (roads.contains(lane.cell.next(from)) || gateway(lane.cell, from))
+                && (roads.contains(lane.target) || gateway(lane.cell, lane.out));
     }
 
     // Mantiene le auto lontane fra loro alla partenza. Nessun veicolo sulle strade isolate.
     private void spawn(int id)
     {
-        for (int attempt = 0; attempt < 8; attempt++)
+        for (int attempt = 0; attempt < 16; attempt++)
         {
-            Cell cell = connected.get(random.nextInt(connected.size()));
+            boolean bike = id == MAX_CARS;
+            Gate gate = null;
+            if (!bike && !gates.isEmpty() && attempt < 10)
+            {
+                gate = gates.get(random.nextInt(gates.size()));
+            }
+            Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.cell;
             boolean free = true;
             for (Vehicle other : vehicles)
             {
@@ -201,9 +241,21 @@ final class StreetTraffic
             }
             if (free)
             {
-                List<Direction> directions = exits(cell);
-                Direction from = directions.get(random.nextInt(directions.size()));
-                vehicles.add(new Vehicle(id, route(cell, from.opposite())));
+                Direction from;
+                if (gate != null) from = gate.outward;
+                else
+                {
+                    List<Direction> directions = exits(cell);
+                    from = directions.get(random.nextInt(directions.size()));
+                }
+                Vehicle v = new Vehicle(id, route(cell, from.opposite(), bike));
+                if (gate != null)
+                {
+                    v.beyond = -21;
+                    v.position = v.lane.a.add(v.lane.in.forward.multiply(v.beyond));
+                    v.opacity = 1;
+                }
+                vehicles.add(v);
                 return;
             }
         }
@@ -212,38 +264,83 @@ final class StreetTraffic
     // Le corsie opposte possono incrociarsi. In caso di conflitto si aspetta prima di avanzare.
     private boolean blocked(Vehicle vehicle, Point2D next)
     {
-        Point2D here = vehicle.lane.point(vehicle.progress);
+        Lane lane = vehicle.lane;
+        double remaining = next.distance(lane.d);
+        Cell target = lane.target;
+        boolean giveWay = false;
+        boolean passing = false;
         for (Vehicle other : vehicles)
         {
             if (other == vehicle) continue;
-            Point2D there = other.lane.point(other.progress);
-            double distance = next.distance(there);
-            boolean opposite = vehicle.lane.in == other.lane.in.opposite()
-                    && vehicle.lane.in == vehicle.lane.out && other.lane.in == other.lane.out;
-            if (distance < (opposite ? 9 : 17) && distance < here.distance(there))
+            Lane peer = other.lane;
+            // Ci si ferma prima dell'incrocio se un altro mezzo lo sta attraversando.
+            // Una vettura in uscita sulla corsia opposta lascia libero il passaggio.
+            if (remaining < 12)
             {
-                return true;
+                if (target.equals(peer.cell))
+                {
+                    if (lane.out != peer.out.opposite()) return true;
+                    if (remaining < 4 && other.position.distance(peer.d) > 10) return true;
+                    passing = true;
+                }
+                if (target.equals(peer.target) && arrivesFirst(vehicle, other)) giveWay = true;
             }
+            Point2D there = other.position;
+            double distance = next.distance(there);
+            if (distance >= 17 || distance >= vehicle.position.distance(there)) continue;
+            // Anche all'ingresso e all'uscita di una curva le due corsie restano distinte.
+            boolean opposite = lane.cell.equals(peer.cell)
+                    ? lane.in == peer.out.opposite() || lane.out == peer.in.opposite()
+                    : lane.out == peer.out.opposite() && lane.target.equals(peer.cell);
+            if (!opposite || distance < 9) return true;
         }
-        return false;
+        // Prima si libera il passaggio a chi viene incontro, poi si applica la precedenza.
+        return giveWay && !passing;
     }
 
+    private boolean arrivesFirst(Vehicle v, Vehicle other)
+    {
+        double remaining = v.position.distance(v.lane.d);
+        double theirs = other.position.distance(other.lane.d);
+        return theirs < remaining || theirs == remaining && other.id < v.id;
+    }
+
+    // Il Canvas taglia gradualmente fari, carrozzeria e riflessi al confine della città.
     private void move(Vehicle v, double dt, double pace)
     {
         Lane lane = v.lane;
-        double speed = lane.speed * pace;
-        if (v.bike) speed *= 0.62;
-        double t = Math.min(1, v.progress + speed * dt / lane.tangent(v.progress).magnitude());
-        if (blocked(v, lane.point(t)))
+        double distance = lane.speed * pace * dt;
+        if (v.bike) distance *= 0.62;
+        double t = v.progress;
+        double beyond = v.beyond;
+        Point2D next;
+        if (beyond < 0)
+        {
+            beyond = Math.min(0, beyond + distance);
+            next = lane.a.add(lane.in.forward.multiply(beyond));
+        }
+        else if (t == 1)
+        {
+            beyond += distance;
+            next = lane.d.add(lane.out.forward.multiply(beyond));
+        }
+        else
+        {
+            t = Math.min(1, t + distance / lane.tangent(t).magnitude());
+            next = lane.point(t);
+        }
+        if (blocked(v, next))
         {
             v.waiting += dt;
             return;
         }
         v.waiting = 0;
+        v.position = next;
         v.progress = t;
-        if (t == 1)
+        v.beyond = beyond;
+        if (t == 1 && !outside(lane.target))
         {
-            v.lane = route(lane.cell.next(lane.out), lane.out);
+            v.lane = route(lane.target, lane.out, v.bike);
             v.progress = 0;
         }
     }
@@ -253,12 +350,11 @@ final class StreetTraffic
     {
         if (population <= 0 || roadCount < 2) return 0;
         double time = DayCycle.fraction(seconds, DayCycle.SECONDS);
-        if (time >= 0.705 || time < 0.07) return 1;
-
+        boolean night = time >= 0.705 || time < 0.07;
         boolean rush = time >= 0.13 && time < 0.27 || time >= 0.50 && time < 0.64;
-        int cars = 1 + Math.min(1, population / 600);
-        if (rush && population >= 150) cars++;
-        return Math.min(cars, 1 + roadCount / 9);
+        int cars = night ? 1 + Math.min(2, population / 1000) : 1 + Math.min(6, population / 350);
+        if (rush && population >= 150) cars += population >= 700 ? 2 : 1;
+        return Math.min(cars, 1 + roadCount / 6);
     }
 
     List<Vehicle> advance(double dt, double seconds, int population, double night, double weather)
@@ -267,20 +363,30 @@ final class StreetTraffic
         {
             vehicles.removeIf(v -> !valid(v.lane));
             connected.clear();
+            gates.clear();
             for (Cell cell : roads)
             {
-                if (!exits(cell).isEmpty()) connected.add(cell);
+                if (exits(cell).isEmpty()) continue;
+                connected.add(cell);
+                for (Direction direction : DIRECTIONS)
+                {
+                    if (gateway(cell, direction)) gates.add(new Gate(cell, direction));
+                }
             }
             changed = false;
         }
-        if (connected.isEmpty()) return vehicles;
+        if (connected.isEmpty())
+        {
+            spawnDelay = 0;
+            return vehicles;
+        }
 
         int cars = carCount(population, connected.size(), seconds);
         boolean cycling = population > 0 && connected.size() >= 6 && night < 0.65 && weather < 0.4;
         spawnDelay -= dt;
-        for (int id = 0; id < 4; id++)
+        for (int id = 0; id <= MAX_CARS; id++)
         {
-            boolean wanted = id < cars || id == 3 && cycling;
+            boolean wanted = id < cars || id == MAX_CARS && cycling;
             Vehicle current = null;
             for (Vehicle v : vehicles)
             {
@@ -291,11 +397,11 @@ final class StreetTraffic
                 if (wanted && spawnDelay <= 0)
                 {
                     spawn(id);
-                    spawnDelay = 1.4;
+                    spawnDelay = 0.65;
                 }
                 continue;
             }
-            if (!wanted || current.waiting > 2.5)
+            if (!wanted || current.waiting > 8)
             {
                 current.opacity -= dt * 1.5;
                 if (current.opacity <= 0) vehicles.remove(current);
@@ -304,6 +410,7 @@ final class StreetTraffic
             {
                 current.opacity = Math.min(1, current.opacity + dt * 2);
                 move(current, dt, 1 - weather * 0.22);
+                if (current.beyond >= 16) vehicles.remove(current);
             }
         }
         return vehicles;

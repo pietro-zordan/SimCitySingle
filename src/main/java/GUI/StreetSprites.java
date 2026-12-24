@@ -15,7 +15,9 @@ final class StreetSprites
     private static final Color SHINE = Color.web("#b6edff");
     private static final Color LAMP = Color.web("#fff3b7");
     private static final Color TAIL = Color.web("#ff4635");
-    private static final Color[] PAINT = {Color.web("#ff6048"), Color.web("#ffca3b"), Color.web("#27dbd4")};
+    private static final Color[] PAINT = {Color.web("#ff6048"), Color.web("#ffca3b"), Color.web("#27dbd4"),
+            Color.web("#f5f8ff"), Color.web("#69adff"), Color.web("#b185f9"),
+            Color.web("#99de47"), Color.web("#ff9340"), Color.web("#ff7cb2")};
     private static final LinearGradient BEAM = new LinearGradient(6, 0, 21, 0, false, CycleMethod.NO_CYCLE,
             new Stop(0, Color.web("#ffeda0", 0.75)), new Stop(1, Color.TRANSPARENT));
 
@@ -23,7 +25,7 @@ final class StreetSprites
 
     static void draw(GraphicsContext g, StreetTraffic.Vehicle v, double time, double lights, double wet)
     {
-        Point2D point = v.lane.point(v.progress);
+        Point2D point = v.position;
         Point2D direction = v.lane.tangent(v.progress);
         g.save();
         g.translate(point.getX(), point.getY());
@@ -35,7 +37,7 @@ final class StreetSprites
         }
         else
         {
-            car(g, PAINT[v.id], v.opacity, lights, wet);
+            car(g, PAINT[v.id % PAINT.length], v.opacity, lights, wet);
         }
         g.restore();
     }

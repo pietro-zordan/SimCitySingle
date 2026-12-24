@@ -365,19 +365,9 @@ final class CityTiles
         Color glow = (row + 2 * column) % 3 == 0 ? LIGHT : GOLD;
         switch (type)
         {
-            case RESIDENTIAL -> windows(g, glow, 8, 17, 10, 2, 1);
             case POLICE_STATION -> star(g, LIGHT);
             case CONSTRUCTION_COMPANY -> box(g, GOLD, 4, 10, 3, 3);
             case POWER_PLANT -> bolt(g, LIGHT);
-            case COMMERCIAL -> {
-                for (int i = 0; i < 6; i++)
-                {
-                    if ((row * 3 + column + i) % 4 != 0)
-                    {
-                        box(g, glow, 9 + 6 * (i % 2), 10 + 5 * (i / 2), 4, 3);
-                    }
-                }
-            }
             case INDUSTRIAL -> windows(g, glow, 7, 19, 6, 3, 1);
             case NUCLEAR_PLANT -> {
                 radiationSign(g, GOLD);

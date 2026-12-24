@@ -77,7 +77,7 @@ public final class GridView
     private final DayNightView dayNight = new DayNightView();
     private final StackPane canvasLayer = new StackPane(buildingsCanvas,
             dayNight.getSnowCover(), dayNight.getShade(), dayNight.getLights(),
-            dayNight.getMapFlakes(), dayNight.getMapRain(), effectsCanvas);
+            dayNight.getCityLife(), dayNight.getMapFlakes(), dayNight.getMapRain(), effectsCanvas);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
     private boolean[][] tsunamiCells;
@@ -190,7 +190,7 @@ public final class GridView
         buildingsCanvas.setHeight(height);
         effectsCanvas.setWidth(width);
         effectsCanvas.setHeight(height);
-        dayNight.resize(width, height);
+        dayNight.resize(width, height, CELL_SIZE + view.getHgap());
         canvasLayer.setMinSize(width, height);
         canvasLayer.setPrefSize(width, height);
         canvasLayer.setMaxSize(width, height);
@@ -597,6 +597,7 @@ public final class GridView
         }
 
         long started = util.PerformanceMonitor.start();
+        dayNight.getCityLife().setPopulation(controller.getPopulation());
         boolean crisisNowActive = controller.getActiveEventType() == EventType.ENERGY_CRISIS;
         boolean crisisModeChanged = !hasRenderedFrame || crisisNowActive != lastRenderedCrisisState;
         crisisVisibleSparks.clear();

@@ -24,6 +24,7 @@ public class SoundManager
     private AudioClip currentCue;
     private final MediaPlayer snowBells;
     private double snowIntensity;
+    private final AudioClip wetTires;
     private final MediaPlayer rainPlayer;
     private double rainIntensity;
     private final MediaPlayer seaTheme;
@@ -79,6 +80,7 @@ public class SoundManager
         {
             dayClips.put(cue, loadClip(cue.file));
         }
+        wetTires = loadClip("wet_tires.wav");
         rainPlayer = loadLoop("city_rain.wav");
         snowBells = loadPlayer("snow_bells.wav");
         seaTheme = loadPlayer("sea_theme.wav");
@@ -458,6 +460,7 @@ public class SoundManager
         rainPlayer.setVolume(intensity * 0.26);
         if (intensity == 0)
         {
+            wetTires.stop();
             rainPlayer.stop();
         }
         else if (rainIntensity == 0)
@@ -465,6 +468,16 @@ public class SoundManager
             rainPlayer.play();
         }
         rainIntensity = intensity;
+    }
+
+    // Un passaggio discreto, solo con pioggia e senza coprire altri effetti.
+    public void playWetTires(double balance)
+    {
+        if (!atSea && rainIntensity > 0.5 && !eventAudible() && !wetTires.isPlaying())
+        {
+            wetTires.setBalance(balance);
+            wetTires.play(0.22 * rainIntensity);
+        }
     }
 
     public void setCityPopulation(int population)

@@ -136,6 +136,10 @@ Both splashes are trimmed 44.1 kHz mono PCM16 effects.
 It was filtered, levelled and crossfaded into a 20-second loop (22.05 kHz mono
 PCM16). Its volume follows the rain, leaving room for game effects.
 
+`wet_tires.wav` is a short passing tire spray effect generated with OpenAI
+Sound, filtered and faded to mono PCM16 at 22.05 kHz. A moving car can trigger
+it during rain, with at least eleven seconds between passes.
+
 ## Snow
 
 `snow_bells.wav` is an original 20-second sleigh bell effect generated with OpenAI

@@ -50,6 +50,7 @@ final class DayNightView
 
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
+    private final CityLife cityLife = new CityLife();
     private final SkylineView skyline = new SkylineView();
     private final RainWeather shower = new RainWeather();
     private RainWeather.Frame rain = RainWeather.CLEAR;
@@ -94,6 +95,15 @@ final class DayNightView
             if (now - lastWeatherFrame >= 30_000_000L)
             {
                 lastWeatherFrame = now;
+                cityLife.setVisible(weatherAllowed() && lights.isVisible());
+                if (cityLife.isVisible())
+                {
+                    double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover());
+                    if (Double.isFinite(balance))
+                    {
+                        soundManager.playWetTires(balance);
+                    }
+                }
                 if (snow.flakes() > 0)
                 {
                     skyFlakes.draw(seconds, snow.flakes());
@@ -304,6 +314,7 @@ final class DayNightView
     Lighting getLighting() { return lighting; }
     Rectangle getShade() { return shade; }
     Canvas getLights() { return lights; }
+    CityLife getCityLife() { return cityLife; }
 
     void start(SoundManager soundManager)
     {
@@ -330,8 +341,9 @@ final class DayNightView
         }
     }
 
-    void resize(double width, double height)
+    void resize(double width, double height, double step)
     {
+        cityLife.reset(width, height, step);
         mapRain.resetGrid(width, height);
         snowCover.setWidth(width);
         snowCover.setHeight(height);
@@ -344,9 +356,10 @@ final class DayNightView
         lights.getGraphicsContext2D().clearRect(0, 0, width, height);
     }
 
-    // Le finestre si ridisegnano solo quando cambia l'edificio, poi varia l'intensità comune.
+    // Aggiorna i livelli grafici solo per le caselle cambiate.
     void renderCell(double x, double y, int row, int column, int size, Controller.CellState state)
     {
+        cityLife.updateCell(x, y, row, column, state);
         mapRain.updateRoad(x, y, row, column, state);
         GraphicsContext g = lights.getGraphicsContext2D();
         g.clearRect(x, y, size, size);

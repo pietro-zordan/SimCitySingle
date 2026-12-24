@@ -1,0 +1,166 @@
+package GUI;
+
+import controller.Controller;
+import javafx.geometry.Point2D;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.Color;
+import model.ConstructionType;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+// Un solo livello trasparente per la vita cittadina. Non legge il modello durante l'animazione.
+final class CityLife extends Canvas
+{
+    private static final Color WARM = Color.web("#ffe497");
+    private static final Color PALE = Color.web("#fff6ca");
+    private static final Color MINT = Color.web("#51fff0");
+    private static final Color CORAL = Color.web("#ff9491");
+    private static final Color STEAM = Color.web("#eaf9ff");
+    private static final Color SMOKE = Color.web("#677c90");
+    private final GraphicsContext g = getGraphicsContext2D();
+    private final StreetTraffic traffic = new StreetTraffic(new Random());
+    private record Building(double x, double y, ConstructionType type, int seed) { }
+    private final Map<StreetTraffic.Cell, Building> buildings = new HashMap<>();
+    private int population;
+    private double previous;
+    private double nextSplash;
+    private boolean painted;
+
+    CityLife()
+    {
+        setMouseTransparent(true);
+    }
+
+    void reset(double width, double height, double step)
+    {
+        buildings.clear();
+        traffic.reset(step);
+        setWidth(width);
+        setHeight(height);
+        g.clearRect(0, 0, width, height);
+        painted = false;
+    }
+
+    void setPopulation(int population)
+    {
+        this.population = population;
+    }
+
+    void updateCell(double x, double y, int row, int column, Controller.CellState state)
+    {
+        StreetTraffic.Cell cell = new StreetTraffic.Cell(row, column);
+        boolean usable = state != null && !state.empty() && !state.onFire();
+        traffic.updateRoad(cell, usable && state.displayType() == ConstructionType.ROAD);
+        buildings.remove(cell);
+        if (usable && state.powered())
+        {
+            switch (state.displayType())
+            {
+                case RESIDENTIAL, COMMERCIAL, INDUSTRIAL, NUCLEAR_PLANT ->
+                        buildings.put(cell, new Building(x, y, state.displayType(), row * 127 + column * 53));
+                default -> { }
+            }
+        }
+    }
+
+    // Restituisce la posizione stereo di un singolo passaggio sul bagnato, se presente.
+    double draw(double time, double lights, RainWeather.Frame rain, double snow)
+    {
+        double dt = Math.min(0.1, Math.max(0, time - previous));
+        previous = time;
+        List<StreetTraffic.Vehicle> vehicles = traffic.advance(dt, time, population, lights,
+                Math.max(rain.drops(), snow));
+        if (painted)
+        {
+            g.clearRect(0, 0, getWidth(), getHeight());
+        }
+        painted = !buildings.isEmpty() || !vehicles.isEmpty();
+        double balance = Double.NaN;
+        if (!painted) return balance;
+
+        for (Building building : buildings.values())
+        {
+            switch (building.type)
+            {
+                case RESIDENTIAL, COMMERCIAL -> windows(building, time, lights);
+                case NUCLEAR_PLANT, INDUSTRIAL -> plume(building, time, rain.drops());
+                default -> { }
+            }
+        }
+        g.setGlobalAlpha(1);
+        for (StreetTraffic.Vehicle v : vehicles)
+        {
+            StreetSprites.draw(g, v, time, lights, rain.wet());
+            if (!v.bike && v.waiting == 0 && v.opacity >= 0.9 && rain.drops() > 0.55
+                    && time >= nextSplash && v.progress < 0.18)
+            {
+                Point2D point = v.lane.point(v.progress);
+                balance = (point.getX() / getWidth() - 0.5) * 1.2;
+                nextSplash = time + 11 + v.id * 2;
+            }
+        }
+        return balance;
+    }
+
+    // Ogni finestra ha un proprio intervallo. La luce cambia gradualmente, senza lampeggiare.
+    static double windowLight(int seed, int pane, double time)
+    {
+        int key = seed * 31 + pane * 43;
+        double period = 27 + key % 23;
+        double phase = (time + key * 0.37) % period;
+        double on = period * (0.50 + (key % 7) * 0.05);
+        return Math.max(0, Math.min(1, Math.min(phase, on - phase) * 1.7));
+    }
+
+    private void windows(Building b, double time, double lights)
+    {
+        if (lights <= 0) return;
+        boolean shop = b.type == ConstructionType.COMMERCIAL;
+        int count = shop ? 6 : 2;
+        for (int i = 0; i < count; i++)
+        {
+            double glow = lights * windowLight(b.seed, i, time);
+            if (glow == 0) continue;
+            g.setGlobalAlpha(glow);
+            g.setFill((b.seed + i) % 3 == 0 ? PALE : WARM);
+            double x = shop ? 9 + 6 * (i % 2) : 8 + 10 * i;
+            double y = shop ? 10 + 5 * (i / 2) : 17;
+            g.fillRect(b.x + x, b.y + y, 4, 3);
+        }
+        if (shop)
+        {
+            double shine = lights * (0.84 + 0.14 * Math.sin(time + b.seed));
+            g.setFill(b.seed % 2 == 0 ? CORAL : MINT);
+            g.setGlobalAlpha(shine * 0.32);
+            g.fillRoundRect(b.x + 19, b.y + 8, 8, 15, 5, 5);
+            g.setGlobalAlpha(shine);
+            g.fillRoundRect(b.x + 21, b.y + 10, 4, 11, 2, 2);
+            g.setFill(PALE);
+            for (int i = 0; i < 3; i++)
+            {
+                g.fillRect(b.x + 22, b.y + 12 + i * 3, 2, 1);
+            }
+        }
+    }
+
+    private void plume(Building b, double time, double rain)
+    {
+        boolean steam = b.type == ConstructionType.NUCLEAR_PLANT;
+        int puffs = steam ? 5 : 4;
+        double wind = 6 + rain * 6 + Math.sin(time * 0.65) * 2;
+        for (int i = 0; i < puffs; i++)
+        {
+            double t = (time * (steam ? 0.42 : 0.32) + b.seed * 0.13 + (double) i / puffs) % 1;
+            double radius = (steam ? 2.4 : 1.5) + t * 3;
+            double x = b.x + (steam ? 9 : 21) + wind * t + Math.sin(b.seed + t * 8) * t;
+            double y = b.y + 5 - t * (steam ? 15 : 12);
+            g.setFill(steam ? STEAM : SMOKE);
+            g.setGlobalAlpha((1 - t) * (steam ? 0.86 : 0.65));
+            g.fillOval(x - radius, y - radius, 2 * radius, 1.6 * radius);
+        }
+    }
+}

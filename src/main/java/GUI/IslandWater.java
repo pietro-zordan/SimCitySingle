@@ -95,9 +95,9 @@ final class IslandWater extends Pane
         double unit = Math.min(30, Math.min(coast.getWidth(), coast.getHeight()) / 24);
         for (int band = 0; band < BANDS.length; band++)
         {
-            outline(g, (5 - band) * unit, 52 - band * 6, band);
+            outline(g, (5 - band) * unit, 52 - band * 6, band, false);
         }
-        outline(g, unit, 26, BANDS.length);
+        outline(g, unit, 26, BANDS.length, resized);
         double border = Math.min(4, unit * 0.17);
         rim.setX(coast.getMinX() - border);
         rim.setY(coast.getMinY() - border);
@@ -121,7 +121,7 @@ final class IslandWater extends Pane
     }
 
     // I lati possono avere lunghezze diverse durante lo zoom.
-    private void outline(GraphicsContext g, double distance, double spacing, int band)
+    private void outline(GraphicsContext g, double distance, double spacing, int band, boolean updateSurf)
     {
         double x = coast.getMinX() - distance;
         double y = coast.getMinY() - distance;
@@ -130,12 +130,19 @@ final class IslandWater extends Pane
         boolean foam = band == BANDS.length;
         g.beginPath();
         g.moveTo(x, y);
-        if (foam) surf.getElements().setAll(new MoveTo(x, y));
+        if (updateSurf) surf.getElements().setAll(new MoveTo(x, y));
         for (int side = 0; side < 4; side++)
         {
             double length = side % 2 == 0 ? w : h;
-            double dx = side == 0 ? 1 : side == 2 ? -1 : 0;
-            double dy = side == 1 ? 1 : side == 3 ? -1 : 0;
+            double dx = 0;
+            double dy = 0;
+            switch (side)
+            {
+                case 0 -> dx = 1;
+                case 1 -> dy = 1;
+                case 2 -> dx = -1;
+                case 3 -> dy = -1;
+            }
             int count = Math.max(4, (int) (length / spacing));
             double step = length / count;
             for (int i = 0; i < count; i++)
@@ -145,13 +152,13 @@ final class IslandWater extends Pane
                 double cy = y + dy * (i + 0.5) * step - dx * crest;
                 double endX = x + dx * (i + 1) * step;
                 double endY = y + dy * (i + 1) * step;
-                if (foam) surf.getElements().add(new QuadCurveTo(cx, cy, endX, endY));
+                if (updateSurf) surf.getElements().add(new QuadCurveTo(cx, cy, endX, endY));
                 g.quadraticCurveTo(cx, cy, endX, endY);
             }
             x += dx * length;
             y += dy * length;
         }
-        if (foam) surf.getElements().add(new ClosePath());
+        if (updateSurf) surf.getElements().add(new ClosePath());
         g.closePath();
         g.setFill(foam ? FOAM : BANDS[band]);
         g.fill();

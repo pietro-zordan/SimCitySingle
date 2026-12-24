@@ -2,6 +2,7 @@ package GUI;
 
 import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
+import util.DayCycle;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,6 +44,44 @@ class DayNightViewTest
         assertEquals(DayNightView.lightingAt(PERIOD * 0.25), DayNightView.lightingAt(PERIOD * 1.25));
         assertEquals(DayNightView.lightingAt(PERIOD - 0.01), DayNightView.lightingAt(0));
         assertEquals(DayNightView.lightingAt(-0.1), DayNightView.lightingAt(PERIOD - 0.1));
+    }
+
+    @Test
+    void celestialBodiesFollowOneArcAndRepeatEveryFiveMinutes()
+    {
+        assertEquals(300, PERIOD);
+        assertEquals(0, DayCycle.sun(0).visibility());
+        assertEquals(0, DayCycle.sun(240).visibility());
+        assertTrue(DayCycle.sun(30).height() < DayCycle.sun(75).height());
+        assertTrue(DayCycle.sun(75).height() < DayCycle.sun(112.5).height());
+        assertTrue(DayCycle.sun(112.5).height() > DayCycle.sun(150).height());
+        assertTrue(DayCycle.sun(150).height() > DayCycle.sun(192).height());
+        assertEquals(0, DayCycle.moon(100).visibility());
+        assertTrue(DayCycle.moon(250).height() < DayCycle.moon(270).height());
+        assertTrue(DayCycle.moon(270).height() > DayCycle.moon(300).height());
+        for (int i = 0; i < 300; i++)
+        {
+            assertEquals(DayCycle.sun(i).height(), DayCycle.sun(i + 300).height(), 1e-9);
+            assertEquals(DayCycle.moon(i).height(), DayCycle.moon(i + 300).height(), 1e-9);
+            assertEquals(DayCycle.sun(i).visibility(), DayCycle.sun(i + 300).visibility(), 1e-9);
+            assertEquals(DayCycle.moon(i).visibility(), DayCycle.moon(i + 300).visibility(), 1e-9);
+            assertEquals(0, DayCycle.sun(i).visibility() * DayCycle.moon(i).visibility(), 1e-9);
+        }
+    }
+
+    @Test
+    void snowKeepsTheTimeOfDayAndWindowLighting()
+    {
+        var day = DayNightView.lightingAt(100);
+        var night = DayNightView.lightingAt(260);
+        var snowDay = DayNightView.winterLight(day, 1);
+        var snowNight = DayNightView.winterLight(night, 1);
+        assertEquals(day.lights(), snowDay.lights());
+        assertEquals(night.lights(), snowNight.lights());
+        assertTrue(snowDay.sun() > 0);
+        assertEquals(0, snowDay.moon());
+        assertEquals(0, snowNight.sun());
+        assertTrue(snowNight.moon() > 0);
     }
 
     @Test

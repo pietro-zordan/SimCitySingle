@@ -3,6 +3,7 @@ package GUI;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.*;
+import util.DayCycle;
 import java.util.Random;
 
 // Lungomare in prospettiva. I semi fissi mantengono edifici e finestre al loro posto.
@@ -81,26 +82,9 @@ final class SkylineView extends Canvas
             }
         }
 
-        // L'astro passa nella zona di cielo libera sopra i comandi sulla destra.
-        double x = w * 0.873;
-        double strength = Math.abs(light.sun() - night);
-        double y = h * (0.40 - 0.25 * strength);
-        double r = Math.min(w * 0.036, h * 0.049);
-        Color disc = night > light.sun() ? MOON : SUN;
-        g.setFill(new RadialGradient(0, 0, x, y, r * 4.2, false, CycleMethod.NO_CYCLE,
-                new Stop(0, disc.deriveColor(0, 1, 1, 0.63 * strength)),
-                new Stop(0.38, disc.deriveColor(0, 1, 1, 0.2 * strength)),
-                new Stop(1, disc.deriveColor(0, 1, 1, 0))));
-        g.fillRect(x - 5 * r, y - 5 * r, r * 10, r * 10);
-        g.setFill(disc.deriveColor(0, 1, 1, Math.min(1, strength * 2)));
-        g.fillOval(x - r, y - r, r * 2, r * 2);
-        if (night > light.sun())
-        {
-            g.setFill(Color.rgb(130, 176, 224, 0.30 * strength));
-            g.fillOval(x - r * 0.68, y - r * 0.5, r * 0.47, r * 0.47);
-            g.fillOval(x - r * 0.41, y + r * 0.27, r * 0.35, r * 0.35);
-            g.fillOval(x + r * 0.31, y - r * 0.41, r * 0.22, r * 0.22);
-        }
+        // Sole e luna hanno due orbite distinte, indipendenti dalla luminosità del cielo.
+        drawAstro(DayCycle.sun(time), light.sun(), SUN, false, w, h);
+        drawAstro(DayCycle.moon(time), light.moon(), MOON, true, w, h);
 
         // Nubi lunghe e sottili che attraversano lentamente il cielo.
         random.setSeed(296);
@@ -119,6 +103,34 @@ final class SkylineView extends Canvas
                         cx + (j + 1) * part, cy - (j == 4 ? 0 : 4));
             }
             g.fill();
+        }
+    }
+
+    private void drawAstro(DayCycle.Celestial astro, double light, Color disc, boolean moon, double w, double h)
+    {
+        double strength = astro.visibility() * light;
+        if (strength <= 0)
+        {
+            return;
+        }
+
+        // L'arco resta nella parte di cielo libera sopra i comandi.
+        double x = w * 0.873;
+        double y = h * (0.44 - 0.29 * astro.height());
+        double r = Math.min(w * 0.036, h * 0.049);
+        g.setFill(new RadialGradient(0, 0, x, y, r * 4.2, false, CycleMethod.NO_CYCLE,
+                new Stop(0, disc.deriveColor(0, 1, 1, 0.63 * strength)),
+                new Stop(0.38, disc.deriveColor(0, 1, 1, 0.2 * strength)),
+                new Stop(1, disc.deriveColor(0, 1, 1, 0))));
+        g.fillRect(x - 5 * r, y - 5 * r, r * 10, r * 10);
+        g.setFill(disc.deriveColor(0, 1, 1, strength));
+        g.fillOval(x - r, y - r, r * 2, r * 2);
+        if (moon)
+        {
+            g.setFill(Color.rgb(130, 176, 224, 0.30 * strength));
+            g.fillOval(x - r * 0.68, y - r * 0.5, r * 0.47, r * 0.47);
+            g.fillOval(x - r * 0.41, y + r * 0.27, r * 0.35, r * 0.35);
+            g.fillOval(x + r * 0.31, y - r * 0.41, r * 0.22, r * 0.22);
         }
     }
 
@@ -219,18 +231,29 @@ final class SkylineView extends Canvas
             g.setFill(INK);
         }
         Random ripple = new Random(315);
-        Color shine = SUN.interpolate(MOON, light.moon());
+        double solar = DayCycle.sun(time).visibility() * light.sun();
+        double lunar = DayCycle.moon(time).visibility() * light.moon();
+        double strength = solar + lunar;
+        Color shine = light.horizon();
+        if (solar > 0)
+        {
+            shine = SUN;
+        }
+        else if (lunar > 0)
+        {
+            shine = MOON;
+        }
         double depth = h - line;
         double center = 0.873 * w;
         g.setFill(new RadialGradient(0, 0, center, line, depth, false, CycleMethod.NO_CYCLE,
-                new Stop(0, shine.deriveColor(0, 1, 1, 0.36)), new Stop(1, shine.deriveColor(0, 1, 1, 0))));
+                new Stop(0, shine.deriveColor(0, 1, 1, 0.36 * strength)), new Stop(1, shine.deriveColor(0, 1, 1, 0))));
         g.fillRect(center - depth, line, 2 * depth, depth);
         for (int i = 0; i < 48; i++)
         {
             double t = i / 48.0;
             double offset = Math.sin(i * 42.6 + time) * (7 + 34 * t);
             double width = (9 + 45 * t) * (1.2 + Math.sin(i * 5 + time * 1.32));
-            g.setFill(shine.deriveColor(0, 1, 1, 0.84 * (1 - t)));
+            g.setFill(shine.deriveColor(0, 1, 1, 0.84 * (1 - t) * strength));
             g.fillRoundRect(center + offset - width / 2, line + t * depth, width, 2.7, 2, 2);
         }
         for (int i = 0; i < 640; i++)
@@ -238,7 +261,7 @@ final class SkylineView extends Canvas
             double y = ripple.nextDouble();
             double x = ripple.nextDouble() * w + 6 * Math.sin(i + time * 1.4);
             double distance = Math.abs(x - 0.873 * w) / (20 + 75 * y);
-            double alpha = 0.04 + 0.18 * ripple.nextDouble() + 0.6 * Math.max(0, 1 - distance);
+            double alpha = 0.04 + 0.18 * ripple.nextDouble() + 0.6 * strength * Math.max(0, 1 - distance);
             g.setFill(shine.deriveColor(0, 1, 1, alpha));
             g.fillRect(x, line + y * (h - line), 3 + y * 24, 1.6);
         }

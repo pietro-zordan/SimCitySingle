@@ -35,23 +35,19 @@ final class DayNightView
         }
     }
 
-    private static final Lighting NIGHT = new Lighting(Color.web("#071331"), Color.web("#253e79"),
-            Color.web("#966da0"), Color.web("#051234", 0.48), Color.web("#9de4fc"),
+    private static final Lighting NIGHT = new Lighting(Color.web("#08152e"), Color.web("#172d50"),
+            Color.web("#39516d"), Color.web("#07172f", 0.48), Color.web("#9de4fc"),
             Color.web("#101f3c"), 1, 0, 1);
-    private static final Lighting DAWN = new Lighting(Color.web("#647ac0"), Color.web("#eea6ae"),
-            Color.web("#ffe7a7"), Color.web("#f69085", 0.15), Color.web("#ffdda1"),
+    private static final Lighting DAWN = new Lighting(Color.web("#698fbd"), Color.web("#e7b5af"),
+            Color.web("#ffdfa4"), Color.web("#f5b88a", 0.12), Color.web("#ffdda1"),
             Color.web("#3f3552"), 0.35, 0.55, 0);
-    private static final Lighting DAY = new Lighting(Color.web("#3488cc"), Color.web("#8edaf4"),
-            Color.web("#ffedc4"), Color.web("#fff7d4", 0), Color.web("#7af4d1"),
+    private static final Lighting DAY = new Lighting(Color.web("#3586c9"), Color.web("#8bcdf0"),
+            Color.web("#d9edf5"), Color.web("#ffffff", 0), Color.web("#7af4d1"),
             Color.web("#103953"), 0, 1, 0);
-    private static final Lighting SUNSET = new Lighting(Color.web("#564081"), Color.web("#fa7568"),
-            Color.web("#ffcb68"), Color.web("#e05225", 0.22), Color.web("#ffc273"),
+    private static final Lighting SUNSET = new Lighting(Color.web("#46567f"), Color.web("#e78b72"),
+            Color.web("#ffc078"), Color.web("#d96d3c", 0.19), Color.web("#ffc273"),
             Color.web("#432f49"), 0.48, 0.63, 0);
 
-    // Frazioni del ciclo, indipendenti dalla durata della prova.
-    private static final double[] TIMES = {0, DayCycle.DAWN, DayCycle.DAY, DayCycle.LATE_DAY,
-            DayCycle.SUNSET, DayCycle.NIGHT, 1};
-    private static final Lighting[] FRAMES = {NIGHT, DAWN, DAY, DAY, SUNSET, NIGHT, NIGHT};
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
     private final SkylineView skyline = new SkylineView();
@@ -167,32 +163,36 @@ final class DayNightView
         }
         double night = base.lights();
         Lighting winter = new Lighting(
-                Color.web("#7da7c3").interpolate(Color.web("#182e51"), night),
-                Color.web("#b8d7e8").interpolate(Color.web("#536e97"), night),
-                Color.web("#f5fbff").interpolate(Color.web("#a2bfdc"), night),
-                Color.web("#ceeaff", 0.12).interpolate(Color.web("#163660", 0.25), night),
-                Color.web("#c8efff"), Color.web("#24405c"), 0.30 + 0.70 * night,
+                base.top().interpolate(Color.web("#9ab6cb").interpolate(Color.web("#182e51"), night), 0.55),
+                base.sky().interpolate(Color.web("#bed3e0").interpolate(Color.web("#536e97"), night), 0.45),
+                base.horizon().interpolate(Color.web("#e4eef5").interpolate(Color.web("#7794b7"), night), 0.35),
+                base.tint().interpolate(Color.web("#ceeaff", 0.10).interpolate(Color.web("#163660", 0.45), night), 0.4),
+                base.accent(), base.panel(), base.lights(),
                 base.sun() * 0.55, base.moon() * 0.66);
         return base.mix(winter, amount);
     }
 
     static Lighting lightingAt(double seconds)
     {
-        double time = seconds / CYCLE_SECONDS;
-        time -= Math.floor(time);
-        for (int i = 1; i < TIMES.length; i++)
+        DayCycle.Blend blend = DayCycle.blend(seconds, CYCLE_SECONDS);
+        Lighting from = palette(blend.from());
+        Lighting to = palette(blend.to());
+        if (from == to)
         {
-            if (time <= TIMES[i])
-            {
-                if (FRAMES[i] == FRAMES[i - 1])
-                {
-                    return FRAMES[i];
-                }
-                double p = (time - TIMES[i - 1]) / (TIMES[i] - TIMES[i - 1]);
-                return FRAMES[i - 1].mix(FRAMES[i], p * p * (3 - 2 * p));
-            }
+            return from;
         }
-        return NIGHT;
+        return from.mix(to, blend.progress());
+    }
+
+    private static Lighting palette(DayCycle.Phase phase)
+    {
+        switch (phase)
+        {
+            case DAWN: return DAWN;
+            case DAY: return DAY;
+            case DUSK: return SUNSET;
+            default: return NIGHT;
+        }
     }
 
     private void apply(Lighting frame)

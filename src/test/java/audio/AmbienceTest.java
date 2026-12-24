@@ -1,6 +1,7 @@
 package audio;
 
 import org.junit.jupiter.api.Test;
+import util.DayCycle;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,41 +23,40 @@ class AmbienceTest
     @Test
     void fiveMinuteCycleSwitchesWithTheSky()
     {
-        double[] changes = {15, 46.5, 171, 211.5};
-        Ambience[] phases = Ambience.values();
-        for (int i = 0; i < phases.length; i++)
+        for (double offset : new double[]{0, 300})
         {
-            Ambience before = phases[(i + 3) % 4];
-            Ambience after = phases[i];
-            for (double offset : new double[]{0, 300})
-            {
-                double time = changes[i] + offset;
-                assertEquals(1, before.gain(time - 1.1, 300), 1e-9);
-                assertEquals(before.gain(time, 300), after.gain(time, 300), 1e-9);
-                assertEquals(1, after.gain(time + 1.1, 300), 1e-9);
-            }
+            assertEquals(1, Ambience.NIGHT.gain(offset, 300), 1e-9);
+            assertEquals(1, Ambience.DAWN.gain(offset + DayCycle.DAWN * 300, 300), 1e-9);
+            assertEquals(1, Ambience.DAY.gain(offset + DayCycle.DAY * 300, 300), 1e-9);
+            assertEquals(1, Ambience.DAY.gain(offset + DayCycle.LATE_DAY * 300, 300), 1e-9);
+            assertEquals(1, Ambience.DUSK.gain(offset + DayCycle.SUNSET * 300, 300), 1e-9);
+            assertEquals(1, Ambience.NIGHT.gain(offset + DayCycle.NIGHT * 300, 300), 1e-9);
+            double sunrise = offset + (DayCycle.DAWN_START + DayCycle.DAWN) * 150;
+            assertEquals(0.5, Ambience.NIGHT.gain(sunrise, 300), 1e-9);
+            assertEquals(0.5, Ambience.DAWN.gain(sunrise, 300), 1e-9);
         }
     }
 
     @Test
     void crossfadesWithoutGapsAcrossTwoDays()
     {
-        for (int i = 0; i <= 12000; i++)
+        for (int i = 0; i <= 60000; i++)
         {
-            double power = 0;
+            double total = 0;
             int active = 0;
             for (Ambience phase : Ambience.values())
             {
-                double gain = phase.gain(i / 100.0, 60);
+                double gain = phase.gain(i / 100.0, 300);
                 assertTrue(gain >= 0 && gain <= 1);
                 if (gain > 0)
                 {
                     active++;
                 }
-                power += gain * gain;
+                total += gain;
+                assertEquals(DayCycle.blend(i / 100.0, 300).weight(DayCycle.Phase.valueOf(phase.name())), gain, 1e-10);
             }
             assertTrue(active <= 2);
-            assertEquals(1, power, 1e-10);
+            assertEquals(1, total, 1e-10);
         }
     }
 

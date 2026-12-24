@@ -22,6 +22,7 @@ final class SeaView extends Canvas
             Color.web("#26d0e2"), Color.web("#8ef4ec"), FOAM
     };
     private final ScrollPane map;
+    private final SeaJump jump = new SeaJump(getGraphicsContext2D());
     private final AnimationTimer timer = new AnimationTimer()
     {
         private long startTime;
@@ -106,6 +107,10 @@ final class SeaView extends Canvas
         g.fillRoundRect(0, 0, w, h, 22, 22);
         drawCoast(g, w, h, seconds);
         drawWaves(g, w, h, seconds);
+        if (seconds >= 0.65)
+        {
+            jump.draw(seconds - 0.65, w, h, SHORE);
+        }
 
         g.setStroke(INK);
         g.setLineWidth(4);

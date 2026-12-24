@@ -1,41 +1,39 @@
 package GUI;
 
+import java.util.Random;
+
 import javafx.animation.AnimationTimer;
+import javafx.geometry.Bounds;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Button;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
 
-import java.util.Random;
-
-// Cornice temporanea della mappa. Il tempo dei salti è indipendente dai tick della città.
-final class SeaView extends Canvas
+// Scena a tutta finestra. Usa la stessa città della partita e lascia il turno al giocatore.
+final class SeaView extends Pane
 {
     private static final int FIRST_TICK = 20;
     private static final int TICKS = 10;
-    private static final double SHORE = 80;
     private static final Color INK = Color.web("#083453");
     private static final Color FOAM = Color.web("#e1ffff");
     private static final Color[] WATER = {
             Color.web("#1166ae"), Color.web("#1388c7"), Color.web("#19aedd"),
             Color.web("#26d0e2"), Color.web("#8ef4ec"), FOAM
     };
-    private final ScrollPane map;
-    private final SeaJump jump = new SeaJump(getGraphicsContext2D());
+    private final StackPane normalView;
+    private final MapViewport viewport;
+    private final StackPane island = new StackPane();
+    private final Canvas ocean = new Canvas();
+    private final Button next = new Button("Next Tick");
+    private final SeaJump jump = new SeaJump(ocean.getGraphicsContext2D());
+    private long startTime;
+    private double seconds;
+
     private final AnimationTimer timer = new AnimationTimer()
     {
-        private long startTime;
-        private long lastFrame;
-
-        @Override
-        public void start()
-        {
-            startTime = 0;
-            lastFrame = 0;
-            super.start();
-        }
-
         @Override
         public void handle(long now)
         {
@@ -43,24 +41,30 @@ final class SeaView extends Canvas
             {
                 startTime = now;
             }
-            if (now - lastFrame >= 30_000_000)
-            {
-                lastFrame = now;
-                draw((now - startTime) / 1_000_000_000.0);
-            }
+            seconds = (now - startTime) / 1_000_000_000.0;
+            draw(seconds);
         }
     };
 
-    SeaView(ScrollPane map)
+    SeaView(StackPane normalView, MapViewport viewport, Button nextTurn)
     {
-        this.map = map;
-        setManaged(false);
-        setMouseTransparent(true);
+        this.normalView = normalView;
+        this.viewport = viewport;
         setVisible(false);
-        layoutXProperty().bind(map.layoutXProperty());
-        layoutYProperty().bind(map.layoutYProperty());
-        widthProperty().bind(map.widthProperty());
-        heightProperty().bind(map.heightProperty());
+        setManaged(false);
+        setMinSize(0, 0);
+        setPrefSize(0, 0);
+        setStyle("-fx-background-color: #1166ae;");
+        island.setMouseTransparent(true);
+        island.setStyle("-fx-background-color: white;");
+        next.setFocusTraversable(false);
+        next.setStyle("-fx-background-color: #062d50, #85cce1, #f3fcff; -fx-background-radius: 22, 19, 17;"
+                + "-fx-background-insets: 0, 3 3 4 3, 3 3 8 3; -fx-font-size: 15px; -fx-font-weight: bold;"
+                + "-fx-text-fill: #083453; -fx-padding: 0 0 4 0; -fx-cursor: hand;");
+        next.translateYProperty().bind(javafx.beans.binding.Bindings.when(next.pressedProperty()).then(3).otherwise(0));
+        next.disableProperty().bind(nextTurn.disabledProperty());
+        next.setOnAction(event -> nextTurn.fire());
+        getChildren().addAll(ocean, island, next);
     }
 
     static boolean isVisibleAt(int tick)
@@ -68,75 +72,96 @@ final class SeaView extends Canvas
         return tick >= FIRST_TICK && tick < FIRST_TICK + TICKS;
     }
 
-    // I refresh intermedi e i clic ripetuti non riavviano il salto.
+    // Il passaggio da un tick al successivo non interrompe il volo.
     void setActive(boolean active)
     {
         if (active == isVisible())
         {
             return;
         }
+        normalView.setVisible(!active);
+        setManaged(active);
         setVisible(active);
         if (active)
         {
+            viewport.moveToSea(island);
+            seconds = 0;
+            startTime = 0;
+            requestLayout();
             timer.start();
         }
         else
         {
             timer.stop();
-            map.setScaleX(1);
-            map.setScaleY(1);
+            viewport.restoreFromSea(island);
         }
     }
 
-    // Riduce la sola rappresentazione della città e lascia intatte le coordinate delle celle.
-    void draw(double seconds)
+    // Centra anche una città già espansa. La scala di gioco resta memorizzata nel viewport.
+    @Override
+    protected void layoutChildren()
     {
         double w = getWidth();
         double h = getHeight();
-        if (w < 2 * SHORE || h < 2 * SHORE)
+        ocean.setWidth(w);
+        ocean.setHeight(h);
+        double size = Math.floor(Math.min(720, Math.min(w * 0.56, h * 0.62)));
+        double original = island.prefWidth(-1);
+        if (original <= 0 || size <= 0)
         {
             return;
         }
-        double t = Math.min(1, seconds / 0.65);
-        double margin = SHORE * t * t * (3 - 2 * t);
-        map.setScaleX(1 - 2 * margin / w);
-        map.setScaleY(1 - 2 * margin / h);
-        GraphicsContext g = getGraphicsContext2D();
-        g.setLineCap(StrokeLineCap.ROUND);
-        g.setFill(WATER[0]);
-        g.fillRoundRect(0, 0, w, h, 22, 22);
-        drawCoast(g, w, h, seconds);
-        drawWaves(g, w, h, seconds);
-        if (seconds >= 0.65)
-        {
-            jump.draw(seconds - 0.65, w, h, SHORE);
-        }
-
-        g.setStroke(INK);
-        g.setLineWidth(4);
-        g.strokeRoundRect(2, 2, w - 4, h - 4, 20, 20);
-        g.setLineWidth(6);
-        g.strokeRect(SHORE, SHORE, w - 2 * SHORE, h - 2 * SHORE);
+        island.resizeRelocate((w - original) / 2, h * 0.47 - original / 2, original, original);
+        island.setScaleX(size / original);
+        island.setScaleY(size / original);
+        double buttonWidth = Math.min(148, w * 0.48);
+        double buttonHeight = Math.min(46, h * 0.14);
+        next.resizeRelocate((w - buttonWidth) / 2, h * 0.91 - buttonHeight / 2, buttonWidth, buttonHeight);
+        draw(seconds);
     }
 
-    // Fasce irregolari sempre più chiare fino alla schiuma sulla riva.
-    private void drawCoast(GraphicsContext g, double w, double h, double time)
+    void draw(double time)
     {
+        double w = ocean.getWidth();
+        double h = ocean.getHeight();
+        Bounds coast = island.localToParent(island.getLayoutBounds());
+        if (w <= 0 || h <= 0 || coast.getWidth() <= 0)
+        {
+            return;
+        }
+        GraphicsContext g = ocean.getGraphicsContext2D();
+        g.setLineCap(StrokeLineCap.ROUND);
+        g.setFill(WATER[0]);
+        g.fillRect(0, 0, w, h);
+        drawCoast(g, coast, time);
+        drawWaves(g, w, h, coast, time);
+        g.setStroke(INK);
+        g.setLineWidth(7);
+        g.strokeRect(coast.getMinX(), coast.getMinY(), coast.getWidth(), coast.getHeight());
+        jump.draw(time, w, h, coast);
+    }
+
+    // La schiuma segue i quattro lati della città, anche ridimensionando la finestra.
+    private void drawCoast(GraphicsContext g, Bounds coast, double time)
+    {
+        double width = coast.getWidth();
         for (int band = 1; band < WATER.length; band++)
         {
-            double inset = 14 * band;
-            g.setFill(WATER[band]);
+            double distance = (6 - band) * Math.min(30, width / 24.0);
+            double length = width + 2 * distance;
+            int crests = Math.max(4, (int) (length / (58 - band * 6)));
             g.save();
+            g.translate(coast.getMinX() - distance, coast.getMinY() - distance);
+            g.setFill(WATER[band]);
             g.beginPath();
-            g.moveTo(inset, inset);
+            g.moveTo(0, 0);
             for (int side = 0; side < 4; side++)
             {
-                double length = side % 2 == 0 ? w : h;
-                for (double x = inset; x < length - inset; x += 24)
+                for (int i = 0; i < crests; i++)
                 {
-                    double next = Math.min(length - inset, x + 24);
-                    double swell = 6 * Math.sin(time * 1.7 + x * 0.038 + side + band);
-                    g.quadraticCurveTo((x + next) / 2, inset - 7 + swell, next, inset);
+                    double step = length / crests;
+                    double wave = Math.sin(time * 1.8 + i * 0.96 + side + band);
+                    g.quadraticCurveTo((i + 0.5) * step, -step * (0.36 + 0.21 * wave), (i + 1) * step, 0);
                 }
                 g.translate(length, 0);
                 g.rotate(90);
@@ -147,31 +172,31 @@ final class SeaView extends Canvas
         }
     }
 
-    // Il seme fisso mantiene le singole creste nella stessa zona tra un fotogramma e l'altro.
-    private void drawWaves(GraphicsContext g, double w, double h, double time)
+    // Il seme fisso evita che le creste cambino posto tra un fotogramma e l'altro.
+    private void drawWaves(GraphicsContext g, double w, double h, Bounds coast, double time)
     {
         Random texture = new Random(317);
-        for (int i = 0; i < 520; i++)
+        int count = (int) Math.min(1450, w * h / 1320);
+        for (int i = 0; i < count; i++)
         {
-            double x = 14 + (w - 28) * texture.nextDouble();
-            double y = 10 + (h - 20) * texture.nextDouble();
-            double edge = Math.min(Math.min(x, w - x), Math.min(y, h - y));
-            if (edge > SHORE - 5)
+            double x = w * texture.nextDouble();
+            double y = h * texture.nextDouble();
+            if (coast.contains(x, y))
             {
                 continue;
             }
-            double phase = time * 2 + i;
-            x += 3 * Math.sin(phase);
-            y += 1.6 * Math.cos(phase);
-            double size = 1 + Math.sin(phase) * 0.3;
+            double phase = time * 1.8 + i;
+            x += 5 * Math.sin(phase);
+            y += 2.4 * Math.cos(phase);
+            double size = 1 + Math.sin(phase) * 0.28;
             if (i % 5 == 0)
             {
-                g.setStroke(i % 10 == 0 ? FOAM : WATER[4]);
-                g.setLineWidth(2);
+                g.setStroke(i % 10 == 0 ? FOAM : WATER[3]);
+                g.setLineWidth(2.4);
                 g.beginPath();
-                g.moveTo(x - 9 * size, y);
-                g.quadraticCurveTo(x - 5 * size, y + 4, x, y - 1);
-                g.quadraticCurveTo(x + 5 * size, y + 4, x + 9 * size, y);
+                g.moveTo(x - 11 * size, y);
+                g.quadraticCurveTo(x - 5 * size, y + 5, x, y - 1);
+                g.quadraticCurveTo(x + 5 * size, y + 5, x + 11 * size, y);
                 g.stroke();
             }
             else if (i % 7 == 0)
@@ -180,11 +205,19 @@ final class SeaView extends Canvas
                 g.fillOval(x, y, 3 * size, 3 * size);
                 g.fillOval(x + 5, y - 2, 1.7, 1.7);
             }
+            else if (i % 13 == 0)
+            {
+                g.setStroke(FOAM);
+                g.setLineWidth(1.7);
+                double ray = 4 * (1 + Math.sin(phase));
+                g.strokeLine(x - ray * 0.5, y, x + ray * 0.5, y);
+                g.strokeLine(x, y - ray, x, y + ray);
+            }
             else
             {
-                g.setStroke(i % 2 == 0 ? WATER[4] : WATER[0]);
-                g.setLineWidth(1.6);
-                g.strokeLine(x - 4 * size, y, x + 4 * size, y);
+                g.setStroke(i % 2 == 0 ? WATER[2] : WATER[1]);
+                g.setLineWidth(2.2);
+                g.strokeLine(x - 7 * size, y, x + 7 * size, y);
             }
         }
     }

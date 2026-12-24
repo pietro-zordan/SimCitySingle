@@ -54,7 +54,7 @@ public final class GameView implements GameObserver
     private final Runnable achievementSaveAction;
     private final String saveFilePath;
     private final GridView gridView;
-    private MapViewport mapViewport;
+    private SeaView sea;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -578,7 +578,7 @@ public final class GameView implements GameObserver
         rightPanel.setMaxWidth(220);
 
         // ---------- GRIGLIA CENTRATA ----------
-        mapViewport = new MapViewport(gridView.getView(),
+        MapViewport mapViewport = new MapViewport(gridView.getView(),
                 gridView.getGridVisualWidth(), gridView.getGridVisualHeight(), controller.getNumberOfRows() > 20
                 || controller.getNumberOfColumns() > 20);
 
@@ -655,7 +655,8 @@ public final class GameView implements GameObserver
 
         StackPane.setAlignment(gameOverView.getView(), Pos.CENTER);
 
-        Scene gameScene = new Scene(rootWithToast, 1400, 900);
+        sea = new SeaView(rootWithToast, mapViewport, nextTurnButton);
+        Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
         return gameScene;
     }
@@ -1141,7 +1142,7 @@ public final class GameView implements GameObserver
         statusView.updateBudget();
         statusView.updateStatistics();
         statusView.updateTick();
-        mapViewport.updateSea(controller.getCurrentTick(), controller.isGameOver());
+        sea.setActive(!controller.isGameOver() && SeaView.isVisibleAt(controller.getCurrentTick()));
 
         constructionToolbarView.refreshCosts();
 
@@ -1282,7 +1283,7 @@ public final class GameView implements GameObserver
         refreshDemolitionButton();
 
         statusView.updateTick();
-        mapViewport.updateSea(controller.getCurrentTick(), controller.isGameOver());
+        sea.setActive(!controller.isGameOver() && SeaView.isVisibleAt(controller.getCurrentTick()));
         statusView.updateEventBanner();
         raEyeView.refresh(controller.getFreemasonryChoice());
 
@@ -1384,7 +1385,7 @@ public final class GameView implements GameObserver
         achievementNotificationView.stop();
         mailboxView.stop();
         ufoEncounterView.stop();
-        mapViewport.stopSea();
+        sea.setActive(false);
         eventAnimationView.stop();
         gridView.stop();
         invitationView.stop();

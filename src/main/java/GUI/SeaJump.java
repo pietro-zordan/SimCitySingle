@@ -1,24 +1,25 @@
 package GUI;
 
+import javafx.geometry.Bounds;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
 import java.util.Random;
 
-// Un salto comprende l'avviso sotto la superficie, il volo e le onde del tuffo.
+// Un salto comprende la scia sommersa, la spinta, la fase in aria e il tuffo.
 final class SeaJump
 {
-    private static final double INTERVAL = 3.1;
+    private static final double INTERVAL = 3.35;
     private static final Color FOAM = Color.web("#f5ffff");
     private static final Color SPRAY = Color.web("#6af2fc");
     private static final Color BLUE = Color.web("#095388");
-    private static final Color SHADOW = Color.rgb(3, 43, 82, 0.46);
     private final Random random = new Random();
     private final GraphicsContext g;
     private final SeaMonster monster;
     private int cycle = -1;
-    private int side = -1;
+    private int side;
     private double position;
+    private double heightFactor;
     private int direction;
 
     SeaJump(GraphicsContext graphics)
@@ -27,147 +28,195 @@ final class SeaJump
         monster = new SeaMonster(graphics);
     }
 
-    // Sceglie un nuovo tratto di mare solo tra due salti, mai durante il volo.
-    void draw(double seconds, double width, double height, double shore)
+    // Il primo salto sfrutta uno dei due lati larghi. Poi cambia lato a ogni tuffo.
+    private void chooseJump(int current)
+    {
+        if (cycle < 0)
+        {
+            side = 2 + random.nextInt(2);
+        }
+        else
+        {
+            side = (side + 1 + random.nextInt(3)) % 4;
+        }
+        cycle = current;
+        position = random.nextDouble();
+        heightFactor = 0.82 + 0.18 * random.nextDouble();
+        direction = random.nextBoolean() ? 1 : -1;
+    }
+
+    // Le distanze sono espresse nelle stesse coordinate del disegno (240 x 140).
+    // Ridimensionare la finestra modifica la scala senza ricominciare il salto.
+    void draw(double seconds, double width, double height, Bounds coast)
     {
         int current = (int) (seconds / INTERVAL);
         if (cycle != current)
         {
-            cycle = current;
-            int previous = side;
-            do
-            {
-                side = random.nextInt(4);
-            }
-            while (side == previous);
-            position = random.nextDouble();
-            direction = random.nextBoolean() ? 1 : -1;
+            chooseJump(current);
         }
-
-        boolean horizontal = side < 2;
-        double x = 132 + position * (width - 264);
-        double y = 172 + position * (height - 216);
-        double travel = 3;
-        double rise = 136;
-        double scale = 0.275;
-        if (horizontal)
+        double x;
+        double y;
+        double size;
+        double travel;
+        double rise;
+        if (side >= 2)
         {
-            y = shore - 8;
-            if (side == 1)
-            {
-                y += height - shore;
-            }
-            travel = 148;
-            rise = 81;
-            scale = 0.435;
+            double channel = coast.getMinX();
+            size = Math.min(channel / 438, height / 435);
+            x = side == 2 ? channel / 2 : width - channel / 2;
+            rise = 192 * heightFactor;
+            travel = 238;
+            double top = (rise + 112) * size;
+            y = top + position * (height - top - 48 * size);
         }
         else
         {
-            x = shore / 2;
-            if (side == 3)
+            // In basso il volo resta da un solo lato del pulsante.
+            boolean bottom = side == 1;
+            double channel = bottom ? height - coast.getMaxY() : coast.getMinY();
+            double span = bottom ? width / 2 - Math.min(87, width * 0.26) : width;
+            size = Math.min(channel / 240, span / 620);
+            double clearance = 294 * size;
+            x = clearance + position * (span - 2 * clearance);
+            if (bottom && position > 0.5)
             {
                 x = width - x;
             }
+            y = (bottom ? height : channel) - 30 * size;
+            travel = 420;
+            rise = 112 * heightFactor;
         }
 
         g.save();
         g.translate(x, y);
-        g.scale(direction, 1);
-        animate(seconds - cycle * INTERVAL, travel, rise, scale, horizontal);
+        g.scale(direction * size, size);
+        animate(seconds - cycle * INTERVAL, travel, rise);
         g.restore();
     }
 
-    // La parabola prosegue sotto il pelo dell'acqua. Il ritaglio fa emergere prima la testa.
-    private void animate(double time, double travel, double rise, double scale, boolean horizontal)
+    // La pendenza della parabola orienta il muso. La prospettiva avvicina il mostro a metà volo.
+    private void animate(double time, double travel, double rise)
     {
-        double phase = (time - 0.38) / 1.8;
+        double phase = (time - 0.46) / 1.94;
         double x = (phase - 0.5) * travel;
-        double depth = 112 * scale;
-        double y = depth - 4 * rise * phase * (1 - phase);
-        double entry = -0.36 * travel;
-        double landing = 0.32 * travel;
-        // Nei salti più alti lungo i lati verticali il mostro tocca l'acqua più tardi.
-        double impactTime = horizontal ? 1.60 : 1.99;
+        double y = 132 - 4 * (rise + 132) * phase * (1 - phase);
+        double takeoff = -0.37 * travel;
+        double landing = 0.35 * travel + 16;
+        double contact = 0.5 + 0.5 * Math.sqrt((rise - 81) / (rise + 132));
+        double impactTime = 0.46 + 1.94 * contact;
 
-        if (time < 0.76)
+        shadow(x, y, rise, phase);
+        if (time < 0.94)
         {
-            bubbles(entry, time);
+            bubbles(takeoff, time);
         }
-        if (phase >= 0 && phase <= 1)
+        if (phase > 0 && phase < 1)
         {
+            double pitch = Math.toDegrees(Math.atan(4 * (rise + 132) * (2 * phase - 1) / travel));
+            double scale = 0.79 + 0.28 * Math.sin(Math.PI * phase);
             g.save();
-            g.setGlobalAlpha(Math.min(1, Math.min(phase, 1 - phase) * 9));
-            g.setFill(SHADOW);
-            g.fillOval(x - 80 * scale, -4, 160 * scale, 8);
-            g.setGlobalAlpha(1);
             g.beginPath();
-            g.rect(-160, -200, 320, 200);
+            g.rect(-420, -380, 840, 380);
             g.clip();
             g.translate(x, y);
-            g.rotate(76 * (phase - 0.5));
+            g.rotate(0.78 * pitch);
             g.scale(scale, scale);
             monster.draw(phase);
             g.restore();
         }
-        splash(entry, time - 0.42, 0.78);
-        splash(landing, time - impactTime, 1);
+        splash(takeoff, time - 0.55, 0.84);
+        splash(landing, time - impactTime, 1.16);
+    }
+
+    // L'ombra si restringe e si schiarisce man mano che aumenta la distanza dall'acqua.
+    private void shadow(double x, double y, double rise, double phase)
+    {
+        double altitude = Math.max(0, -y / rise);
+        double opacity = Math.max(0, Math.min(1, Math.min(phase + 0.23, 1.22 - phase) * 4));
+        double radius = 73 - 27 * altitude;
+        g.save();
+        g.translate(x + 13 * altitude, 0);
+        g.setFill(Color.rgb(3, 43, 82, 0.48 * opacity * (1 - 0.47 * altitude)));
+        g.fillOval(-radius, -9, 2 * radius, 18);
+        g.fillOval(-0.74 * radius, -5, 1.48 * radius, 11);
+        g.setStroke(Color.rgb(106, 242, 252, 0.7 * opacity));
+        g.setLineWidth(1.7);
+        g.strokeLine(-radius, 3, -radius * 0.42, 3);
+        g.strokeLine(radius * 0.28, -2, radius * 0.86, -2);
+        g.restore();
     }
 
     private void bubbles(double x, double time)
     {
         g.setStroke(FOAM);
-        g.setLineWidth(1.6);
-        for (int i = 0; i < 7; i++)
+        g.setLineWidth(2.2);
+        for (int i = 0; i < 12; i++)
         {
-            double t = (time - i * 0.055) / 0.43;
+            double t = (time - i * 0.041) / 0.48;
             if (t >= 0 && t <= 1)
             {
-                double size = 2 + 5 * t;
-                g.strokeOval(x + 13 * Math.sin(i * 4 + t), 2 - t * (8 + i * 2), size, size);
+                double size = 3 + 6 * t;
+                g.strokeOval(x + 24 * Math.sin(i * 4 + t), 4 - t * (8 + i * 3), size, size);
             }
         }
     }
 
-    // Le gocce ricadono mentre i due anelli si allargano e si dissolvono.
+    // Due onde concentriche e gocce con velocità e tempi di caduta diversi.
     private void splash(double x, double elapsed, double size)
     {
-        if (elapsed < 0 || elapsed > 1.15)
+        if (elapsed < 0 || elapsed > 1.26)
         {
             return;
         }
         g.save();
         g.translate(x, 0);
         g.scale(size, size);
-        g.setGlobalAlpha(1 - elapsed / 1.15);
+        double alpha = Math.min(1, (1.26 - elapsed) * 1.25);
+        Color foam = FOAM.deriveColor(0, 1, 1, alpha);
         for (int i = 0; i < 2; i++)
         {
-            double radius = 8 + 22 * elapsed + i * 6;
-            g.setLineWidth(2);
-            g.setStroke(BLUE);
-            g.strokeOval(-radius, -radius * 0.14 + 1, 2 * radius, radius * 0.28);
-            g.setStroke(FOAM);
-            g.strokeOval(-radius, -radius * 0.14, 2 * radius, radius * 0.28);
+            double radius = 12 + 48 * elapsed + i * 14;
+            g.setLineWidth(3.2);
+            g.setStroke(BLUE.deriveColor(0, 1, 1, alpha));
+            g.strokeOval(-radius, -radius * 0.16 + 2, 2 * radius, radius * 0.32);
+            g.setStroke(foam);
+            g.strokeOval(-radius, -radius * 0.16, 2 * radius, radius * 0.32);
+        }
+
+        for (int i = -8; i <= 8; i++)
+        {
+            double t = elapsed / (0.72 + 0.17 * Math.cos(i * 3.2));
+            if (t > 1)
+            {
+                continue;
+            }
+            double dx = i * (3 + 8 * t) + 8 * t * Math.sin(i);
+            double dy = -(52 + 29 * Math.cos(8 * i)) * 4 * t * (1 - t);
+            g.setStroke(foam);
+            g.setLineWidth(3 + 1.6 * Math.sin(i * 5));
+            g.strokeLine(dx, dy, dx + i * 0.5, dy + 12 * (2 * t - 1));
+            if (i % 3 == 0)
+            {
+                g.setFill(foam);
+                g.fillOval(dx - 3, dy - 4, 6, 6);
+            }
         }
 
         double t = elapsed / 0.68;
-        if (t <= 1)
+        if (t > 0 && t < 1)
         {
-            double arc = 4 * t * (1 - t);
-            for (int i = -5; i <= 5; i++)
-            {
-                double dx = i * (2 + 5 * t);
-                double dy = -(18 + 13 * Math.cos(8 * i)) * arc;
-                g.setFill(FOAM);
-                g.fillOval(dx - 1.7, dy - 4, 3.4, 5);
-            }
-            g.scale(0.52 + t * 0.54, arc);
+            g.scale(0.85 + t * 1.3, 6 * t * (1 - t));
             g.beginPath();
-            g.appendSVGPath("M-28 0 Q-21 -2 -32 -16 Q-26 -18 -16 -9 Q-25 -37 -15 -25 Q-6 -4 0 -12 Q9 -4 15 -23 Q24 -33 17 -8 Q28 -19 32 -14 Q24 -10 28 0 Q0 8 -28 0 Z");
+            g.appendSVGPath("M-45 0 Q-28 -7 -50 -23 Q-42 -29 -23 -12 Q-39 -43 -24 -34 Q-6 -4 0 -12 Q8 -8 10 -24 Q17 -28 18 -15 C26 -25 28 -47 36 -39 Q41 -37 28 -11 Q42 -25 48 -18 Q32 -8 42 0 Q0 12 -45 0 Z");
             g.setFill(SPRAY);
             g.fill();
-            g.setStroke(FOAM);
+            g.setStroke(foam);
             g.setLineWidth(3);
             g.stroke();
+            g.beginPath();
+            g.appendSVGPath("M-34 -2 Q-15 0 -26 -16 Q-12 -7 -9 -6 L-9 -11 Q-2 0 7 -9 Q22 -2 31 -20 Q24 -4 34 -3 Q-4 9 -34 -2 Z");
+            g.setFill(foam);
+            g.fill();
         }
         g.restore();
     }

@@ -44,11 +44,12 @@ public final class MapViewport
     private final StackPane mapHolder;
     private final ScrollPane scrollPane;
     private final StackPane viewportLayer;
-    private final SeaView sea;
+    private final Node mapContent;
     private final StackPane eventOverlay;
     private final Label zoomLabel = new Label();
     private final VBox view;
     private final HBox zoomControls;
+    private boolean fitAfterSea;
     private boolean expanded;
     private double zoom = 1.0;
     private Timeline zoomAnimation;
@@ -62,6 +63,7 @@ public final class MapViewport
         }
 
         this.expanded = expanded;
+        this.mapContent = mapContent;
         zoomPane = new StackPane(mapContent);
         zoomGroup = new Group(zoomPane);
         mapHolder = new StackPane(zoomGroup);
@@ -124,8 +126,6 @@ public final class MapViewport
         eventOverlay.setClip(overlayClip);
 
         viewportLayer = new StackPane(scrollPane, eventOverlay);
-        sea = new SeaView(scrollPane);
-        viewportLayer.getChildren().add(0, sea);
         viewportLayer.setAlignment(Pos.CENTER);
 
         Button zoomOutButton = new Button("-");
@@ -170,7 +170,7 @@ public final class MapViewport
             @Override
             public void handle(ScrollEvent event)
             {
-                if (!MapViewport.this.expanded || event.getDeltaY() == 0)
+                if (mapContent.getParent() != zoomPane || !MapViewport.this.expanded || event.getDeltaY() == 0)
                 {
                     return;
                 }
@@ -236,7 +236,7 @@ public final class MapViewport
             @Override
             public void handle(KeyEvent event)
             {
-                if (!expanded || event.getTarget() instanceof TextInputControl
+                if (mapContent.getParent() != zoomPane || !expanded || event.getTarget() instanceof TextInputControl
                         || event.isAltDown() || event.isControlDown() || event.isMetaDown())
                 {
                     return;
@@ -263,7 +263,7 @@ public final class MapViewport
             @Override
             public void handle(KeyEvent event)
             {
-                if (!expanded || event.getTarget() instanceof TextInputControl
+                if (mapContent.getParent() != zoomPane || !expanded || event.getTarget() instanceof TextInputControl
                         || event.isAltDown() || event.isControlDown() || event.isMetaDown())
                 {
                     return;
@@ -328,6 +328,13 @@ public final class MapViewport
     // Dopo un'espansione riduce dolcemente lo zoom fino a mostrare l'intera nuova griglia e centra la visuale.
     public void animateToFit()
     {
+        // Caricando una 30x30 durante la scena, lo zoomPane è vuoto fino al rientro.
+        if (mapContent.getParent() != zoomPane)
+        {
+            fitAfterSea = true;
+            return;
+        }
+
         if (!expanded)
         {
             expanded = true;
@@ -418,15 +425,24 @@ public final class MapViewport
         });
     }
 
-    // Il mare resta dietro la mappa e fuori dai calcoli di zoom e scorrimento.
-    public void updateSea(int tick, boolean gameOver)
+    // Sposta la griglia e gli effetti insieme, mantenendo lo zoom normale al rientro.
+    void moveToSea(StackPane island)
     {
-        sea.setActive(!gameOver && SeaView.isVisibleAt(tick));
+        zoomPane.getChildren().remove(mapContent);
+        viewportLayer.getChildren().remove(eventOverlay);
+        island.getChildren().addAll(mapContent, eventOverlay);
     }
 
-    public void stopSea()
+    void restoreFromSea(StackPane island)
     {
-        sea.setActive(false);
+        island.getChildren().removeAll(mapContent, eventOverlay);
+        zoomPane.getChildren().add(mapContent);
+        viewportLayer.getChildren().add(eventOverlay);
+        if (fitAfterSea)
+        {
+            fitAfterSea = false;
+            Platform.runLater(this::animateToFit);
+        }
     }
 
     // Restituisce il livello grafico dedicato agli effetti degli eventi.

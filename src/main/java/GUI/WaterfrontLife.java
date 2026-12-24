@@ -15,7 +15,7 @@ final class WaterfrontLife
 {
     enum Scene
     {
-        GULLS(5, 23, 18), PLANE(49, 74, 22), BOAT(105, 127, 37), METEOR(203, 273, 1.65);
+        GULLS(5, 23, 18), PLANE(49, 74, 22), METEOR(203, 273, 1.65);
 
         final double earliest;
         final double latest;
@@ -73,21 +73,14 @@ final class WaterfrontLife
         return null;
     }
 
-    void draw(GraphicsContext g, double w, double h, double seconds, DayNightView.Lighting light,
+    void draw(GraphicsContext g, double w, double h, double seconds,
               double snow, RainWeather.Frame rain)
     {
         Scene scene = sceneAt(seconds);
         if (scene == null) return;
         double clear = 1 - Math.max(snow, rain.clouds());
         double opacity = Math.min(1, Math.min(progress, 1 - progress) * 9);
-        if (scene == Scene.BOAT)
-        {
-            opacity *= 0.6 + 0.4 * clear;
-        }
-        else
-        {
-            opacity *= clear;
-        }
+        opacity *= clear;
         if (opacity <= 0) return;
 
         g.save();
@@ -105,8 +98,7 @@ final class WaterfrontLife
             double y = switch (scene)
             {
                 case GULLS -> h * (0.32 - 0.17 * progress) + 10 * Math.sin(seconds);
-                case PLANE -> h * (0.21 - 0.16 * progress);
-                default -> h * 0.923 + 2.4 * Math.sin(seconds * 2.1);
+                default -> h * (0.21 - 0.16 * progress);
             };
             g.translate(x, y);
             g.scale(direction * scale, scale);
@@ -114,7 +106,6 @@ final class WaterfrontLife
             {
                 case GULLS -> gulls(g, seconds);
                 case PLANE -> plane(g, seconds, Math.atan2(-0.16 * h, w + 180));
-                case BOAT -> boat(g, seconds, light.lights());
                 default -> { }
             }
         }
@@ -176,55 +167,6 @@ final class WaterfrontLife
         {
             g.setFill(Color.WHITE);
             g.fillOval(-9, 8, 3.5, 3.5);
-        }
-    }
-
-    // La scia e il riflesso si spezzano sulle onde, lo scafo oscilla attorno alla linea di galleggiamento.
-    private void boat(GraphicsContext g, double time, double lights)
-    {
-        double opacity = g.getGlobalAlpha();
-        for (int i = 0; i < 20; i++)
-        {
-            double age = (time * 0.56 + i * 0.05) % 1;
-            double spread = (i % 2 == 0 ? -1 : 1) * (1 + age * 10);
-            g.setGlobalAlpha(opacity * (1 - age) * 0.86);
-            g.setFill(FOAM);
-            g.fillOval(-19 - age * 94, spread + Math.sin(i + time * 3), 9 + age * 13, 1.7);
-        }
-        for (int j = 0; j < 11; j++)
-        {
-            g.setFill(j < 3 ? INK : SAIL);
-            g.setGlobalAlpha(opacity * (0.44 - 0.035 * j));
-            double width = 32 - 2.4 * j;
-            g.fillRect(-width / 2 + 3 * Math.sin(time * 3 + j), 4 + j * 2.1, width, 1.4);
-        }
-        g.setGlobalAlpha(opacity);
-        g.rotate(3 * Math.sin(time * 1.85));
-        g.setFill(INK);
-        g.fillPolygon(new double[]{-24, 26, 15, -17}, new double[]{-9, -11, 1, 1}, 4);
-        g.setFill(RED);
-        g.fillPolygon(new double[]{-20, 20, 16, -16}, new double[]{-5, -6, -2, -2}, 4);
-        g.setFill(SAIL);
-        g.fillRoundRect(-21, -11, 44, 3, 2, 2);
-        g.setFill(INK);
-        g.fillRect(-3, -49, 1.8, 39);
-        g.setFill(SAIL);
-        g.beginPath();
-        g.moveTo(-5, -46);
-        g.quadraticCurveTo(-11, -25, -22, -14);
-        g.lineTo(-5, -14);
-        g.closePath();
-        g.fill();
-        g.setFill(SHADOW);
-        g.fillPolygon(new double[]{1, 1, 20}, new double[]{-42, -14, -15}, 3);
-        g.setFill(RED);
-        g.fillPolygon(new double[]{-2, -14, -2}, new double[]{-49, -47 + Math.sin(time * 6), -44}, 3);
-        g.setFill(FOAM);
-        g.fillOval(-20, -1, 37, 2.5);
-        if (lights > 0.15)
-        {
-            g.setFill(GOLD);
-            g.fillOval(-4, -51, 4, 4);
         }
     }
 

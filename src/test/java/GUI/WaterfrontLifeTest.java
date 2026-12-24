@@ -43,7 +43,7 @@ class WaterfrontLifeTest
                 }
                 previous = scene;
             }
-            assertEquals(4, seen.size());
+            assertEquals(3, seen.size());
             assertTrue(emptyFrames > 0.7 * DayCycle.SECONDS / 0.25);
         }
     }
@@ -52,10 +52,11 @@ class WaterfrontLifeTest
     void jumpingAheadAndRedrawingDoNotRestartTheAnimation()
     {
         var life = new WaterfrontLife(111);
-        double time = 3 * DayCycle.SECONDS + 130;
-        assertEquals(WaterfrontLife.Scene.BOAT, life.sceneAt(time));
+        double time = 3 * DayCycle.SECONDS + 49;
+        while (time < 3 * DayCycle.SECONDS + 75 && life.sceneAt(time) == null) time++;
+        assertEquals(WaterfrontLife.Scene.PLANE, life.sceneAt(time));
         assertNull(life.sceneAt(time + 60));
-        assertEquals(WaterfrontLife.Scene.BOAT, life.sceneAt(time));
-        assertEquals(WaterfrontLife.Scene.BOAT, life.sceneAt(time));
+        assertEquals(WaterfrontLife.Scene.PLANE, life.sceneAt(time));
+        assertEquals(WaterfrontLife.Scene.PLANE, life.sceneAt(time));
     }
 }

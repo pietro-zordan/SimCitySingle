@@ -21,6 +21,7 @@ final class SkylineView extends Pane
     private static final Color SUN = Color.web("#fff3ad");
     private static final Color MOON = Color.web("#e7faff");
     private final IslandWater water = new IslandWater();
+    private final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
     private final Canvas disc = new Canvas();
     private final Canvas passing = new Canvas();
     private final GraphicsContext g = passing.getGraphicsContext2D();
@@ -39,7 +40,7 @@ final class SkylineView extends Pane
         setMouseTransparent(true);
         disc.setManaged(false);
         passing.setManaged(false);
-        getChildren().addAll(water, disc, passing);
+        getChildren().addAll(water, disc, boats, passing);
     }
 
     void follow(MapViewport viewport)
@@ -66,6 +67,7 @@ final class SkylineView extends Pane
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
         water.update(w, h, coast, light, seconds);
         drawSky(w, h);
+        boats.draw(w, h, coast, time, lighting.lights(), snow, rain.clouds());
         drawPassages(w, h);
     }
 
@@ -184,21 +186,17 @@ final class SkylineView extends Pane
         passing.setVisible(scene != null || weather);
         if (!passing.isVisible()) return;
 
-        boolean boat = scene == WaterfrontLife.Scene.BOAT;
-        double top = boat && !weather ? Math.floor(h * 0.75) : 0;
-        double height = Math.ceil((boat ? h : h * 0.56) - top);
+        double height = Math.ceil(h * 0.56);
         if (passing.getWidth() != w || passing.getHeight() != height)
         {
             passing.setWidth(w);
             passing.setHeight(height);
         }
-        passing.relocate(0, top);
         g.clearRect(0, 0, w, height);
         g.save();
-        g.translate(0, -top);
         if (rain.clouds() > 0) rainClouds(lighting, w, h, time, rain.clouds());
         if (rain.rainbow() > 0 && lighting.sun() > 0) rainbow(w, h, rain.rainbow() * lighting.sun());
-        if (scene != null) life.draw(g, w, h, time, lighting, snow, rain);
+        if (scene != null) life.draw(g, w, h, time, snow, rain);
         g.restore();
     }
 

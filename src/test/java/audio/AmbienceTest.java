@@ -21,29 +21,38 @@ class AmbienceTest
     }
 
     @Test
-    void fiveMinuteCycleSwitchesWithTheSky()
+    void fiveMinuteCycleSwitchesWithTheSkyWithoutOverlap()
     {
-        for (double offset : new double[]{0, 300})
+        double[] boundaries = {21, 46.5, 171, 211.5};
+        Ambience[] phases = Ambience.values();
+        for (int i = 0; i < phases.length; i++)
         {
-            assertEquals(1, Ambience.NIGHT.gain(offset, 300), 1e-9);
-            assertEquals(1, Ambience.DAWN.gain(offset + DayCycle.DAWN * 300, 300), 1e-9);
-            assertEquals(1, Ambience.DAY.gain(offset + DayCycle.DAY * 300, 300), 1e-9);
-            assertEquals(1, Ambience.DAY.gain(offset + DayCycle.LATE_DAY * 300, 300), 1e-9);
-            assertEquals(1, Ambience.DUSK.gain(offset + DayCycle.SUNSET * 300, 300), 1e-9);
-            assertEquals(1, Ambience.NIGHT.gain(offset + DayCycle.NIGHT * 300, 300), 1e-9);
-            double sunrise = offset + (DayCycle.DAWN_START + DayCycle.DAWN) * 150;
-            assertEquals(0.5, Ambience.NIGHT.gain(sunrise, 300), 1e-9);
-            assertEquals(0.5, Ambience.DAWN.gain(sunrise, 300), 1e-9);
+            Ambience before = phases[(i + 3) % 4];
+            Ambience after = phases[i];
+            for (double offset : new double[]{0, 300})
+            {
+                double time = boundaries[i] + offset;
+                assertEquals(1, before.gain(time - 1, 300), 1e-9);
+                assertEquals(0, after.gain(time - 0.4, 300), 1e-9);
+                assertEquals(0.5, before.gain(time - 0.4, 300), 1e-9);
+                assertEquals(0, before.gain(time, 300), 1e-9);
+                assertEquals(0, after.gain(time, 300), 1e-9);
+                assertEquals(0.5, after.gain(time + 0.4, 300), 1e-9);
+                assertEquals(0, before.gain(time + 0.4, 300), 1e-9);
+                assertEquals(1, after.gain(time + 1, 300), 1e-9);
+            }
         }
     }
 
     @Test
-    void crossfadesWithoutGapsAcrossTwoDays()
+    void neverPlaysTwoPhaseTracksAtOnce()
     {
         for (int i = 0; i <= 60000; i++)
         {
             double total = 0;
             int active = 0;
+            DayCycle.Blend blend = DayCycle.blend(i / 100.0, 300);
+            DayCycle.Phase dominant = blend.progress() < 0.5 ? blend.from() : blend.to();
             for (Ambience phase : Ambience.values())
             {
                 double gain = phase.gain(i / 100.0, 300);
@@ -51,12 +60,12 @@ class AmbienceTest
                 if (gain > 0)
                 {
                     active++;
+                    assertEquals(dominant.name(), phase.name());
                 }
                 total += gain;
-                assertEquals(DayCycle.blend(i / 100.0, 300).weight(DayCycle.Phase.valueOf(phase.name())), gain, 1e-10);
             }
-            assertTrue(active <= 2);
-            assertEquals(1, total, 1e-10);
+            assertTrue(active <= 1);
+            assertTrue(total <= 1);
         }
     }
 

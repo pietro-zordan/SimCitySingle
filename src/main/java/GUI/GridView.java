@@ -801,7 +801,18 @@ public final class GridView
 
         gc.setStroke(border);
         gc.setLineWidth(strokeWidth);
-        gc.strokeRect(strokeWidth / 2, strokeWidth / 2, CELL_SIZE - strokeWidth, CELL_SIZE - strokeWidth);
+        if (road && !crisis && !state.onFire())
+        {
+            double edge = CELL_SIZE - 0.5;
+            if (!north) gc.strokeLine(0.5, 0.5, edge, 0.5);
+            if (!south) gc.strokeLine(0.5, edge, edge, edge);
+            if (!west) gc.strokeLine(0.5, 0.5, 0.5, edge);
+            if (!east) gc.strokeLine(edge, 0.5, edge, edge);
+        }
+        else
+        {
+            gc.strokeRect(strokeWidth / 2, strokeWidth / 2, CELL_SIZE - strokeWidth, CELL_SIZE - strokeWidth);
+        }
 
         if (!empty)
         {

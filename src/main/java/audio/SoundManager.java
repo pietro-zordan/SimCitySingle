@@ -21,7 +21,7 @@ public class SoundManager
     private final AudioClip seaBreach;
     private final AudioClip seaPlunge;
     private boolean atSea;
-    private boolean resumeAmbience;
+    private Ambience activeAmbience;
     private double lastSeaTime;
     private final AudioClip achievementSound;
     private final AudioClip tickAdvanceSound;
@@ -375,13 +375,7 @@ public class SoundManager
     {
         setSnowIntensity(0);
         atSea = true;
-        for (MediaPlayer player : ambience.values())
-        {
-            if (player.getVolume() > 0)
-            {
-                player.pause();
-            }
-        }
+        silenceAmbience();
         seaTheme.play();
     }
 
@@ -391,7 +385,7 @@ public class SoundManager
         seaTheme.stop();
         seaBreach.stop();
         seaPlunge.stop();
-        resumeAmbience = true;
+        // La traccia corretta riparte dal prossimo aggiornamento dell'orologio.
     }
 
     public void playSeaBreach()
@@ -423,7 +417,7 @@ public class SoundManager
         snowIntensity = intensity;
     }
 
-    // Usa il tempo del paesaggio. Avvia e ferma le tracce solo ai confini delle fasi.
+    // Usa il tempo del paesaggio. Al massimo un riproduttore ambientale alla volta.
     public void updateAmbience(double seconds, double period)
     {
         if (atSea)
@@ -431,39 +425,54 @@ public class SoundManager
             lastSeaTime = seconds;
             return;
         }
-        double intro = Math.min(1, (seconds - lastSeaTime) / 0.8);
-        ambience.forEach((phase, player) ->
+
+        Ambience selected = null;
+        double gain = 0;
+        for (Ambience phase : Ambience.values())
         {
-            double volume = intro * phase.volume * phase.gain(seconds, period) * (1 - 0.8 * snowIntensity);
-            double previous = player.getVolume();
-            if (previous == volume && !resumeAmbience)
+            double phaseGain = phase.gain(seconds, period);
+            if (phaseGain > 0)
             {
-                return;
+                selected = phase;
+                gain = phaseGain;
+                break;
             }
+        }
+
+        // Ferma prima la vecchia traccia, anche se il timer ha saltato un fotogramma.
+        if (selected != activeAmbience)
+        {
+            silenceAmbience();
+            activeAmbience = selected;
+        }
+        if (selected != null)
+        {
+            MediaPlayer player = ambience.get(selected);
+            double intro = Math.max(0, Math.min(1, (seconds - lastSeaTime) / 0.8));
+            double volume = intro * selected.volume * gain * (1 - 0.8 * snowIntensity);
             player.setVolume(volume);
-            // Se la fase è cambiata durante i salti, riparte solo quella attuale.
-            if (volume == 0 && previous > 0)
-            {
-                player.stop();
-            }
-            else if (volume > 0 && (previous == 0 || resumeAmbience))
+            if (player.getStatus() != MediaPlayer.Status.PLAYING)
             {
                 player.play();
             }
-        });
-        resumeAmbience = false;
+        }
+    }
+
+    private void silenceAmbience()
+    {
+        for (MediaPlayer player : ambience.values())
+        {
+            player.setVolume(0);
+            player.stop();
+        }
+        activeAmbience = null;
     }
 
     public void stopAmbience()
     {
         setSnowIntensity(0);
         lastSeaTime = 0;
-        resumeAmbience = false;
-        for (MediaPlayer player : ambience.values())
-        {
-            player.setVolume(0);
-            player.stop();
-        }
+        silenceAmbience();
     }
 
     public void disposeAmbience()

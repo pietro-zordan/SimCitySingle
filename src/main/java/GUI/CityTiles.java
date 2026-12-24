@@ -195,7 +195,25 @@ final class CityTiles
         g.fillOval(x - 5, y - 6, 9, 9);
     }
 
-    // Le corsie arrivano fino ai bordi solo dove continua la strada.
+    enum RoadShape { ISOLATED, DEAD_END, STRAIGHT, CURVE, T_JUNCTION, CROSSROADS }
+
+    // Distingue le sei forme usando soltanto le quattro strade adiacenti.
+    static RoadShape roadShape(boolean north, boolean east, boolean south, boolean west)
+    {
+        int exits = 0;
+        if (north) exits++;
+        if (east) exits++;
+        if (south) exits++;
+        if (west) exits++;
+        if (exits == 0) return RoadShape.ISOLATED;
+        if (exits == 1) return RoadShape.DEAD_END;
+        if (exits == 3) return RoadShape.T_JUNCTION;
+        if (exits == 4) return RoadShape.CROSSROADS;
+        if ((north && south) || (east && west)) return RoadShape.STRAIGHT;
+        return RoadShape.CURVE;
+    }
+
+    // Asfalto e marciapiedi si uniscono alle strade vicine; la segnaletica cambia con gli incroci.
     static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south, boolean west)
     {
         box(g, SHADE, 0, 0, 30, 30);
@@ -204,16 +222,73 @@ final class CityTiles
         if (south) box(g, STREET, 4, 25, 22, 5);
         if (east) box(g, STREET, 25, 4, 5, 22);
         if (west) box(g, STREET, 0, 4, 5, 22);
-        if (north && south && !east && !west)
+
+        // Quattro angoli dei marciapiedi, con un cordolo chiaro lungo l'asfalto.
+        Color curb = Color.web("#cbd5d3");
+        box(g, curb, 3, 3, 1, 1);
+        box(g, curb, 26, 3, 1, 1);
+        box(g, curb, 3, 26, 1, 1);
+        box(g, curb, 26, 26, 1, 1);
+        if (!north) box(g, curb, 4, 3, 22, 1);
+        if (!south) box(g, curb, 4, 26, 22, 1);
+        if (!west) box(g, curb, 3, 4, 1, 22);
+        if (!east) box(g, curb, 26, 4, 1, 22);
+
+        RoadShape shape = roadShape(north, east, south, west);
+        if (shape == RoadShape.STRAIGHT)
         {
-            box(g, WALL, 14, 3, 2, 8);
-            box(g, WALL, 14, 18, 2, 8);
+            if (north)
+            {
+                box(g, WALL, 14, 3, 2, 8);
+                box(g, WALL, 14, 18, 2, 8);
+            }
+            else
+            {
+                box(g, WALL, 3, 14, 8, 2);
+                box(g, WALL, 18, 14, 8, 2);
+            }
         }
-        if (west && east && !north && !south)
+        else if (shape == RoadShape.CURVE)
         {
-            box(g, WALL, 3, 14, 8, 2);
-            box(g, WALL, 18, 14, 8, 2);
+            // Una linea curva collega le due corsie senza attraversare il marciapiede.
+            double startX = 15, startY = 15, endX = 15, endY = 15;
+            if (north) startY = 0;
+            else if (south) startY = 30;
+            if (east) endX = 30;
+            else if (west) endX = 0;
+            g.setStroke(WALL);
+            g.setLineWidth(1.5);
+            g.setLineDashes(4, 3);
+            g.beginPath();
+            g.moveTo(startX, startY);
+            g.quadraticCurveTo(15, 15, endX, endY);
+            g.stroke();
+            g.setLineDashes();
         }
+        else if (shape == RoadShape.T_JUNCTION || shape == RoadShape.CROSSROADS)
+        {
+            // Attraversamenti pedonali su ogni ramo; il centro rimane libero.
+            for (int i = 8; i <= 22; i += 4)
+            {
+                if (north) box(g, WALL, i, 5, 2, 3);
+                if (south) box(g, WALL, i, 22, 2, 3);
+                if (west) box(g, WALL, 5, i, 3, 2);
+                if (east) box(g, WALL, 22, i, 3, 2);
+            }
+            if (north) box(g, WALL, 14, 0, 2, 3);
+            if (south) box(g, WALL, 14, 27, 2, 3);
+            if (west) box(g, WALL, 0, 14, 3, 2);
+            if (east) box(g, WALL, 27, 14, 3, 2);
+        }
+        else if (shape == RoadShape.DEAD_END)
+        {
+            // Una breve linea centrale termina prima del fondo cieco.
+            if (north) box(g, WALL, 14, 2, 2, 9);
+            if (south) box(g, WALL, 14, 19, 2, 9);
+            if (west) box(g, WALL, 2, 14, 9, 2);
+            if (east) box(g, WALL, 19, 14, 9, 2);
+        }
+
         if (hasLamp(row, column))
         {
             box(g, MIDNIGHT, 2, 5, 3, 15);

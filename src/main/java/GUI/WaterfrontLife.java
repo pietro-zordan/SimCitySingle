@@ -41,6 +41,8 @@ final class WaterfrontLife
     private long day = -1;
     private double progress;
     private int direction;
+    private double startHeight;
+    private double endHeight;
 
     WaterfrontLife(long seed)
     {
@@ -60,6 +62,11 @@ final class WaterfrontLife
                 starts[scene.ordinal()] = random.nextDouble(scene.earliest, scene.latest);
             }
             direction = random.nextBoolean() ? 1 : -1;
+            double high = random.nextDouble(0.06, 0.18);
+            double low = random.nextDouble(0.49, 0.64);
+            boolean descending = random.nextBoolean();
+            startHeight = descending ? high : low;
+            endHeight = descending ? low : high;
         }
         for (Scene scene : SCENES)
         {
@@ -77,7 +84,7 @@ final class WaterfrontLife
               double snow, RainWeather.Frame rain)
     {
         Scene scene = sceneAt(seconds);
-        if (scene == null) return;
+        if (scene == null || scene == Scene.PLANE) return;
         double clear = 1 - Math.max(snow, rain.clouds());
         double opacity = Math.min(1, Math.min(progress, 1 - progress) * 9);
         opacity *= clear;
@@ -95,19 +102,10 @@ final class WaterfrontLife
         {
             double x = progress * (w + 180) - 90;
             if (direction < 0) x = w - x;
-            double y = switch (scene)
-            {
-                case GULLS -> h * (0.32 - 0.17 * progress) + 10 * Math.sin(seconds);
-                default -> h * (0.21 - 0.16 * progress);
-            };
+            double y = h * (0.32 - 0.17 * progress) + 10 * Math.sin(seconds);
             g.translate(x, y);
             g.scale(direction * scale, scale);
-            switch (scene)
-            {
-                case GULLS -> gulls(g, seconds);
-                case PLANE -> plane(g, seconds, Math.atan2(-0.16 * h, w + 180));
-                default -> { }
-            }
+            gulls(g, seconds);
         }
         g.restore();
     }
@@ -141,33 +139,57 @@ final class WaterfrontLife
         }
     }
 
-    private void plane(GraphicsContext g, double time, double angle)
+    record Flight(double x, double y, double angle) { }
+
+    // La prua e le due scie usano la direzione reale della diagonale, anche da destra.
+    Flight flight(double w, double h)
     {
-        g.rotate(Math.toDegrees(angle));
+        double margin = Math.max(220, w * 0.16);
+        double dx = direction * (w + 2 * margin);
+        double dy = h * (endHeight - startHeight);
+        double x = direction > 0 ? -margin : w + margin;
+        return new Flight(x + progress * dx, startHeight * h + progress * dy,
+                Math.toDegrees(Math.atan2(dy, dx)));
+    }
+
+    void drawPlane(GraphicsContext g, double time)
+    {
+        g.clearRect(0, 0, g.getCanvas().getWidth(), g.getCanvas().getHeight());
+        g.save();
+        g.translate(195, 21);
+        g.setLineCap(StrokeLineCap.ROUND);
         g.setLineWidth(2);
         g.setStroke(new LinearGradient(-187, 0, -10, 0, false, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.TRANSPARENT), new Stop(1, Color.rgb(255, 255, 255, 0.8))));
         g.strokeLine(-187, -3, -10, -1.5);
         g.strokeLine(-187, 3, -10, 1.5);
-        double[] x = {4, -6, -9, -2, -9, -6};
-        double[] y = {0, -10, -10, 0, 10, 10};
+        double[] x = {5, -6, -9, -3, -9, -6};
+        double[] y = {0, -13, -13, 0, 13, 13};
+        g.setFill(Color.rgb(17, 36, 61, 0.26));
+        g.fillRoundRect(-13, 2, 31, 6, 6, 6);
         g.setStroke(INK);
-        g.setLineWidth(1);
+        g.setLineWidth(1.25);
         g.setFill(SHADOW);
         g.fillPolygon(x, y, 6);
         g.strokePolygon(x, y, 6);
-        g.setFill(SAIL);
-        g.fillRoundRect(-12, -2, 26, 4, 4, 4);
-        g.strokeRoundRect(-12, -2, 26, 4, 4, 4);
         g.setFill(RED);
-        g.fillPolygon(new double[]{-7, -13, -10}, new double[]{0, -6, 0}, 3);
+        g.fillPolygon(new double[]{-9, -16, -13, -16, -9}, new double[]{0, -6, 0, 6, 0}, 5);
+        g.setFill(SAIL);
+        g.fillRoundRect(-13, -2.8, 30, 5.6, 6, 6);
+        g.strokeRoundRect(-13, -2.8, 30, 5.6, 6, 6);
         g.setFill(INK);
-        g.fillRect(9, -1.5, 2.8, 1.6);
+        g.fillRoundRect(10, -2, 3.2, 4, 2, 2);
+        g.setFill(RED);
+        g.fillRoundRect(-14, -1.5, 6, 3, 2, 2);
+        g.fillOval(-9, -14, 3, 3);
+        g.setFill(Color.LIGHTGREEN);
+        g.fillOval(-9, 11, 3, 3);
         if (time % 1.7 < 0.23)
         {
             g.setFill(Color.WHITE);
-            g.fillOval(-9, 8, 3.5, 3.5);
+            g.fillOval(-10, 10, 4, 4);
         }
+        g.restore();
     }
 
     private void meteor(GraphicsContext g, double w, double h, double scale)

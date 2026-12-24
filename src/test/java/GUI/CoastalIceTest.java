@@ -36,7 +36,7 @@ class CoastalIceTest
             {
                 for (int i = 0; i <= 100; i++)
                 {
-                    var p = BoatTraffic.position(trip, width, height, grid, i / 100.0);
+                    var p = BoatTraffic.position(trip, width, height, grid, i / 100.0, 39);
                     if (trip.vertical())
                         assertTrue(p.x() + 35 * p.scale() < grid.getMinX() - depth
                                 || p.x() - 35 * p.scale() > grid.getMaxX() + depth);

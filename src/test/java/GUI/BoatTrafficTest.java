@@ -31,6 +31,21 @@ class BoatTrafficTest
     }
 
     @Test
+    void hullLengthTracksTheZoomOfOneGridCell()
+    {
+        var grid = new BoundingBox(433, 59, 619, 619);
+        for (var trip : BoatTraffic.schedule(53, 0))
+        {
+            for (double size : new double[]{12, 20, 30, 39})
+            {
+                var pose = BoatTraffic.position(trip, 1400, 900, grid, 0.5, size);
+                double length = trip.type() == BoatTraffic.Type.SAIL ? 50 : trip.vertical() ? 64 : 62;
+                assertEquals(size, pose.scale() * length, 1e-8);
+            }
+        }
+    }
+
+    @Test
     void everyBoatAndItsWakeEnterAndLeaveTheScreenInOpenWater()
     {
         for (double width : new double[]{960, 1400, 1920})
@@ -43,7 +58,7 @@ class BoatTrafficTest
                 double last = -Double.MAX_VALUE;
                 for (int i = 0; i <= 500; i++)
                 {
-                    var p = BoatTraffic.position(trip, width, height, coast, i / 500.0);
+                    var p = BoatTraffic.position(trip, width, height, coast, i / 500.0, 39);
                     double along = trip.vertical() ? p.y() : p.x();
                     if (trip.direction() < 0) along = length - along;
                     assertTrue(along > last);

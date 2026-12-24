@@ -52,11 +52,13 @@ final class BoatTraffic extends Canvas
     }
 
     // Si usa il tratto di mare realmente disponibile, anche dopo lo zoom.
-    static Pose position(Trip trip, double w, double h, Bounds coast, double progress)
+    static Pose position(Trip trip, double w, double h, Bounds coast, double progress, double cellSize)
     {
         double channel = h - coast.getMaxY();
         if (trip.vertical) channel = trip.left ? coast.getMinX() : w - coast.getMaxX();
-        double scale = Math.min(1.3, Math.min(w / 1200, h / 810));
+        // Una casella per la lunghezza dello scafo. La scia resta indipendente.
+        double hullLength = trip.type == Type.SAIL ? 50 : trip.vertical ? 64 : 62;
+        double scale = cellSize / hullLength;
         scale = Math.min(scale, channel / (trip.vertical ? 150 : 185));
         double length = trip.vertical ? h : w;
         double path = length + 300 * scale;
@@ -81,7 +83,7 @@ final class BoatTraffic extends Canvas
         return new Pose(along, coast.getMaxY() + channel * 0.67 + drift, scale, tilt);
     }
 
-    void draw(double w, double h, Bounds coast, double time, double lights, double snow, double clouds)
+    void draw(double w, double h, Bounds coast, double cellSize, double time, double lights, double snow, double clouds)
     {
         long today = (long) (time / DayCycle.SECONDS);
         if (today != day)
@@ -93,7 +95,7 @@ final class BoatTraffic extends Canvas
         {
             double progress = (time % DayCycle.SECONDS - trip.start) / trip.duration;
             if (progress < 0 || progress >= 1) continue;
-            Pose p = position(trip, w, h, coast, progress);
+            Pose p = position(trip, w, h, coast, progress, cellSize);
             if (p.scale <= 0) break;
             setVisible(true);
             double length = Math.ceil(192 * p.scale);

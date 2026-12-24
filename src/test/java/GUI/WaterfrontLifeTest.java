@@ -49,6 +49,29 @@ class WaterfrontLifeTest
     }
 
     @Test
+    void nosePointsAlongTheFlightPathInBothDirections()
+    {
+        var life = new WaterfrontLife(32);
+        boolean east = false, west = false, up = false, down = false;
+        for (int day = 0; day < 20; day++)
+        {
+            double time = day * DayCycle.SECONDS + 49;
+            while (time < day * DayCycle.SECONDS + 75 && life.sceneAt(time) == null) time += 0.1;
+            assertEquals(WaterfrontLife.Scene.PLANE, life.sceneAt(time + 10));
+            var a = life.flight(1400, 900);
+            assertEquals(WaterfrontLife.Scene.PLANE, life.sceneAt(time + 12));
+            var b = life.flight(1400, 900);
+            assertEquals(Math.toDegrees(Math.atan2(b.y() - a.y(), b.x() - a.x())), a.angle(), 1e-7);
+            assertTrue(a.x() > 433 && a.x() < 1052 && a.y() > 59 && a.y() < 678);
+            east |= a.x() < b.x();
+            west |= a.x() > b.x();
+            up |= a.y() > b.y();
+            down |= a.y() < b.y();
+        }
+        assertTrue(east && west && up && down);
+    }
+
+    @Test
     void jumpingAheadAndRedrawingDoNotRestartTheAnimation()
     {
         var life = new WaterfrontLife(111);

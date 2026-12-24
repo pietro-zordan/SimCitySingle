@@ -455,6 +455,12 @@ public final class MapViewport
         }
     }
 
+    // Include sia lo zoom della mappa sia il ridimensionamento dell'interfaccia.
+    double cellSizeOnScreen()
+    {
+        return GridView.CELL_SIZE * mapContent.getLocalToSceneTransform().getMxx();
+    }
+
     // La costa segue solo la parte della griglia visibile dopo zoom e scorrimento.
     Bounds visibleIsland(Node background)
     {

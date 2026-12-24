@@ -46,7 +46,7 @@ import model.ConstructionType;
 // Il modello e il controller restano separati dalla rappresentazione grafica.
 public final class GridView
 {
-    private static final int CELL_SIZE = 30; // pixel
+    static final int CELL_SIZE = 30; // pixel
     private static final double CRISIS_OVERLAY_OPACITY = 0.16;
     private static final Paint MILITARY_CAMOUFLAGE = createMilitaryCamouflagePattern();
     private static final Image LODGE_EYE = new Image(Objects.requireNonNull(

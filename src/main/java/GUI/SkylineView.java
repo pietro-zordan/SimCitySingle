@@ -10,6 +10,7 @@ import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.transform.Rotate;
 import util.DayCycle;
 
 import java.util.Random;
@@ -23,6 +24,8 @@ final class SkylineView extends Pane
     private final IslandWater water = new IslandWater();
     private final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
     private final Canvas disc = new Canvas();
+    private final Canvas aircraft = new Canvas(220, 42);
+    private final Rotate heading = new Rotate(0, 195, 21);
     private final Canvas passing = new Canvas();
     private final GraphicsContext g = passing.getGraphicsContext2D();
     private final WaterfrontLife life = new WaterfrontLife(new Random().nextLong());
@@ -39,9 +42,15 @@ final class SkylineView extends Pane
         setPrefSize(0, 0);
         setMouseTransparent(true);
         disc.setManaged(false);
+        aircraft.setManaged(false);
+        aircraft.setMouseTransparent(true);
+        aircraft.setVisible(false);
+        aircraft.getTransforms().add(heading);
         passing.setManaged(false);
         getChildren().addAll(water, disc, boats, passing);
     }
+
+    Canvas flight() { return aircraft; }
 
     void follow(MapViewport viewport)
     {
@@ -67,7 +76,7 @@ final class SkylineView extends Pane
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
         water.update(w, h, coast, light, seconds, snow);
         drawSky(w, h);
-        boats.draw(w, h, coast, time, lighting.lights(), snow, rain.clouds());
+        boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         drawPassages(w, h);
     }
 
@@ -182,6 +191,19 @@ final class SkylineView extends Pane
     private void drawPassages(double w, double h)
     {
         WaterfrontLife.Scene scene = life.sceneAt(time);
+        boolean flying = scene == WaterfrontLife.Scene.PLANE;
+        double clear = 1 - Math.max(snow, rain.clouds());
+        aircraft.setVisible(flying && clear > 0 && aircraft.getParent() != null);
+        if (aircraft.isVisible())
+        {
+            var route = life.flight(w, h);
+            var position = aircraft.getParent().sceneToLocal(localToScene(route.x(), route.y()));
+            aircraft.relocate(position.getX() - 195, position.getY() - 21);
+            heading.setAngle(route.angle());
+            aircraft.setOpacity(clear);
+            life.drawPlane(aircraft.getGraphicsContext2D(), time);
+        }
+        if (flying) scene = null;
         boolean weather = rain.clouds() > 0 || rain.rainbow() > 0;
         passing.setVisible(scene != null || weather);
         if (!passing.isVisible()) return;

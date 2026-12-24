@@ -719,6 +719,10 @@ public final class GameView implements GameObserver
         DayNightView dayNight = gridView.getDayNight();
         SkylineView background = dayNight.attach(rootWithToast, ufoEncounterView.getView());
         background.follow(mapViewport);
+        // Il volo passa davanti alla mappa e dietro ai pannelli. Non entra nel layout.
+        centralContent.getChildren().add(background.flight());
+        leftPanel.setViewOrder(-1);
+        rightPanel.setViewOrder(-1);
         rootWithToast.getChildren().add(0, background);
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());

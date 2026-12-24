@@ -76,7 +76,8 @@ public final class GridView
     private final Canvas effectsCanvas = new Canvas();
     private final DayNightView dayNight = new DayNightView();
     private final StackPane canvasLayer = new StackPane(buildingsCanvas,
-            dayNight.getShade(), dayNight.getLights(), effectsCanvas);
+            dayNight.getSnowCover(), dayNight.getShade(), dayNight.getLights(),
+            dayNight.getMapFlakes(), effectsCanvas);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
     private boolean[][] tsunamiCells;
@@ -757,14 +758,23 @@ public final class GridView
         gc.setFill(fill);
         gc.fillRect(0, 0, CELL_SIZE, CELL_SIZE);
 
+        int row = (int) (y / (CELL_SIZE + view.getVgap()));
+        int col = (int) (x / (CELL_SIZE + view.getHgap()));
+        boolean road = !empty && state.displayType() == ConstructionType.ROAD;
+        boolean north = road && isRoad(row - 1, col);
+        boolean east = road && isRoad(row, col + 1);
+        boolean south = road && isRoad(row + 1, col);
+        boolean west = road && isRoad(row, col - 1);
+        // Le celle in movimento durante il terremoto appartengono al livello degli effetti.
+        if (gc.getCanvas() == buildingsCanvas)
+        {
+            dayNight.getSnowCover().paint(x, y, state, row, col, north, east, south, west);
+        }
         if (!empty && !state.onFire())
         {
-            if (state.displayType() == ConstructionType.ROAD)
+            if (road)
             {
-                int row = (int) (y / (CELL_SIZE + view.getVgap()));
-                int col = (int) (x / (CELL_SIZE + view.getHgap()));
-                CityTiles.road(gc, row, col, isRoad(row - 1, col), isRoad(row, col + 1),
-                        isRoad(row + 1, col), isRoad(row, col - 1));
+                CityTiles.road(gc, row, col, north, east, south, west);
             }
             else
             {
@@ -1114,6 +1124,8 @@ public final class GridView
         for (CellPosition cell : earthquakeCells)
         {
             gc.clearRect(cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
+            dayNight.getSnowCover().getGraphicsContext2D().clearRect(
+                    cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
         }
         drawEffects();
     }

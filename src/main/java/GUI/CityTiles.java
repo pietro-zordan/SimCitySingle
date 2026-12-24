@@ -225,7 +225,7 @@ final class CityTiles
         }
     }
 
-    private static boolean hasLamp(int row, int column)
+    static boolean hasLamp(int row, int column)
     {
         return (row + column) % 2 == 0;
     }

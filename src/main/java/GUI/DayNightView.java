@@ -13,6 +13,7 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 
 import java.util.Locale;
+import java.util.Random;
 
 // Un solo orologio per paesaggio, interfaccia, città e mare. I tick non lo modificano.
 final class DayNightView
@@ -53,10 +54,17 @@ final class DayNightView
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
     private final SkylineView skyline = new SkylineView();
+    private final SnowWeather weather = new SnowWeather(new Random());
+    private final SnowCover snowCover = new SnowCover();
+    private final Snowflakes skyFlakes = new Snowflakes(false);
+    private final Snowflakes mapFlakes = new Snowflakes(true);
+    private SnowWeather.Frame snow = SnowWeather.CLEAR;
+    private Pane blackout;
     private Lighting lighting;
     private Pane controls;
     private long startedAt;
     private long lastFrame;
+    private long lastFlakeFrame;
     private double seconds;
     private SoundManager soundManager;
 
@@ -69,16 +77,17 @@ final class DayNightView
             {
                 startedAt = now;
             }
-            if (now - lastFrame < FRAME_INTERVAL)
-            {
-                return;
-            }
-            lastFrame = now;
             seconds = (now - startedAt) / 1_000_000_000.0;
-            apply(lightingAt(seconds));
-            if (soundManager != null)
+            if (lastFrame == 0 || now - lastFrame >= FRAME_INTERVAL)
             {
-                soundManager.updateAmbience(seconds, CYCLE_SECONDS);
+                lastFrame = now;
+                update(seconds);
+            }
+            if (snow.flakes() > 0 && now - lastFlakeFrame >= 30_000_000L)
+            {
+                lastFlakeFrame = now;
+                skyFlakes.draw(seconds, snow.flakes());
+                mapFlakes.draw(seconds, snow.flakes());
             }
         }
     };
@@ -91,8 +100,11 @@ final class DayNightView
     }
 
     // Il panorama sta dietro ai comandi e non intercetta mouse o tastiera.
-    SkylineView attach(Pane gameRoot)
+    SkylineView attach(Pane gameRoot, Pane blackout)
     {
+        this.blackout = blackout;
+        skyFlakes.widthProperty().bind(gameRoot.widthProperty());
+        skyFlakes.heightProperty().bind(gameRoot.heightProperty());
         controls = gameRoot;
         skyline.widthProperty().bind(gameRoot.widthProperty());
         skyline.heightProperty().bind(gameRoot.heightProperty());
@@ -101,6 +113,66 @@ final class DayNightView
         controls.visibleProperty().addListener(observable -> redrawSky());
         updatePalette();
         return skyline;
+    }
+
+    SnowCover getSnowCover() { return snowCover; }
+    Snowflakes getSkyFlakes() { return skyFlakes; }
+    Snowflakes getMapFlakes() { return mapFlakes; }
+
+    private boolean weatherAllowed()
+    {
+        return soundManager != null && controls.isVisible() && !blackout.isVisible();
+    }
+
+    void previewSnow()
+    {
+        if (weatherAllowed())
+        {
+            weather.preview(seconds);
+        }
+    }
+
+    private void update(double time)
+    {
+        if (weatherAllowed())
+        {
+            snow = weather.update(time);
+        }
+        else
+        {
+            weather.suspend();
+            snow = SnowWeather.CLEAR;
+        }
+        snowCover.setOpacity(snow.cover());
+        if (snow.flakes() == 0)
+        {
+            skyFlakes.setVisible(false);
+            mapFlakes.setVisible(false);
+        }
+        apply(winterLight(lightingAt(time), snow.clouds()));
+        if (soundManager != null)
+        {
+            soundManager.setSnowIntensity(snow.flakes());
+            soundManager.updateAmbience(time, CYCLE_SECONDS);
+        }
+    }
+
+    // Mantiene il ciclo giorno-notte anche sotto le nuvole, con luci più calde sulla neve.
+    static Lighting winterLight(Lighting base, double amount)
+    {
+        if (amount == 0)
+        {
+            return base;
+        }
+        double night = base.lights();
+        Lighting winter = new Lighting(
+                Color.web("#7da7c3").interpolate(Color.web("#182e51"), night),
+                Color.web("#b8d7e8").interpolate(Color.web("#536e97"), night),
+                Color.web("#f5fbff").interpolate(Color.web("#a2bfdc"), night),
+                Color.web("#ceeaff", 0.12).interpolate(Color.web("#163660", 0.25), night),
+                Color.web("#c8efff"), Color.web("#24405c"), 0.30 + 0.70 * night,
+                base.sun() * 0.55, base.moon() * 0.66);
+        return base.mix(winter, amount);
     }
 
     static Lighting lightingAt(double seconds)
@@ -140,7 +212,7 @@ final class DayNightView
     {
         if (controls != null && controls.isVisible())
         {
-            skyline.draw(lighting, seconds);
+            skyline.draw(lighting, seconds, snow.cover());
         }
     }
 
@@ -195,6 +267,10 @@ final class DayNightView
 
     void resize(double width, double height)
     {
+        snowCover.setWidth(width);
+        snowCover.setHeight(height);
+        mapFlakes.setWidth(width);
+        mapFlakes.setHeight(height);
         shade.setWidth(width);
         shade.setHeight(height);
         lights.setWidth(width);

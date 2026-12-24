@@ -15,6 +15,8 @@ public class SoundManager
     private final AudioClip newGameSound;
     private final AudioClip achievementsMenuSound;
     private final EnumMap<Ambience, MediaPlayer> ambience = new EnumMap<>(Ambience.class);
+    private final MediaPlayer snowBells;
+    private double snowIntensity;
     private final MediaPlayer seaTheme;
     private final AudioClip seaBreach;
     private final AudioClip seaPlunge;
@@ -63,6 +65,7 @@ public class SoundManager
             player.setVolume(0);
             ambience.put(phase, player);
         }
+        snowBells = loadPlayer("snow_bells.wav");
         seaTheme = loadPlayer("sea_theme.wav");
         seaTheme.setCycleCount(MediaPlayer.INDEFINITE);
         seaTheme.setVolume(0.35);
@@ -369,6 +372,7 @@ public class SoundManager
     // L'orologio del cielo continua anche mentre la musica del mare ha la precedenza.
     public void startSea()
     {
+        setSnowIntensity(0);
         atSea = true;
         for (MediaPlayer player : ambience.values())
         {
@@ -399,6 +403,25 @@ public class SoundManager
         seaPlunge.play(acrobatic ? 0.62 : 0.48);
     }
 
+    // I campanelli sfumano con i fiocchi mentre il sottofondo della giornata si attenua.
+    public void setSnowIntensity(double intensity)
+    {
+        if (snowIntensity == intensity)
+        {
+            return;
+        }
+        snowBells.setVolume(intensity * 0.33);
+        if (intensity == 0)
+        {
+            snowBells.stop();
+        }
+        else if (snowIntensity == 0)
+        {
+            snowBells.play();
+        }
+        snowIntensity = intensity;
+    }
+
     // Usa il tempo del paesaggio. Avvia e ferma le tracce solo ai confini delle fasi.
     public void updateAmbience(double seconds, double period)
     {
@@ -410,7 +433,7 @@ public class SoundManager
         double intro = Math.min(1, (seconds - lastSeaTime) / 0.8);
         ambience.forEach((phase, player) ->
         {
-            double volume = intro * phase.volume * phase.gain(seconds, period);
+            double volume = intro * phase.volume * phase.gain(seconds, period) * (1 - 0.8 * snowIntensity);
             double previous = player.getVolume();
             if (previous == volume && !resumeAmbience)
             {
@@ -432,6 +455,7 @@ public class SoundManager
 
     public void stopAmbience()
     {
+        setSnowIntensity(0);
         lastSeaTime = 0;
         resumeAmbience = false;
         for (MediaPlayer player : ambience.values())
@@ -443,6 +467,7 @@ public class SoundManager
 
     public void disposeAmbience()
     {
+        snowBells.dispose();
         seaTheme.dispose();
         ambience.values().forEach(MediaPlayer::dispose);
     }

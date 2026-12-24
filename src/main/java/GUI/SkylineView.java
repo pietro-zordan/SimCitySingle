@@ -19,7 +19,7 @@ final class SkylineView extends Canvas
         setMouseTransparent(true);
     }
 
-    void draw(DayNightView.Lighting light, double seconds)
+    void draw(DayNightView.Lighting light, double seconds, double snow)
     {
         double w = getWidth();
         double h = getHeight();
@@ -38,9 +38,20 @@ final class SkylineView extends Canvas
         // I tre piani terminano sulla stessa banchina. La foschia schiarisce quelli più lontani.
         for (int layer = 0; layer < 3; layer++)
         {
-            towers(light, layer, w, water, h);
+            towers(light, layer, w, water, h, snow);
         }
         waterfront(light, w, water, h, seconds);
+        if (snow > 0)
+        {
+            g.setGlobalAlpha(snow);
+            g.setFill(MOON);
+            g.fillRect(0, water - 11, w, 5);
+            for (int x = 0; x < w; x += 44)
+            {
+                g.fillOval(x - 3, water - 27, 8, 3);
+            }
+            g.setGlobalAlpha(1);
+        }
     }
 
     private LinearGradient gradient(double top, double bottom, Color a, Color b, Color c)
@@ -111,7 +122,7 @@ final class SkylineView extends Canvas
         }
     }
 
-    private void towers(DayNightView.Lighting light, int layer, double w, double line, double h)
+    private void towers(DayNightView.Lighting light, int layer, double w, double line, double h, double snow)
     {
         Random layout = new Random(310 + layer);
         double unit = Math.max(0.25, h / 900);
@@ -138,6 +149,14 @@ final class SkylineView extends Canvas
             }
             g.setFill(wall.interpolate(INK, 0.28));
             g.fillRect(x + width * 0.72, roof, width * 0.28, height);
+            if (snow > 0)
+            {
+                g.setGlobalAlpha(snow * (0.50 + layer * 0.24));
+                g.setFill(MOON);
+                g.fillRoundRect(x - 1, roof - 2, width + 2, 4, 4, 4);
+                g.fillRoundRect(x + width * 0.17 - 1, roof - 10, width * 0.63 + 2, 5, 5, 5);
+                g.setGlobalAlpha(1);
+            }
             if (layer > 0)
             {
                 windows(light, x, roof, width, line, layer);

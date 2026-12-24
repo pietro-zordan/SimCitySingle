@@ -24,6 +24,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.beans.binding.BooleanExpression;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -676,12 +678,14 @@ public final class GameView implements GameObserver
         StackPane.setAlignment(gameOverView.getView(), Pos.CENTER);
 
         DayNightView dayNight = gridView.getDayNight();
-        rootWithToast.getChildren().add(0, dayNight.attach(rootWithToast));
+        rootWithToast.getChildren().add(0, dayNight.attach(rootWithToast, ufoEncounterView.getView()));
+        rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         sea = new SeaView(rootWithToast, mapViewport, nextTurnButton, soundManager);
         sea.setLighting(dayNight);
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.F8), dayNight::previewSnow);
         return gameScene;
     }
 

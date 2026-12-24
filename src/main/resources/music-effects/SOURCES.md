@@ -119,3 +119,9 @@ Original instrumental music and water effects generated with OpenAI Sound.
 - `sea_plunge.wav` — heavier splash on contact with the water, louder after a roll.
 
 Both splashes are trimmed 44.1 kHz mono PCM16 effects.
+
+## Snow
+
+`snow_bells.wav` is an original 20-second sleigh bell effect generated with OpenAI
+Sound, levelled and exported as 22.05 kHz mono PCM16. It follows the intensity
+of the snowfall, while the regular ambient track continues at a lower volume.

@@ -1,0 +1,197 @@
+package GUI;
+
+import javafx.geometry.Bounds;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.layout.Pane;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.ClosePath;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.Path;
+import javafx.scene.shape.QuadCurveTo;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.StrokeLineCap;
+
+import java.util.Random;
+
+// Stesso mare a fasce della scena marina. La geometria si ricrea solo se cambiano i bordi.
+final class IslandWater extends Pane
+{
+    private static final Color DEEP = Color.web("#1166ae");
+    private static final Color FOAM = Color.web("#e1ffff");
+    private static final Color[] BANDS = {Color.web("#1388c7"), Color.web("#19aedd"),
+            Color.web("#26d0e2"), Color.web("#8ef4ec")};
+    private final Canvas bed = new Canvas();
+    private final Path surf = new Path();
+    private final Path[] waves = {new Path(), new Path(), new Path()};
+    private final Rectangle rim = new Rectangle();
+    private Bounds coast;
+    private DayNightView.Lighting palette;
+
+    IslandWater()
+    {
+        setManaged(false);
+        setMouseTransparent(true);
+        surf.setFill(null);
+        surf.setStrokeWidth(2.2);
+        rim.setFill(Color.web("#0b223c"));
+        rim.setArcWidth(9);
+        rim.setArcHeight(9);
+        getChildren().addAll(bed, surf);
+        for (Path path : waves)
+        {
+            path.setStroke(FOAM);
+            path.setStrokeWidth(2.2);
+            path.setStrokeLineCap(StrokeLineCap.ROUND);
+            getChildren().add(path);
+        }
+        getChildren().add(rim);
+        for (var node : getChildren()) node.setManaged(false);
+    }
+
+    void update(double width, double height, Bounds island, DayNightView.Lighting light, double time)
+    {
+        boolean resized = width != bed.getWidth() || height != bed.getHeight() || !island.equals(coast);
+        if (resized || paletteChanged(light))
+        {
+            palette = light;
+            coast = island;
+            bed.setWidth(width);
+            bed.setHeight(height);
+            rebuild(width, height, resized);
+        }
+        // Le creste si muovono a velocità diverse senza ripercorrere tutte le curve.
+        double tide = Math.sin(time * 1.65) * 3.8;
+        surf.setScaleX(1 + tide / Math.max(1, coast.getWidth()));
+        surf.setScaleY(1 + tide / Math.max(1, coast.getHeight()));
+        for (int i = 0; i < waves.length; i++)
+        {
+            double phase = time * (1.25 + 0.15 * i) + i * 2.1;
+            waves[i].setTranslateX(4 * Math.sin(phase));
+            waves[i].setTranslateY(2.2 * Math.cos(phase));
+            waves[i].setOpacity(0.58 + 0.30 * Math.sin(phase));
+        }
+    }
+
+    // Accorpa le variazioni di colore impercettibili durante alba e tramonto.
+    private boolean paletteChanged(DayNightView.Lighting light)
+    {
+        if (palette == null) return true;
+        return Math.abs(light.lights() - palette.lights()) > 0.016
+                || Math.abs(light.horizon().getBlue() - palette.horizon().getBlue()) > 0.018
+                || Math.abs(light.top().getBlue() - palette.top().getBlue()) > 0.018
+                || Math.abs(light.horizon().getRed() - palette.horizon().getRed()) > 0.018;
+    }
+
+    private void rebuild(double w, double h, boolean resized)
+    {
+        GraphicsContext g = bed.getGraphicsContext2D();
+        g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#228ac2")), new Stop(0.58, DEEP), new Stop(1, DEEP.darker())));
+        g.fillRect(0, 0, w, h);
+        double unit = Math.min(30, Math.min(coast.getWidth(), coast.getHeight()) / 24);
+        for (int band = 0; band < BANDS.length; band++)
+        {
+            outline(g, (5 - band) * unit, 52 - band * 6, band);
+        }
+        outline(g, unit, 26, BANDS.length);
+        double border = Math.min(4, unit * 0.17);
+        rim.setX(coast.getMinX() - border);
+        rim.setY(coast.getMinY() - border);
+        rim.setWidth(coast.getWidth() + 2 * border);
+        rim.setHeight(coast.getHeight() + 2 * border);
+        texture(g, w, h, resized);
+
+        Color sky = palette.horizon();
+        double night = palette.lights();
+        double dusk = Math.max(0, sky.getRed() - sky.getBlue());
+        Color foam = FOAM.interpolate(palette.sky(), night * 0.55);
+        surf.setStroke(foam);
+        for (Path path : waves) path.setStroke(foam);
+        // Il velo del cielo si fonde con il fondale qui, evitando una seconda superficie a tutto schermo.
+        g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, sky.interpolate(palette.top(), night).deriveColor(0, 1, 1,
+                        0.23 + 0.54 * night + 0.28 * dusk)),
+                new Stop(0.55, palette.top().deriveColor(0, 1, 1, 0.68 * night)),
+                new Stop(1, palette.top().deriveColor(0, 1, 0.76, 0.76 * night))));
+        g.fillRect(0, 0, w, h);
+    }
+
+    // I lati possono avere lunghezze diverse durante lo zoom.
+    private void outline(GraphicsContext g, double distance, double spacing, int band)
+    {
+        double x = coast.getMinX() - distance;
+        double y = coast.getMinY() - distance;
+        double w = coast.getWidth() + 2 * distance;
+        double h = coast.getHeight() + 2 * distance;
+        boolean foam = band == BANDS.length;
+        g.beginPath();
+        g.moveTo(x, y);
+        if (foam) surf.getElements().setAll(new MoveTo(x, y));
+        for (int side = 0; side < 4; side++)
+        {
+            double length = side % 2 == 0 ? w : h;
+            double dx = side == 0 ? 1 : side == 2 ? -1 : 0;
+            double dy = side == 1 ? 1 : side == 3 ? -1 : 0;
+            int count = Math.max(4, (int) (length / spacing));
+            double step = length / count;
+            for (int i = 0; i < count; i++)
+            {
+                double crest = step * (0.36 + 0.2 * Math.sin(i * 1.2 + side + band));
+                double cx = x + dx * (i + 0.5) * step + dy * crest;
+                double cy = y + dy * (i + 0.5) * step - dx * crest;
+                double endX = x + dx * (i + 1) * step;
+                double endY = y + dy * (i + 1) * step;
+                if (foam) surf.getElements().add(new QuadCurveTo(cx, cy, endX, endY));
+                g.quadraticCurveTo(cx, cy, endX, endY);
+            }
+            x += dx * length;
+            y += dy * length;
+        }
+        if (foam) surf.getElements().add(new ClosePath());
+        g.closePath();
+        g.setFill(foam ? FOAM : BANDS[band]);
+        g.fill();
+    }
+
+    private void texture(GraphicsContext g, double w, double h, boolean resized)
+    {
+        if (resized)
+        {
+            for (Path path : waves) path.getElements().clear();
+        }
+        Random random = new Random(317);
+        int count = (int) Math.min(1450, w * h / 1550);
+        g.setLineCap(StrokeLineCap.ROUND);
+        for (int i = 0; i < count; i++)
+        {
+            double x = w * random.nextDouble();
+            double y = h * random.nextDouble();
+            if (coast.contains(x, y)) continue;
+            double size = 0.72 + random.nextDouble() * 0.54;
+            if (i % 6 == 0)
+            {
+                if (!resized) continue;
+                Path path = waves[(i / 6) % waves.length];
+                path.getElements().addAll(new MoveTo(x - 11 * size, y),
+                        new QuadCurveTo(x - 5 * size, y + 5, x, y - 1),
+                        new QuadCurveTo(x + 5 * size, y + 5, x + 11 * size, y));
+            }
+            else if (i % 7 == 0)
+            {
+                g.setFill(FOAM);
+                g.fillOval(x, y, 3 * size, 3 * size);
+                g.fillOval(x + 5, y - 2, 1.7, 1.7);
+            }
+            else
+            {
+                g.setStroke(BANDS[i % 2]);
+                g.setLineWidth(2);
+                g.strokeLine(x - 7 * size, y, x + 7 * size, y);
+            }
+        }
+    }
+}

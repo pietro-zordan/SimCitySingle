@@ -1,68 +1,196 @@
 package GUI;
 
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.paint.*;
+import javafx.scene.layout.Pane;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.StrokeLineCap;
 import util.DayCycle;
+
 import java.util.Random;
 
-// Lungomare in prospettiva. I semi fissi mantengono edifici e finestre al loro posto.
-final class SkylineView extends Canvas
+// Il mare è dietro al gioco. Non sposta la griglia, non cattura input e non ha un timer proprio.
+final class SkylineView extends Pane
 {
     private static final Color INK = Color.web("#07152f");
-    private static final Color SUN = Color.web("#fff3b9");
+    private static final Color SUN = Color.web("#fff3ad");
     private static final Color MOON = Color.web("#e7faff");
+    private final IslandWater water = new IslandWater();
+    private final Canvas disc = new Canvas();
+    private final Canvas passing = new Canvas();
+    private final GraphicsContext g = passing.getGraphicsContext2D();
     private final WaterfrontLife life = new WaterfrontLife(new Random().nextLong());
-    private final GraphicsContext g = getGraphicsContext2D();
+    private MapViewport viewport;
+    private Node nextTurn;
+    private DayNightView.Lighting lighting = DayNightView.lightingAt(0);
+    private double time;
+    private double snow;
+    private RainWeather.Frame rain = RainWeather.CLEAR;
 
     SkylineView()
     {
-        setManaged(false);
+        setMinSize(0, 0);
+        setPrefSize(0, 0);
         setMouseTransparent(true);
+        disc.setManaged(false);
+        passing.setManaged(false);
+        getChildren().addAll(water, disc, passing);
+    }
+
+    void follow(MapViewport viewport, Node nextTurn)
+    {
+        this.viewport = viewport;
+        this.nextTurn = nextTurn;
+    }
+
+    @Override
+    protected void layoutChildren()
+    {
+        draw(lighting, time, snow, rain);
     }
 
     void draw(DayNightView.Lighting light, double seconds, double snow, RainWeather.Frame rain)
     {
+        this.lighting = light;
+        this.time = seconds;
+        this.snow = snow;
+        this.rain = rain;
         double w = getWidth();
         double h = getHeight();
-        if (w < 1 || h < 1)
-        {
-            return;
-        }
-        double water = h * 0.78;
-        g.setFill(gradient(0, water, light.top(), light.sky(), light.horizon()));
-        g.fillRect(0, 0, w, water + 1);
-        sky(light, w, h, seconds);
-        if (rain.clouds() > 0)
-        {
-            rainClouds(light, w, h, seconds, rain.clouds());
-        }
-        if (rain.rainbow() > 0 && light.sun() > 0)
-        {
-            rainbow(w, h, rain.rainbow() * light.sun());
-        }
-        g.setFill(gradient(water, h, light.horizon().interpolate(light.sky(), 0.5),
-                light.sky().interpolate(INK, 0.42), light.top().interpolate(INK, 0.5)));
-        g.fillRect(0, water, w, h - water);
+        if (viewport == null || w <= 0 || h <= 0) return;
+        Bounds coast = viewport.visibleIsland(this);
+        if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
+        water.update(w, h, coast, light, seconds);
+        Bounds button = sceneToLocal(nextTurn.localToScene(nextTurn.getLayoutBounds()));
+        drawSky(coast, button);
+        drawPassages(w, h);
+    }
 
-        // I tre piani terminano sulla stessa banchina. La foschia schiarisce quelli più lontani.
-        for (int layer = 0; layer < 3; layer++)
+    // Il disco sale e scende nello spazio libero fra la costa e il bordo destro.
+    record Orbit(double x, double y, double radius) { }
+
+    static Orbit orbit(double width, double height, double rightEdge, double buttonTop, double altitude)
+    {
+        double channel = Math.max(0, width - rightEdge);
+        double room = Math.min(buttonTop, height * 0.39);
+        double radius = Math.max(0, Math.min(53, Math.min(channel * 0.15, room * 0.136)));
+        double x = rightEdge + 0.55 * channel;
+        double y = room * (0.57 - altitude * 0.24);
+        return new Orbit(x, y, radius);
+    }
+
+    private void drawSky(Bounds coast, Bounds button)
+    {
+        DayCycle.Celestial sun = DayCycle.sun(time);
+        DayCycle.Celestial moon = DayCycle.moon(time);
+        boolean night = moon.visibility() > sun.visibility();
+        DayCycle.Celestial astro = night ? moon : sun;
+        Orbit position = orbit(getWidth(), getHeight(), coast.getMaxX(), button.getMinY(), astro.height());
+        double r = position.radius();
+        disc.setVisible(r > 1 && astro.visibility() > 0);
+        if (!disc.isVisible()) return;
+
+        double size = Math.ceil(6 * r);
+        if (disc.getWidth() != size)
         {
-            towers(light, layer, w, water, h, snow);
+            disc.setWidth(size);
+            disc.setHeight(Math.ceil(r * 7.5));
         }
-        waterfront(light, w, water, h, seconds);
-        if (snow > 0)
+        disc.relocate(position.x() - 3 * r, position.y() - 3 * r);
+        double brightness = night ? lighting.moon() : lighting.sun();
+        double strength = astro.visibility() * Math.sqrt(brightness);
+        Color color = night ? MOON : SUN;
+        GraphicsContext pen = disc.getGraphicsContext2D();
+        pen.clearRect(0, 0, size, disc.getHeight());
+        pen.save();
+        pen.translate(3 * r, 3 * r);
+        pen.setGlobalAlpha(strength);
+        pen.setFill(new RadialGradient(0, 0, 0, 0, 3 * r, false, CycleMethod.NO_CYCLE,
+                new Stop(0, color), new Stop(0.39, color.deriveColor(0, 1, 1, 0.42)),
+                new Stop(1, Color.TRANSPARENT)));
+        pen.fillRect(-3 * r, -3 * r, 6 * r, 6 * r);
+        pen.setLineCap(StrokeLineCap.ROUND);
+        pen.setStroke(color);
+        if (night)
         {
-            g.setGlobalAlpha(snow);
-            g.setFill(MOON);
-            g.fillRect(0, water - 11, w, 5);
-            for (int x = 0; x < w; x += 44)
+            for (int i = 0; i < 10; i++)
             {
-                g.fillOval(x - 3, water - 27, 8, 3);
+                double x = Math.cos(2.4 * i) * r * (1.55 + i * 0.12);
+                double y = Math.sin(2.4 * i) * r * 1.65;
+                double ray = r * (0.06 + 0.045 * Math.sin(time * 1.8 + i));
+                pen.strokeLine(x - ray, y, x + ray, y);
+                pen.strokeLine(x, y - 1.4 * ray, x, y + 1.4 * ray);
             }
-            g.setGlobalAlpha(1);
         }
-        life.draw(g, w, h, seconds, light, snow, rain);
+        else
+        {
+            pen.setLineWidth(r * 0.065);
+            for (int i = 0; i < 12; i++)
+            {
+                double angle = i * Math.PI / 6 + 0.04 * Math.sin(time * 0.54);
+                double dx = r * Math.cos(angle);
+                double dy = r * Math.sin(angle);
+                double reach = 1.45 + 0.1 * Math.sin(time + i);
+                pen.strokeLine(1.19 * dx, 1.19 * dy, reach * dx, reach * dy);
+            }
+        }
+        Color bottom = night ? Color.web("#acd9fb") : Color.web("#ffc552");
+        pen.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.WHITE), new Stop(0.4, color), new Stop(1, bottom)));
+        pen.fillOval(-r, -r, 2 * r, 2 * r);
+        pen.setLineWidth(0.05 * r);
+        pen.strokeOval(-r, -r, 2 * r, 2 * r);
+        if (night)
+        {
+            pen.setFill(Color.rgb(85, 140, 202, 0.27));
+            pen.fillOval(-0.67 * r, -0.5 * r, 0.5 * r, 0.5 * r);
+            pen.fillOval(-0.38 * r, 0.3 * r, 0.32 * r, 0.32 * r);
+            pen.fillOval(0.32 * r, -0.35 * r, 0.24 * r, 0.24 * r);
+        }
+        // Riflesso spezzato delle onde, più tenue allontanandosi dal disco.
+        for (int i = 0; i < 16; i++)
+        {
+            double t = i / 16.0;
+            double offset = r * (0.21 + t * 0.6) * Math.sin(time * 1.4 + i * 2.4);
+            double length = r * (0.66 - t * 0.35) * (1 + 0.5 * Math.sin(i + time * 2));
+            double y = r * (1.64 + t * 2.84);
+            pen.setLineWidth(r * 0.07);
+            pen.setGlobalAlpha(strength * (1 - t) * 0.78);
+            pen.strokeLine(offset - length, y, offset + length, y);
+        }
+        pen.restore();
+    }
+
+    // Si aggiorna soltanto la fascia interessata dal passaggio. A riposo il livello resta nascosto.
+    private void drawPassages(double w, double h)
+    {
+        WaterfrontLife.Scene scene = life.sceneAt(time);
+        boolean weather = rain.clouds() > 0 || rain.rainbow() > 0;
+        passing.setVisible(scene != null || weather);
+        if (!passing.isVisible()) return;
+
+        boolean boat = scene == WaterfrontLife.Scene.BOAT;
+        double top = boat && !weather ? Math.floor(h * 0.75) : 0;
+        double height = Math.ceil((boat ? h : h * 0.56) - top);
+        if (passing.getWidth() != w || passing.getHeight() != height)
+        {
+            passing.setWidth(w);
+            passing.setHeight(height);
+        }
+        passing.relocate(0, top);
+        g.clearRect(0, 0, w, height);
+        g.save();
+        g.translate(0, -top);
+        if (rain.clouds() > 0) rainClouds(lighting, w, h, time, rain.clouds());
+        if (rain.rainbow() > 0 && lighting.sun() > 0) rainbow(w, h, rain.rainbow() * lighting.sun());
+        if (scene != null) life.draw(g, w, h, time, lighting, snow, rain);
+        g.restore();
     }
 
     // Banchi di nubi a due profondità, con una base ondulata che scorre nel vento.
@@ -91,7 +219,7 @@ final class SkylineView extends Canvas
         g.restore();
     }
 
-    // L'arcobaleno compare dietro ai palazzi solo se torna la luce del sole.
+    // L'arcobaleno compare sul mare solo se torna la luce del sole.
     private void rainbow(double w, double h, double strength)
     {
         double radius = Math.min(w * 0.25, h * 0.40);
@@ -109,215 +237,4 @@ final class SkylineView extends Canvas
         g.restore();
     }
 
-    private LinearGradient gradient(double top, double bottom, Color a, Color b, Color c)
-    {
-        return new LinearGradient(0, top, 0, bottom, false, CycleMethod.NO_CYCLE,
-                new Stop(0, a), new Stop(0.56, b), new Stop(1, c));
-    }
-
-    private void sky(DayNightView.Lighting light, double w, double h, double time)
-    {
-        Random random = new Random(932);
-        double night = light.moon();
-        if (night > 0)
-        {
-            for (int i = 0; i < 215; i++)
-            {
-                double x = random.nextDouble() * w;
-                double y = random.nextDouble() * h * 0.6;
-                double intensity = night * (0.62 + 0.27 * Math.sin(time * 1.3 + i));
-                g.setFill(MOON.deriveColor(0, 1, 1, intensity));
-                g.fillOval(x, y, 1.8, 1.8);
-                if (i % 9 == 0)
-                {
-                    g.fillRect(x - 2, y + 0.5, 6, 1);
-                    g.fillRect(x + 0.5, y - 3, 1, 8);
-                }
-            }
-        }
-
-        // Sole e luna hanno due orbite distinte, indipendenti dalla luminosità del cielo.
-        drawAstro(DayCycle.sun(time), light.sun(), SUN, false, w, h);
-        drawAstro(DayCycle.moon(time), light.moon(), MOON, true, w, h);
-
-        // Nubi lunghe e sottili che attraversano lentamente il cielo.
-        random.setSeed(296);
-        for (int i = 0; i < 19; i++)
-        {
-            double length = 70 + 155 * random.nextDouble();
-            double cx = (random.nextDouble() * (w + 260) + time * (2 + i % 4)) % (w + 260) - 260;
-            double cy = (0.06 + random.nextDouble() * 0.51) * h;
-            g.setFill(light.horizon().deriveColor(0, 0.75, 1, 0.13 + light.sun() * 0.21));
-            g.beginPath();
-            g.moveTo(cx, cy);
-            for (int j = 0; j < 5; j++)
-            {
-                double part = length / 5;
-                g.quadraticCurveTo(cx + (j + 0.48) * part, cy - part * (0.1 + random.nextDouble() * 0.55),
-                        cx + (j + 1) * part, cy - (j == 4 ? 0 : 4));
-            }
-            g.fill();
-        }
-    }
-
-    private void drawAstro(DayCycle.Celestial astro, double light, Color disc, boolean moon, double w, double h)
-    {
-        double strength = astro.visibility() * light;
-        if (strength <= 0)
-        {
-            return;
-        }
-
-        // L'arco resta nella parte di cielo libera sopra i comandi.
-        double x = w * 0.873;
-        double y = h * (0.44 - 0.29 * astro.height());
-        double r = Math.min(w * 0.036, h * 0.049);
-        g.setFill(new RadialGradient(0, 0, x, y, r * 4.2, false, CycleMethod.NO_CYCLE,
-                new Stop(0, disc.deriveColor(0, 1, 1, 0.63 * strength)),
-                new Stop(0.38, disc.deriveColor(0, 1, 1, 0.2 * strength)),
-                new Stop(1, disc.deriveColor(0, 1, 1, 0))));
-        g.fillRect(x - 5 * r, y - 5 * r, r * 10, r * 10);
-        g.setFill(disc.deriveColor(0, 1, 1, strength));
-        g.fillOval(x - r, y - r, r * 2, r * 2);
-        if (moon)
-        {
-            g.setFill(Color.rgb(130, 176, 224, 0.30 * strength));
-            g.fillOval(x - r * 0.68, y - r * 0.5, r * 0.47, r * 0.47);
-            g.fillOval(x - r * 0.41, y + r * 0.27, r * 0.35, r * 0.35);
-            g.fillOval(x + r * 0.31, y - r * 0.41, r * 0.22, r * 0.22);
-        }
-    }
-
-    private void towers(DayNightView.Lighting light, int layer, double w, double line, double h, double snow)
-    {
-        Random layout = new Random(310 + layer);
-        double unit = Math.max(0.25, h / 900);
-        Color haze = light.horizon().interpolate(light.sky(), 0.57);
-        Color facade = haze.interpolate(INK, 0.27 + layer * 0.21 + light.lights() * 0.24);
-        for (double x = -12; x < w; )
-        {
-            double width = (18 + layer * 9 + layout.nextInt(27)) * unit;
-            double height = (50 + layout.nextInt(125) + (2 - layer) * 22) * unit;
-            if (layout.nextDouble() < 0.15)
-            {
-                height *= 1.56;
-            }
-            double roof = line - height;
-            Color wall = facade.interpolate(INK, layout.nextDouble() * 0.28);
-            g.setFill(wall);
-            g.fillRect(x, roof, width + 1, height);
-            g.fillRect(x + width * 0.17, roof - 7, width * 0.63, 8);
-            if (height > h * 0.22)
-            {
-                g.fillRect(x + width * 0.44, roof - 30, 2, 26);
-                g.setFill(Color.web("#ff846d"));
-                g.fillOval(x + width * 0.44 - 1, roof - 31, 4, 4);
-            }
-            g.setFill(wall.interpolate(INK, 0.28));
-            g.fillRect(x + width * 0.72, roof, width * 0.28, height);
-            if (snow > 0)
-            {
-                g.setGlobalAlpha(snow * (0.50 + layer * 0.24));
-                g.setFill(MOON);
-                g.fillRoundRect(x - 1, roof - 2, width + 2, 4, 4, 4);
-                g.fillRoundRect(x + width * 0.17 - 1, roof - 10, width * 0.63 + 2, 5, 5, 5);
-                g.setGlobalAlpha(1);
-            }
-            if (layer > 0)
-            {
-                windows(light, x, roof, width, line, layer);
-            }
-            if (layer == 2)
-            {
-                reflections(light, x, width, line, h - line, wall);
-            }
-            x += width;
-        }
-    }
-
-    private void windows(DayNightView.Lighting light, double x, double roof, double width, double line, int layer)
-    {
-        Random panes = new Random((long) (x * 37 + layer));
-        Color glass = light.sky().deriveColor(0, 0.7, 1.2, 0.38);
-        Color warm = glass.interpolate(SUN, light.lights() * 0.95);
-        Color cool = glass.interpolate(MOON, light.lights() * 0.85);
-        for (double y = roof + 8; y < line - 5; y += 11)
-        {
-            for (double left = x + 5; left < x + width - 7; left += 8)
-            {
-                double p = panes.nextDouble();
-                if (p < 0.56)
-                {
-                    g.setFill(p < 0.36 ? warm : cool);
-                    g.fillRect(left, y, 4, layer == 1 ? 3 : 5);
-                }
-            }
-        }
-    }
-
-    private void reflections(DayNightView.Lighting light, double x, double width, double line, double depth, Color wall)
-    {
-        Random r = new Random((long) x);
-        for (int i = 0; i < 36; i++)
-        {
-            double t = i / 36.0;
-            double dx = (9 + 35 * t) * (r.nextDouble() - 0.5);
-            g.setFill(wall.deriveColor(0, 1, 1, (1 - t) * 0.52));
-            g.fillRect(x + dx, line + depth * t, width * (1 - 0.28 * t), depth / 36 + 0.5);
-            if (r.nextDouble() > 0.3)
-            {
-                g.setFill(SUN.deriveColor(0, 1, 1, (1 - t) * light.lights() * 0.58));
-                g.fillRect(x + width * 0.45 + dx, line + depth * t, 3 + t * 9, 2.3);
-            }
-        }
-    }
-
-    // Strisce spezzate seguono il moto della superficie, sotto i lampioni del molo.
-    private void waterfront(DayNightView.Lighting light, double w, double line, double h, double time)
-    {
-        g.setFill(INK);
-        g.fillRect(0, line - 9, w, 10);
-        for (int i = 0; i < w; i += 44)
-        {
-            g.fillRect(i, line - 23, 2, 16);
-            g.setFill(SUN.interpolate(INK, 1 - light.lights()));
-            g.fillOval(i - 2, line - 25, 6, 5);
-            g.setFill(INK);
-        }
-        Random ripple = new Random(315);
-        double solar = DayCycle.sun(time).visibility() * light.sun();
-        double lunar = DayCycle.moon(time).visibility() * light.moon();
-        double strength = solar + lunar;
-        Color shine = light.horizon();
-        if (solar > 0)
-        {
-            shine = SUN;
-        }
-        else if (lunar > 0)
-        {
-            shine = MOON;
-        }
-        double depth = h - line;
-        double center = 0.873 * w;
-        g.setFill(new RadialGradient(0, 0, center, line, depth, false, CycleMethod.NO_CYCLE,
-                new Stop(0, shine.deriveColor(0, 1, 1, 0.36 * strength)), new Stop(1, shine.deriveColor(0, 1, 1, 0))));
-        g.fillRect(center - depth, line, 2 * depth, depth);
-        for (int i = 0; i < 48; i++)
-        {
-            double t = i / 48.0;
-            double offset = Math.sin(i * 42.6 + time) * (7 + 34 * t);
-            double width = (9 + 45 * t) * (1.2 + Math.sin(i * 5 + time * 1.32));
-            g.setFill(shine.deriveColor(0, 1, 1, 0.84 * (1 - t) * strength));
-            g.fillRoundRect(center + offset - width / 2, line + t * depth, width, 2.7, 2, 2);
-        }
-        for (int i = 0; i < 640; i++)
-        {
-            double y = ripple.nextDouble();
-            double x = ripple.nextDouble() * w + 6 * Math.sin(i + time * 1.4);
-            double distance = Math.abs(x - 0.873 * w) / (20 + 75 * y);
-            double alpha = 0.04 + 0.18 * ripple.nextDouble() + 0.6 * strength * Math.max(0, 1 - distance);
-            g.setFill(shine.deriveColor(0, 1, 1, alpha));
-            g.fillRect(x, line + y * (h - line), 3 + y * 24, 1.6);
-        }
-    }
 }

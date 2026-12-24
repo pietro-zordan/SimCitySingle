@@ -59,7 +59,6 @@ public final class GameView implements GameObserver
     private final Runnable achievementSaveAction;
     private final String saveFilePath;
     private final GridView gridView;
-    private SeaView sea;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -428,10 +427,6 @@ public final class GameView implements GameObserver
             updateDisplayedState();
             // L'incontro si avvia solo avanzando al tick 510, non ricaricando
             // una partita già salvata su quel numero di tick.
-            if (controller.getCurrentTick() == 510 && controller.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
-            {
-                sea.setActive(false);
-            }
             ufoEncounterView.playIfNeeded();
         }
         finally
@@ -480,17 +475,6 @@ public final class GameView implements GameObserver
                 || eventAnimationView.isMissileAnimationRunning()
                 || eventAnimationView.isExplosionAnimationRunning()
                 || (ufoEncounterView != null && ufoEncounterView.getView().isVisible());
-    }
-
-    // Cmd+Shift+M apre il mare e lo stesso comando torna alla città.
-    private void toggleSea()
-    {
-        if (closed || tickInProgress || tickGate.isBusy() || blockingAnimation()
-                || controller.isGameOver() || controller.isFreemasonryInvitationPending())
-        {
-            return;
-        }
-        sea.setActive(!sea.isVisible());
     }
 
     // Sposta il focus dai controlli alla schermata di gioco.
@@ -733,13 +717,13 @@ public final class GameView implements GameObserver
         StackPane.setAlignment(gameOverView.getView(), Pos.CENTER);
 
         DayNightView dayNight = gridView.getDayNight();
-        rootWithToast.getChildren().add(0, dayNight.attach(rootWithToast, ufoEncounterView.getView()));
+        SkylineView background = dayNight.attach(rootWithToast, ufoEncounterView.getView());
+        background.follow(mapViewport, nextTurnButton);
+        rootWithToast.getChildren().add(0, background);
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());
-        sea = new SeaView(rootWithToast, mapViewport, nextTurnButton, soundManager);
-        sea.setLighting(dayNight);
         dayNight.start(soundManager);
-        Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
+        Scene gameScene = new Scene(rootWithToast, 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.N, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), () ->
         {
@@ -755,7 +739,6 @@ public final class GameView implements GameObserver
                 dayNight.toggleRain();
             }
         });
-        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), this::toggleSea);
         return gameScene;
     }
 
@@ -1268,7 +1251,6 @@ public final class GameView implements GameObserver
         statusView.updateStatistics();
         soundManager.setCityPopulation(controller.getPopulation());
         statusView.updateTick();
-        // La scena marina non parte automaticamente al caricamento.
 
         constructionToolbarView.refreshCosts();
 
@@ -1383,23 +1365,7 @@ public final class GameView implements GameObserver
 
         boolean gameOver = controller.isGameOver();
 
-        if (gameOver || controller.isFreemasonryInvitationPending())
-        {
-            sea.setActive(false);
-        }
-
         gridView.ensureGridSize();
-
-        // Ripristina il layout normale prima di calcolare le coordinate di un'animazione.
-        EventType activeEvent = controller.getActiveEventType();
-        if (sea.isVisible() && (activeEvent == EventType.MISSILE_ATTACK
-                || activeEvent == EventType.EARTHQUAKE || activeEvent == EventType.TSUNAMI
-                || controller.hasPendingExplosions()))
-        {
-            sea.setActive(false);
-            scene.getRoot().applyCss();
-            scene.getRoot().layout();
-        }
 
         if (gameOver)
         {
@@ -1433,11 +1399,6 @@ public final class GameView implements GameObserver
         refreshDemolitionButton();
 
         statusView.updateTick();
-        // Il mare resta una scelta manuale, salvo scene che richiedono la città.
-        if (SeaView.shouldClose(gameOver, controller.isFreemasonryInvitationPending(), blockingAnimation()))
-        {
-            sea.setActive(false);
-        }
         statusView.updateEventBanner();
         raEyeView.refresh(controller.getFreemasonryChoice());
 
@@ -1540,7 +1501,6 @@ public final class GameView implements GameObserver
         achievementNotificationView.stop();
         mailboxView.stop();
         ufoEncounterView.stop();
-        sea.setActive(false);
         eventAnimationView.stop();
         gridView.getDayNight().stop();
         gridView.stop();

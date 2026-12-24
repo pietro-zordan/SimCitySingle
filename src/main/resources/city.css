@@ -96,3 +96,16 @@
     -fx-stroke: -city-accent;
     -fx-stroke-width: 2.5;
 }
+
+.island-map > .viewport, .island-map > .corner {
+    -fx-background-color: transparent;
+}
+.city-game .island-zoom {
+    -fx-padding: 3 8;
+    -fx-background-color: -city-panel;
+    -fx-background-radius: 12;
+    -fx-max-width: 230;
+}
+.city-game .island-zoom .label {
+    -fx-text-fill: #f5faff;
+}

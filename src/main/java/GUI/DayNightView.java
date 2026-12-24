@@ -134,11 +134,6 @@ final class DayNightView
         skyFlakes.widthProperty().bind(gameRoot.widthProperty());
         skyFlakes.heightProperty().bind(gameRoot.heightProperty());
         controls = gameRoot;
-        skyline.widthProperty().bind(gameRoot.widthProperty());
-        skyline.heightProperty().bind(gameRoot.heightProperty());
-        skyline.widthProperty().addListener(observable -> redrawSky());
-        skyline.heightProperty().addListener(observable -> redrawSky());
-        controls.visibleProperty().addListener(observable -> redrawSky());
         updatePalette();
         return skyline;
     }
@@ -284,7 +279,7 @@ final class DayNightView
 
     private void redrawSky()
     {
-        if (controls != null && controls.isVisible())
+        if (controls != null && controls.isVisible() && !blackout.isVisible())
         {
             skyline.draw(lighting, seconds, snow.cover(), rain);
         }

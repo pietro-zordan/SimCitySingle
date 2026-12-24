@@ -10,6 +10,8 @@ import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Pos;
+import javafx.geometry.Bounds;
+import javafx.geometry.BoundingBox;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -72,11 +74,12 @@ public final class MapViewport
                 expanded ? VIEWPORT_HEIGHT : initialGridHeight);
 
         scrollPane = new ScrollPane(mapHolder);
+        scrollPane.getStyleClass().add("island-map");
         // Il focus azzurro dello ScrollPane disegnava un secondo quadrato
         // attorno alla mappa, assente prima dell'espansione.
         scrollPane.setFocusTraversable(false);
         scrollPane.setStyle(
-                "-fx-background-color: #0b223c;"
+                "-fx-background-color: transparent; -fx-background: transparent;"
                         + "-fx-background-insets: -4;"
                         + "-fx-background-radius: 3;"
                         + "-fx-border-color: transparent;"
@@ -191,6 +194,7 @@ public final class MapViewport
 
         zoomControls = new HBox(6, zoomOutButton, zoomLabel, zoomInButton, fitGridButton);
         zoomControls.setAlignment(Pos.CENTER);
+        zoomControls.getStyleClass().add("island-zoom");
 
         zoomControls.setVisible(expanded);
         zoomControls.setManaged(expanded);
@@ -449,6 +453,25 @@ public final class MapViewport
             fitAfterSea = false;
             Platform.runLater(this::animateToFit);
         }
+    }
+
+    // La costa segue solo la parte della griglia visibile dopo zoom e scorrimento.
+    Bounds visibleIsland(Node background)
+    {
+        Bounds grid = background.sceneToLocal(mapContent.localToScene(mapContent.getLayoutBounds()));
+        Bounds clip = scrollPane.getViewportBounds();
+        Bounds window = background.sceneToLocal(scrollPane.localToScene(
+                new BoundingBox(0, 0, clip.getWidth(), clip.getHeight())));
+        return intersection(grid, window);
+    }
+
+    static Bounds intersection(Bounds grid, Bounds window)
+    {
+        double x = Math.max(grid.getMinX(), window.getMinX());
+        double y = Math.max(grid.getMinY(), window.getMinY());
+        double width = Math.min(grid.getMaxX(), window.getMaxX()) - x;
+        double height = Math.min(grid.getMaxY(), window.getMaxY()) - y;
+        return new BoundingBox(x, y, Math.max(0, width), Math.max(0, height));
     }
 
     // Restituisce il livello grafico dedicato agli effetti degli eventi.

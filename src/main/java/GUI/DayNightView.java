@@ -20,6 +20,7 @@ final class DayNightView
 {
     static final double CYCLE_SECONDS = DayCycle.SECONDS;
     private static final long FRAME_INTERVAL = 80_000_000L;
+    private static final long PALETTE_INTERVAL = 400_000_000L;
 
     record Lighting(Color top, Color sky, Color horizon, Color tint, Color accent, Color panel,
                     double lights, double sun, double moon)
@@ -60,6 +61,7 @@ final class DayNightView
     private Pane controls;
     private long startedAt;
     private long lastFrame;
+    private long lastPaletteFrame;
     private long lastFlakeFrame;
     private double seconds;
     private SoundManager soundManager;
@@ -78,6 +80,12 @@ final class DayNightView
             {
                 lastFrame = now;
                 update(seconds);
+            }
+            // Evita di ricalcolare lo stile CSS dell'intera interfaccia a ogni fotogramma.
+            if (lastPaletteFrame == 0 || now - lastPaletteFrame >= PALETTE_INTERVAL)
+            {
+                lastPaletteFrame = now;
+                updatePalette();
             }
             if (snow.flakes() > 0 && now - lastFlakeFrame >= 30_000_000L)
             {
@@ -203,7 +211,6 @@ final class DayNightView
             shade.setFill(new LinearGradient(0, 0, 0.85, 1, true, CycleMethod.NO_CYCLE,
                     new Stop(0, tint.deriveColor(0, 1, 1, 0.64)), new Stop(1, tint)));
             lights.setOpacity(frame.lights());
-            updatePalette();
         }
         redrawSky();
     }
@@ -246,6 +253,7 @@ final class DayNightView
         this.soundManager = soundManager;
         startedAt = 0;
         lastFrame = 0;
+        lastPaletteFrame = 0;
         timer.start();
     }
 

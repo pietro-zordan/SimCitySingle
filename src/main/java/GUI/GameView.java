@@ -118,9 +118,11 @@ public final class GameView implements GameObserver
 
     private final Scene scene;
     private boolean observerRegistered;
-    private boolean closed;
+    private volatile boolean closed;
     private boolean defeatSoundPlayed;
     private volatile boolean tickInProgress;
+    private final TickGate tickGate = new TickGate();
+    private final PauseTransition tickCooldown = new PauseTransition(Duration.millis(TickGate.COOLDOWN_MILLIS));
     private final AtomicBoolean refreshScheduled = new AtomicBoolean(false);
     private AnimationTimer performanceTimer;
 
@@ -312,6 +314,17 @@ public final class GameView implements GameObserver
     // Configura le dimensioni e il click sul pulsante di avanzamento del turno.
     private void configureNextTurnButton()
     {
+        tickCooldown.setOnFinished(event ->
+        {
+            tickGate.finishCooldown();
+            if (!closed && !eventAnimationView.isTsunamiAnimationRunning()
+                    && !eventAnimationView.isEarthquakeAnimationRunning()
+                    && !eventAnimationView.isMissileAnimationRunning()
+                    && !eventAnimationView.isExplosionAnimationRunning())
+            {
+                nextTurnButton.setDisable(false);
+            }
+        });
         nextTurnButton.setMaxWidth(Double.MAX_VALUE);
         nextTurnButton.setFocusTraversable(false);
         nextTurnButton.setStyle("-fx-focus-color: transparent;" + "-fx-faint-focus-color: transparent;");
@@ -331,12 +344,16 @@ public final class GameView implements GameObserver
     // Il modello lavora su un solo thread; durante il calcolo la GUI non puo modificarlo.
     private void advanceTickInBackground()
     {
-        if (closed || tickInProgress || gameRoot.isDisabled() || nextTurnButton.isDisabled())
+        if (closed || tickInProgress || gameRoot.isDisabled() || nextTurnButton.isDisabled()
+                || blockingAnimation() || controller.isGameOver() || controller.isFreemasonryInvitationPending()
+                || !tickGate.tryStart())
         {
             return;
         }
 
         tickInProgress = true;
+        nextTurnButton.setDisable(true);
+        gameRoot.setDisable(true);
         gameRoot.setMouseTransparent(true);
 
         Task<Boolean> tickTask = new Task<Boolean>()
@@ -380,7 +397,14 @@ public final class GameView implements GameObserver
                 }
         );
 
-        tickExecutor.execute(tickTask);
+        try
+        {
+            tickExecutor.execute(tickTask);
+        }
+        catch (RuntimeException error)
+        {
+            failTick(error);
+        }
     }
 
     // Aggiorna la GUI e riabilita i comandi quando il modello ha finito.
@@ -404,13 +428,15 @@ public final class GameView implements GameObserver
             updateDisplayedState();
             // L'incontro si avvia solo avanzando al tick 510, non ricaricando
             // una partita già salvata su quel numero di tick.
+            if (controller.getCurrentTick() == 510 && controller.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
+            {
+                sea.setActive(false);
+            }
             ufoEncounterView.playIfNeeded();
         }
         finally
         {
-            gameRoot.setMouseTransparent(false);
-            gameRoot.setDisable(controller.isGameOver() || controller.isFreemasonryInvitationPending());
-            clearControlFocus();
+            releaseTickControls();
         }
     }
 
@@ -433,10 +459,38 @@ public final class GameView implements GameObserver
         }
         finally
         {
-            gameRoot.setMouseTransparent(false);
-            gameRoot.setDisable(controller.isGameOver() || controller.isFreemasonryInvitationPending());
-            clearControlFocus();
+            releaseTickControls();
         }
+    }
+
+    // Non si accodano click: il turno successivo aspetta anche un breve intervallo grafico.
+    private void releaseTickControls()
+    {
+        gameRoot.setMouseTransparent(false);
+        gameRoot.setDisable(controller.isGameOver() || controller.isFreemasonryInvitationPending());
+        nextTurnButton.setDisable(true);
+        tickCooldown.playFromStart();
+        clearControlFocus();
+    }
+
+    private boolean blockingAnimation()
+    {
+        return eventAnimationView.isTsunamiAnimationRunning()
+                || eventAnimationView.isEarthquakeAnimationRunning()
+                || eventAnimationView.isMissileAnimationRunning()
+                || eventAnimationView.isExplosionAnimationRunning()
+                || (ufoEncounterView != null && ufoEncounterView.getView().isVisible());
+    }
+
+    // Cmd+Shift+M apre il mare e lo stesso comando torna alla città.
+    private void toggleSea()
+    {
+        if (closed || tickInProgress || tickGate.isBusy() || blockingAnimation()
+                || controller.isGameOver() || controller.isFreemasonryInvitationPending())
+        {
+            return;
+        }
+        sea.setActive(!sea.isVisible());
     }
 
     // Sposta il focus dai controlli alla schermata di gioco.
@@ -686,7 +740,14 @@ public final class GameView implements GameObserver
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
-        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.N, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), dayNight::previewSnow);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.N, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), () ->
+        {
+            if (!tickInProgress && !blockingAnimation())
+            {
+                dayNight.previewSnow();
+            }
+        });
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), this::toggleSea);
         return gameScene;
     }
 
@@ -1198,7 +1259,7 @@ public final class GameView implements GameObserver
         statusView.updateBudget();
         statusView.updateStatistics();
         statusView.updateTick();
-        sea.setActive(!controller.isGameOver() && SeaView.isVisibleAt(controller.getCurrentTick()));
+        // La scena marina non parte automaticamente al caricamento.
 
         constructionToolbarView.refreshCosts();
 
@@ -1307,6 +1368,11 @@ public final class GameView implements GameObserver
 
         boolean gameOver = controller.isGameOver();
 
+        if (gameOver || controller.isFreemasonryInvitationPending())
+        {
+            sea.setActive(false);
+        }
+
         gridView.ensureGridSize();
 
         if (gameOver)
@@ -1340,7 +1406,11 @@ public final class GameView implements GameObserver
         refreshDemolitionButton();
 
         statusView.updateTick();
-        sea.setActive(!controller.isGameOver() && SeaView.isVisibleAt(controller.getCurrentTick()));
+        // Il mare resta una scelta manuale, salvo scene che richiedono la città.
+        if (SeaView.shouldClose(gameOver, controller.isFreemasonryInvitationPending(), blockingAnimation()))
+        {
+            sea.setActive(false);
+        }
         statusView.updateEventBanner();
         raEyeView.refresh(controller.getFreemasonryChoice());
 
@@ -1421,6 +1491,7 @@ public final class GameView implements GameObserver
     public void close()
     {
         closed = true;
+        tickCooldown.stop();
         if (performanceTimer != null)
         {
             performanceTimer.stop();

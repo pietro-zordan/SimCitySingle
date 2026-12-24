@@ -7,14 +7,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class SeaViewTest
 {
     @Test
-    void seaIsVisibleOnlyDuringTheTenPreviewTicks()
+    void manualSeaStaysOpenUntilABlockingScene()
     {
-        assertFalse(SeaView.isVisibleAt(19));
-        for (int tick = 20; tick < 30; tick++)
-        {
-            assertTrue(SeaView.isVisibleAt(tick));
-        }
-        assertFalse(SeaView.isVisibleAt(30));
-        assertFalse(SeaView.isVisibleAt(510));
+        assertFalse(SeaView.shouldClose(false, false, false));
+        assertTrue(SeaView.shouldClose(true, false, false));
+        assertTrue(SeaView.shouldClose(false, true, false));
+        assertTrue(SeaView.shouldClose(false, false, true));
     }
 }

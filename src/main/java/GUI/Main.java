@@ -14,6 +14,12 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundImage;
+import javafx.scene.layout.BackgroundPosition;
+import javafx.scene.layout.BackgroundRepeat;
+import javafx.scene.layout.BackgroundSize;
+import javafx.scene.image.Image;
 import javafx.scene.layout.VBox;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -43,6 +49,7 @@ public class Main
 
     private AchievementManager achievementManager;
 
+    private Image homeBackground;
     private Stage stage;
     private Controller controller;
     private GameView gameView;
@@ -195,7 +202,18 @@ public class Main
         layout.setPadding(new Insets(20));
 
         BorderPane root = new BorderPane();
+        // L'immagine mantiene le proporzioni e copre la finestra anche ridimensionandola.
+        if (homeBackground == null)
+        {
+            homeBackground = new Image(Main.class.getResource("/images/menu-background.jpg").toExternalForm());
+        }
+        root.setBackground(new Background(new BackgroundImage(homeBackground, BackgroundRepeat.NO_REPEAT,
+                BackgroundRepeat.NO_REPEAT, BackgroundPosition.CENTER,
+                new BackgroundSize(BackgroundSize.AUTO, BackgroundSize.AUTO, false, false, false, true))));
         root.setCenter(layout);
+
+        labelInfo.setStyle("-fx-background-color: rgba(15, 34, 48, 0.78); -fx-text-fill: white;"
+                + "-fx-background-radius: 6; -fx-padding: 7 11 7 11;");
 
         BorderPane.setAlignment(labelInfo, Pos.BOTTOM_RIGHT);
 

@@ -19,8 +19,6 @@ import javafx.scene.paint.Stop;
 // Scena a tutta finestra. Usa la stessa città della partita e lascia il turno al giocatore.
 final class SeaView extends Pane
 {
-    private static final int FIRST_TICK = 20;
-    private static final int TICKS = 10;
     private static final Color INK = Color.web("#083453");
     private static final Color FOAM = Color.web("#e1ffff");
     private static final Color[] WATER = {
@@ -83,9 +81,10 @@ final class SeaView extends Pane
         this.lighting = lighting;
     }
 
-    static boolean isVisibleAt(int tick)
+    // Le scene bloccanti riportano alla città, ma non attivano mai il mare.
+    static boolean shouldClose(boolean gameOver, boolean invitation, boolean blockingAnimation)
     {
-        return tick >= FIRST_TICK && tick < FIRST_TICK + TICKS;
+        return gameOver || invitation || blockingAnimation;
     }
 
     // Il passaggio da un tick al successivo non interrompe il volo.

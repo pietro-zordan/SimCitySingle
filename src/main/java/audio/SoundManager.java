@@ -440,7 +440,8 @@ public class SoundManager
         }
 
         // Ferma prima la vecchia traccia, anche se il timer ha saltato un fotogramma.
-        if (selected != activeAmbience)
+        boolean changed = selected != activeAmbience;
+        if (changed)
         {
             silenceAmbience();
             activeAmbience = selected;
@@ -451,7 +452,8 @@ public class SoundManager
             double intro = Math.max(0, Math.min(1, (seconds - lastSeaTime) / 0.8));
             double volume = intro * selected.volume * gain * (1 - 0.8 * snowIntensity);
             player.setVolume(volume);
-            if (player.getStatus() != MediaPlayer.Status.PLAYING)
+            // play() è asincrono: richiedilo una sola volta per cambio di fase.
+            if (changed)
             {
                 player.play();
             }

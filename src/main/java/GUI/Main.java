@@ -21,6 +21,8 @@ import javafx.scene.layout.BackgroundRepeat;
 import javafx.scene.layout.BackgroundSize;
 import javafx.scene.image.Image;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
+import javafx.scene.control.ButtonType;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
@@ -101,6 +103,7 @@ public class Main
         Button demoButton = new Button("Città avanzata (demo)");
 
         Button achievementsButton = new Button("Achievements");
+        Button shortcutsButton = new Button("Scorciatoie");
 
         Label labelInfo = new Label(
                 "Created by: Borsetto Daniele, "
@@ -113,6 +116,7 @@ public class Main
         loadButton.setPrefWidth(200);
         demoButton.setPrefWidth(200);
         achievementsButton.setPrefWidth(200);
+        shortcutsButton.setPrefWidth(200);
         String menuButtonStyle = "-fx-background-color: #fff7e8; -fx-text-fill: #7d561f;"
                         + "-fx-border-color: #e5c995; -fx-border-radius: 7;"
                         + "-fx-background-radius: 7; -fx-cursor: hand;"
@@ -122,6 +126,7 @@ public class Main
         loadButton.setStyle(menuButtonStyle);
         demoButton.setStyle(menuButtonStyle);
         achievementsButton.setStyle(menuButtonStyle);
+        shortcutsButton.setStyle(menuButtonStyle);
 
         // Avvia una nuova partita.
         startButton.setOnAction(
@@ -173,7 +178,9 @@ public class Main
                 }
         );
 
-        VBox layout = new VBox(15, startButton, loadButton, demoButton, achievementsButton);
+        shortcutsButton.setOnAction(event -> showShortcuts());
+
+        VBox layout = new VBox(15, startButton, loadButton, demoButton, achievementsButton, shortcutsButton);
 
         // Aggiunge il pulsante per riprendere una partita già iniziata.
         if (controller != null)
@@ -241,6 +248,51 @@ public class Main
         );
 
         stage.setScene(scene);
+    }
+
+    // Mostra le combinazioni Mac già disponibili, senza eseguire alcuna azione.
+    private void showShortcuts()
+    {
+        Alert dialog = new Alert(Alert.AlertType.NONE, "", ButtonType.CLOSE);
+        dialog.initOwner(stage);
+        dialog.setTitle("Scorciatoie");
+        dialog.setHeaderText("Scorciatoie da tastiera — Mac");
+
+        GridPane shortcuts = new GridPane();
+        shortcuts.setHgap(20);
+        shortcuts.setVgap(14);
+        shortcuts.setPadding(new Insets(12));
+
+        addShortcut(shortcuts, 0, "Nevicata", "⌘ + ⇧ + N",
+                "Durante la partita: avvia la nevicata.");
+        addShortcut(shortcuts, 2, "Mostro marino", "⌘ + ⇧ + M",
+                "Durante la partita: apre o chiude la scena marina.");
+        addShortcut(shortcuts, 4, "Reset achievements", "⌘ + ⇧ + A",
+                "Dal menu iniziale: cancella tutti gli obiettivi sbloccati.");
+
+        dialog.getDialogPane().setContent(shortcuts);
+        dialog.getDialogPane().setMinWidth(460);
+        dialog.showAndWait();
+    }
+
+    // Aggiunge una scorciatoia e la sua descrizione alla finestra.
+    private void addShortcut(GridPane grid, int row, String name, String keys, String description)
+    {
+        Label title = new Label(name);
+        title.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+
+        Label combination = new Label(keys);
+        combination.setStyle("-fx-background-color: #fff7e8; -fx-text-fill: #7d561f;"
+                + "-fx-border-color: #e5c995; -fx-background-radius: 6;"
+                + "-fx-border-radius: 6; -fx-padding: 7 12; -fx-font-size: 15px;");
+
+        Label detail = new Label(description);
+        detail.setWrapText(true);
+        detail.setStyle("-fx-text-fill: #475569;");
+
+        grid.add(title, 0, row);
+        grid.add(combination, 1, row);
+        grid.add(detail, 0, row + 1, 2, 1);
     }
 
     // Crea e mostra la schermata degli obiettivi.

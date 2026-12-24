@@ -29,6 +29,7 @@ import javafx.util.Duration;
 import model.MailMessage;
 import model.Mailbox;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +42,14 @@ public final class MailboxView
     private final SoundManager soundManager;
     private final Map<String, Preview> previews = new HashMap<>();
     private record Preview(VBox node, boolean read, boolean expanded) { }
+    private enum Mode { CLOSED, PREVIEW, INBOX }
+    private Mode mode = Mode.CLOSED;
+    private Mode displayedMode;
+    private int displayedCount;
     private int displayedUnreadCount;
+    private final Label unreadBadge = new Label();
     private String displayedExpandedId;
+    private String latestId;
     private final VBox view;
     private final VBox entries;
     private final Label heading;
@@ -59,7 +66,6 @@ public final class MailboxView
     private ParallelTransition foldingAnimation;
     private ImageView foldingGhost;
     private String expandedId;
-    private boolean docked;
     private boolean attached;
 
     /** Prepara le anteprime, il lettore e l'icona della posta richiusa. */
@@ -101,19 +107,8 @@ public final class MailboxView
 
         cornerButton = createCornerButton();
         readerOverlay = createReaderOverlay();
-        // La casella si richiude solo dopo la chiusura dell'ultima lettera letta.
-        dockingDelay.setOnFinished(new EventHandler<ActionEvent>()
-        {
-            // Richiude la casella di posta quando tutti i messaggi sono stati letti.
-            @Override
-            public void handle(ActionEvent event)
-            {
-                if (!docked && expandedId == null && mailbox.hasMessages() && mailbox.getUnreadCount() == 0)
-                {
-                    foldIntoCorner();
-                }
-            }
-        });
+        // Lascia terminare la chiusura del lettore prima di ripiegare la posta.
+        dockingDelay.setOnFinished(event -> foldIntoCorner());
 
         refresh();
     }
@@ -132,99 +127,99 @@ public final class MailboxView
         StackPane.setAlignment(cornerButton, Pos.BOTTOM_RIGHT);
         StackPane.setMargin(cornerButton, new Insets(0, 16, 16, 0));
 
-        // Una partita caricata con tutta la posta già letta mostra solo l'icona.
-        docked = mailbox.hasMessages() && mailbox.getUnreadCount() == 0;
-        refresh();
         attached = true;
     }
 
-    // Aggiorna la visibilità anche quando si apre o si richiude la stessa casella.
+    // Solo il pulsante in basso a destra apre l'intera casella.
     public void refresh()
     {
         int count = mailbox.getMessageCount();
         int unreadCount = mailbox.getUnreadCount();
-        boolean hasMessages = count > 0;
-        boolean wasDocked = docked;
-        boolean animateArrival = attached && hasMessages && (previews.isEmpty() || (docked && unreadCount > 0));
-        if (docked && unreadCount > 0)
+        if (count == displayedCount && unreadCount == displayedUnreadCount
+                && mode == displayedMode && Objects.equals(expandedId, displayedExpandedId))
         {
-            // Una nuova lettera fa ricomparire la casella nel pannello laterale.
+            return;
+        }
+
+        List<MailMessage> messages = mailbox.getMessages();
+        MailMessage latest = messages.isEmpty() ? null : messages.get(count - 1);
+        latestId = latest == null ? null : latest.getId();
+        boolean newMail = count > displayedCount && latest != null && !latest.isRead();
+        boolean wasClosed = mode == Mode.CLOSED;
+        if (newMail)
+        {
             stopFoldingAnimation();
-            docked = false;
+            if (mode != Mode.INBOX)
+            {
+                mode = Mode.PREVIEW;
+            }
+            if (attached)
+            {
+                soundManager.playMailNotificationSound();
+            }
         }
 
-        view.setVisible(hasMessages && !docked);
-        view.setManaged(hasMessages && !docked);
-        cornerButton.setVisible(hasMessages && docked && foldingAnimation == null);
-
-        if (!hasMessages)
-        {
-            expandedId = null;
-            readerOverlay.setVisible(false);
-            return;
-        }
-
-        // La casella permette solo di aggiungere lettere e di segnarle come lette.
-        if (count == previews.size() && unreadCount == displayedUnreadCount
-                && Objects.equals(expandedId, displayedExpandedId))
-        {
-            return;
-        }
-
+        displayedCount = count;
         displayedUnreadCount = unreadCount;
         displayedExpandedId = expandedId;
-        heading.setText(unreadCount > 0 ? "MAIL  ·  " + unreadCount + " new" : "MAIL");
-        boolean newMessageArrived = false;
-        List<MailMessage> messages = mailbox.getMessages();
+        displayedMode = mode;
 
-        // Inserisce le nuove lettere in cima e sostituisce solo le anteprime cambiate.
-        for (MailMessage message : messages)
+        cornerButton.setVisible(count > 0);
+        unreadBadge.setVisible(unreadCount > 0);
+        unreadBadge.setText(Integer.toString(unreadCount));
+        String action = mode == Mode.INBOX ? "Close mail" : "Open mail";
+        cornerButton.setAccessibleText(action);
+        cornerButton.getTooltip().setText(action);
+        view.setVisible(mode != Mode.CLOSED);
+        view.setManaged(view.isVisible());
+        if (mode == Mode.CLOSED)
         {
-            String id = message.getId();
-            boolean expanded = id.equals(expandedId);
-            Preview previous = previews.get(id);
-            if (previous != null && previous.read() == message.isRead() && previous.expanded() == expanded)
-            {
-                continue;
-            }
+            return;
+        }
 
-            VBox entry = createEntry(message);
-            previews.put(id, new Preview(entry, message.isRead(), expanded));
-            if (previous != null)
+        boolean previewOnly = mode == Mode.PREVIEW;
+        String inboxTitle = unreadCount > 0 ? "MAIL  ·  " + unreadCount + " new" : "MAIL";
+        heading.setText(previewOnly ? "NEW MAIL" : inboxTitle);
+        int first = previewOnly ? count - 1 : 0;
+        List<VBox> visibleEntries = new ArrayList<>();
+        for (int i = count - 1; i >= first; i--)
+        {
+            visibleEntries.add(getPreview(messages.get(i)));
+        }
+        entries.getChildren().setAll(visibleEntries);
+        scroll.setPrefViewportHeight(Math.min(230, 8 + visibleEntries.size() * 68));
+
+        if (newMail && attached)
+        {
+            scroll.setVvalue(0);
+            if (wasClosed)
             {
-                int index = entries.getChildren().indexOf(previous.node());
-                entries.getChildren().set(index, entry);
+                playArrival();
             }
             else
             {
-                entries.getChildren().add(0, entry);
-                if (attached)
-                {
-                    newMessageArrived = true;
-                    if (!wasDocked)
-                    {
-                        playNewEntryArrival(entry);
-                    }
-                }
+                playNewEntryArrival(visibleEntries.get(0));
             }
-        }
-
-        if (newMessageArrived)
-        {
-            soundManager.playMailNotificationSound();
-        }
-
-        // L'elenco resta piccolo e scorre quando arrivano molte lettere.
-        int estimatedHeight = 8 + messages.size() * 68;
-        scroll.setPrefViewportHeight(Math.min(230, estimatedHeight));
-
-        if (animateArrival)
-        {
-            playArrival();
         }
     }
 
-    /** Fa scendere dolcemente la casella quando arriva la prima nuova lettera. */
+    // Riutilizza l'anteprima finché non cambia lo stato della lettera.
+    private VBox getPreview(MailMessage message)
+    {
+        String id = message.getId();
+        boolean expanded = id.equals(expandedId);
+        Preview previous = previews.get(id);
+        if (previous != null && previous.read() == message.isRead() && previous.expanded() == expanded)
+        {
+            return previous.node();
+        }
+
+        VBox entry = createEntry(message);
+        previews.put(id, new Preview(entry, message.isRead(), expanded));
+        return entry;
+    }
+
+    // Mostra l'anteprima o la casella aperta dal giocatore.
     private void playArrival()
     {
         if (arrivalAnimation != null)
@@ -345,11 +340,13 @@ public final class MailboxView
             @Override
             public void handle(ActionEvent event)
             {
+                // Dopo la singola anteprima le lettere precedenti restano nella busta.
+                boolean closePreview = mode == Mode.PREVIEW && Objects.equals(expandedId, latestId);
                 readerOverlay.setVisible(false);
                 expandedId = null;
                 refresh();
 
-                if (mailbox.hasMessages() && mailbox.getUnreadCount() == 0)
+                if (closePreview || mailbox.getUnreadCount() == 0)
                 {
                     dockingDelay.playFromStart();
                 }
@@ -421,7 +418,10 @@ public final class MailboxView
         Polygon fold = new Polygon(0, 0, 11, 0, 11, 11);
         fold.setFill(Color.web("#d9e4f0"));
 
-        StackPane graphic = new StackPane(paper, envelope, fold);
+        unreadBadge.setStyle("-fx-background-color: #b83241; -fx-background-radius: 12;"
+                + "-fx-text-fill: white; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 1 5;");
+        StackPane.setAlignment(unreadBadge, Pos.TOP_RIGHT);
+        StackPane graphic = new StackPane(paper, envelope, fold, unreadBadge);
         graphic.setMinSize(42, 44);
         StackPane.setAlignment(fold, Pos.TOP_RIGHT);
         StackPane.setMargin(fold, new Insets(4, 4, 0, 0));
@@ -436,21 +436,19 @@ public final class MailboxView
                         + "-fx-faint-focus-color: transparent;"
         );
         button.setVisible(false);
-        button.setOnAction(new EventHandler<ActionEvent>()
+        button.setOnAction(event ->
         {
-            // Riapre la casella di posta con l'animazione prevista.
-            @Override
-            public void handle(ActionEvent event)
+            stopFoldingAnimation();
+            if (mode == Mode.INBOX)
             {
-                docked = false;
-                refresh();
-
-                // Alla riapertura la casella torna dolcemente nel pannello.
-                view.setOpacity(0);
-                FadeTransition reveal = new FadeTransition(Duration.millis(220), view);
-                reveal.setToValue(1);
-                reveal.play();
+                foldIntoCorner();
+                return;
             }
+
+            mode = Mode.INBOX;
+            refresh();
+            scroll.setVvalue(0);
+            playArrival();
         });
         return button;
     }
@@ -460,12 +458,12 @@ public final class MailboxView
     {
         if (view.getScene() == null)
         {
-            docked = true;
+            mode = Mode.CLOSED;
             refresh();
             return;
         }
 
-        // Il cue parte esattamente quando inizia il movimento verso l'angolo.
+        // Ripiega la casella verso la busta anche se restano altre lettere da leggere.
         soundManager.playMailDockSound();
 
         Bounds from = animationLayer.sceneToLocal(view.localToScene(view.getBoundsInLocal()));
@@ -476,7 +474,7 @@ public final class MailboxView
         foldingGhost.relocate(from.getMinX(), from.getMinY());
         animationLayer.getChildren().add(foldingGhost);
 
-        docked = true;
+        mode = Mode.CLOSED;
         refresh();
 
         Duration duration = Duration.millis(540);
@@ -502,7 +500,6 @@ public final class MailboxView
                 animationLayer.getChildren().remove(foldingGhost);
                 foldingGhost = null;
                 foldingAnimation = null;
-                refresh();
             }
         });
         foldingAnimation.play();

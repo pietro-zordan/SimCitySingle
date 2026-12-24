@@ -31,6 +31,8 @@ public class SoundManager
     private final AudioClip mailNotificationSound;
     private final AudioClip mailDockSound;
     private final AudioClip saveGameSound;
+    private final AudioClip resumeGameSound;
+    private final AudioClip loadGameSound;
     private final AudioClip earthquakeSound;
     private final AudioClip defeatSound;
 
@@ -60,28 +62,9 @@ public class SoundManager
         saveGameSound = loadClip("save_game_camera.wav");
         earthquakeSound = loadClip("earthquake_rumble.wav");
         earthquakeSound.setVolume(1.0);
-        defeatSound = loadFirstAvailableClip(
-                new String[] {
-                        "defeat.wav",
-                        "defeat.mp3",
-                        "Defeat.wav",
-                        "Defeat.mp3",
-                        "defeat_sound.wav",
-                        "defeat_sound.mp3",
-                        "defeatSound.wav",
-                        "defeatSound.mp3",
-                        "defeat-sound.wav",
-                        "defeat-sound.mp3",
-                        "defeat sound.wav",
-                        "defeat sound.mp3",
-                        "Defeat Sound.wav",
-                        "Defeat Sound.mp3",
-                        "game_over.wav",
-                        "game_over.mp3",
-                        "gameover.wav",
-                        "gameover.mp3"
-                }
-        );
+        resumeGameSound = loadClip("resume_game.wav");
+        loadGameSound = loadClip("load_game.wav");
+        defeatSound = loadClip("defeat.wav");
         firePlayer = loadPlayer("fire_roar.mp3");
         fireCracklePlayer = loadPlayer("fire.wav");
         firePlayer.setCycleCount(MediaPlayer.INDEFINITE);
@@ -99,6 +82,9 @@ public class SoundManager
         mailNotificationSound.setVolume(0.68);
         mailDockSound.setVolume(0.52);
         saveGameSound.setVolume(0.78);
+        resumeGameSound.setVolume(0.75);
+        loadGameSound.setVolume(0.78);
+        defeatSound.setVolume(0.85);
     }
 
     // Carica un breve effetto sonoro dalle risorse del gioco.
@@ -125,22 +111,6 @@ public class SoundManager
         }
 
         return new MediaPlayer(new Media(url.toExternalForm()));
-    }
-
-    // Carica il primo file audio disponibile tra quelli indicati.
-    private AudioClip loadFirstAvailableClip(String[] fileNames)
-    {
-        for (String fileName : fileNames)
-        {
-            URL url = getClass().getResource("/music-effects/" + fileName);
-
-            if (url != null)
-            {
-                return new AudioClip(url.toExternalForm());
-            }
-        }
-
-        return null;
     }
 
     // Riproduce il suono dello sblocco di un obiettivo.
@@ -322,7 +292,7 @@ public class SoundManager
         mailNotificationSound.play();
     }
 
-    // Accompagna la casella mentre si richiude nell'angolo dopo aver letto tutto.
+    // Accompagna la casella mentre si richiude nell'angolo.
     public void playMailDockSound()
     {
         mailDockSound.stop();
@@ -334,6 +304,18 @@ public class SoundManager
     {
         saveGameSound.stop();
         saveGameSound.play();
+    }
+
+    // Accompagna il ritorno alla partita in corso dal menu.
+    public void playResumeGameSound()
+    {
+        resumeGameSound.play();
+    }
+
+    // Segnala il clic per caricare la partita salvata.
+    public void playLoadGameSound()
+    {
+        loadGameSound.play();
     }
 
     // Interrompe gli effetti sonori della partita.
@@ -359,6 +341,8 @@ public class SoundManager
         mailNotificationSound.stop();
         mailDockSound.stop();
         saveGameSound.stop();
+        resumeGameSound.stop();
+        loadGameSound.stop();
         stopEarthquakeSound();
     }
 
@@ -375,13 +359,16 @@ public class SoundManager
         earthquakeSound.stop();
     }
 
-    // Riproduce il suono della sconfitta se disponibile.
+    // Accompagna la comparsa della schermata di sconfitta.
     public void playDefeatSound()
     {
-        if (defeatSound != null)
-        {
-            defeatSound.play();
-        }
+        defeatSound.play();
+    }
+
+    // Ferma la coda del suono se il giocatore esce o ricomincia subito.
+    public void stopDefeatSound()
+    {
+        defeatSound.stop();
     }
 
     // Controlla che l'indirizzo della risorsa audio sia valido.

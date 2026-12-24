@@ -550,29 +550,20 @@ public final class GameView implements GameObserver
 
         leftPanel.setPrefWidth(330);
 
-        // ---------- PULSANTI AZIONI ----------
-        VBox actionButtons = new VBox(10, eventAnimationView.getHackerAttackPanel(),
-                mailboxView.getView(), changePolicyButton, loanView.getActionButton(),
-                loanView.getRequestBox(), tsunamiInsuranceButton, tsunamiInsuranceBox, nuclearFireProtectionBox,
-                missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton);
-
-        actionButtons.setAlignment(Pos.CENTER);
-
         // ---------- PANNELLO LATERALE DESTRO ----------
-        // In una finestra bassa scorrono solo i comandi sotto Next Tick.
-        VBox controls = new VBox(20, statusView.getEventBanner(), actionButtons);
-        controls.setAlignment(Pos.TOP_CENTER);
-        ScrollPane options = new ScrollPane(controls);
-        options.setFitToWidth(true);
-        options.setFitToHeight(true);
-        options.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        options.setMinHeight(0);
-        options.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
-        VBox.setVgrow(options, Priority.ALWAYS);
+        VBox notifications = new VBox(10, statusView.getEventBanner(),
+                eventAnimationView.getHackerAttackPanel(), mailboxView.getView());
+        notifications.setAlignment(Pos.BOTTOM_CENTER);
 
-        // Il pulsante resta fermo quando compaiono il banner, la posta o le opzioni di gioco.
-        VBox rightPanel = new VBox(10, nextTurnButton, options);
-        rightPanel.setAlignment(Pos.TOP_CENTER);
+        VBox actions = new VBox(10, loanView.getActionButton(), loanView.getRequestBox(),
+                tsunamiInsuranceButton, tsunamiInsuranceBox, nuclearFireProtectionBox,
+                missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton);
+        actions.setAlignment(Pos.TOP_CENTER);
+
+        // Next Tick torna sotto la posta, al centro con Change policy.
+        // Le due zone si dividono lo spazio libero senza spostare i pulsanti.
+        VBox rightPanel = new VBox(10, createScrollableSection(notifications),
+                nextTurnButton, changePolicyButton, createScrollableSection(actions));
 
         rightPanel.setPadding(new Insets(10, 20, 10, 10));
 
@@ -625,7 +616,7 @@ public final class GameView implements GameObserver
 
         HBox centralContent = new HBox(20, leftPanel, gridColumn, rightPanel);
 
-        // Anche con poco spazio il pannello destro deve partire dal bordo superiore.
+        // Permette al pannello destro di adattarsi anche alle finestre basse.
         centralContent.setMinHeight(0);
         centralContent.setAlignment(Pos.CENTER);
 
@@ -663,6 +654,20 @@ public final class GameView implements GameObserver
         Scene gameScene = new Scene(rootWithToast, 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
         return gameScene;
+    }
+
+    // Lascia scorrere solo la sezione che non entra nella finestra.
+    private ScrollPane createScrollableSection(VBox content)
+    {
+        ScrollPane section = new ScrollPane(content);
+        section.setFitToWidth(true);
+        section.setFitToHeight(true);
+        section.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        section.setMinHeight(0);
+        section.setPrefHeight(0);
+        section.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        VBox.setVgrow(section, Priority.ALWAYS);
+        return section;
     }
 
     // Collega al pulsante l'annullamento della modalità demolizione.
@@ -1347,6 +1352,11 @@ public final class GameView implements GameObserver
         {
             controller.removeObserver(this);
             observerRegistered = false;
+        }
+
+        if (defeatSoundPlayed)
+        {
+            soundManager.stopDefeatSound();
         }
 
         toastHidePause.stop();

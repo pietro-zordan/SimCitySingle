@@ -67,7 +67,7 @@
   it is used as the short incoming-mail bell.
 - `mail_dock.wav`: `rollover1.wav` from Kenney's "UI SFX Set" (CC0 1.0),
   mirrored in the V-Sekai repository. It is used as the subtle UI cue while
-  the fully-read mailbox folds into the bottom-right corner.
+  the mailbox folds into the bottom-right corner.
 - `save_game_camera.wav`: `Shutter-02.wav` from the Kinoma camera sample,
   https://github.com/Kinoma/KPR-examples/tree/master/camera (Apache License 2.0).
   This is a short, clean camera-app shutter cue used when a manual game save
@@ -84,3 +84,12 @@
   trimmed to 5.8 seconds, with a 0.18-second fade-in and 1.3-second fade-out.
   Gain increased by 40%, with peaks limited to 0.95 to avoid clipping.
   The sound begins with the shake and ends with the animation.
+
+## Main menu and defeat
+
+Three original effects were generated for this game with OpenAI Sound.
+The clips were trimmed, adjusted for volume and exported as 44.1 kHz mono PCM16 WAV files.
+
+- `resume_game.wav` gives a short, rising electronic cue when resuming play.
+- `load_game.wav` gives a mechanical click when loading a saved city.
+- `defeat.wav` combines a low impact with a fading power-down effect on the defeat screen.

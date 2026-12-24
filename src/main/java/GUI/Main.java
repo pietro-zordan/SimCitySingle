@@ -133,6 +133,7 @@ public class Main
                     @Override
                     public void handle(ActionEvent event)
                     {
+                        soundManager.playLoadGameSound();
                         loadGame();
                     }
                 }
@@ -166,6 +167,7 @@ public class Main
                         @Override
                         public void handle(ActionEvent event)
                         {
+                            soundManager.playResumeGameSound();
                             showGameScreen();
                         }
                     }

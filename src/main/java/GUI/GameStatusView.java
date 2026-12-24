@@ -9,7 +9,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 
 // La classe GameStatusView gestisce la visualizzazione dello stato generale della partita.
 // Crea e aggiorna il pannello informativo laterale (budget, popolazione, felicità, tick) e il banner degli eventi attivi.
@@ -40,12 +39,9 @@ public final class GameStatusView
         // ---------- BARRA STATISTICHE (VERTICALE A SINISTRA) ----------
         infoPanel = new VBox(10, tickRow, budgetLabel, statsLabel, policyLabel);
         infoPanel.setPadding(new Insets(15));
-        infoPanel.setStyle(
-                "-fx-background-color: #f4f4f4;"
-                        + "-fx-background-radius: 8;"
-                        + "-fx-border-color: #ddd;"
-                        + "-fx-border-radius: 8;"
-        );
+        infoPanel.getStyleClass().add("city-status");
+        tickRow.getStyleClass().add("city-tick");
+        budgetLabel.getStyleClass().add("city-budget");
         infoPanel.setMinHeight(Region.USE_PREF_SIZE);
         VBox.setVgrow(statsLabel, Priority.NEVER); // non farla comprimere
     }
@@ -79,15 +75,8 @@ public final class GameStatusView
     {
         budgetLabel.setText("Budget: " + controller.getBudget() + " €");
 
-        // Colora il testo di rosso durante la crisi energetica
-        if (controller.getActiveEventType() == EventType.ENERGY_CRISIS)
-        {
-            budgetLabel.setTextFill(Color.RED);
-        }
-        else
-        {
-            budgetLabel.setTextFill(Color.BLACK);
-        }
+        budgetLabel.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("crisis"),
+                controller.getActiveEventType() == EventType.ENERGY_CRISIS);
     }
 
     // Aggiorna le statistiche della città (popolazione, inquinamento, economia, felicita, occupazione e politica attiva).

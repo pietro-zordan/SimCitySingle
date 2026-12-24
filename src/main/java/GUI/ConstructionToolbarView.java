@@ -84,7 +84,7 @@ public final class ConstructionToolbarView
         view = new VBox(8, categoryButtons, constructionButtons);
 
         view.setAlignment(Pos.CENTER);
-        view.setPadding(new Insets(0, 30, 20, 30));
+        view.setPadding(new Insets(0, 24, 4, 24));
 
         createConstructionButtons();
         configureCategoryButtons();
@@ -163,7 +163,7 @@ public final class ConstructionToolbarView
         infrastructureButton.setStyle("");
         servicesButton.setStyle("");
 
-        selectedCategoryButton.setStyle("-fx-font-weight: bold;");
+        selectedCategoryButton.setStyle("-fx-font-weight: bold; -fx-background-color: -city-accent; -fx-text-fill: #10233b;");
     }
 
     // Crea il riquadro di una costruzione con pulsante e indicazione del costo.

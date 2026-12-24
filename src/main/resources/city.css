@@ -1,0 +1,100 @@
+.city-game {
+    -fx-font-family: "System";
+    -fx-font-size: 13px;
+}
+.city-status, .chart-card, .city-tools, .city-actions {
+    -fx-background-color: -city-panel;
+    -fx-background-radius: 15;
+    -fx-border-color: rgba(215,237,255,0.42);
+    -fx-border-radius: 15;
+    -fx-border-width: 1;
+}
+.city-status .label, .city-tools .label, .chart-card .label, .city-actions .label {
+    -fx-text-fill: #f5faff;
+}
+.city-status .city-budget {
+    -fx-text-fill: -city-accent;
+}
+.city-status .city-budget:crisis {
+    -fx-text-fill: #ffad9e;
+}
+.city-tick {
+    -fx-padding: 3 10;
+    -fx-background-color: -city-accent;
+    -fx-background-radius: 7;
+    -fx-alignment: center-left;
+}
+.city-tick .label {
+    -fx-text-fill: #10233b;
+}
+.city-game .button {
+    -fx-font-size: 13px;
+    -fx-padding: 6 10;
+    -fx-background-color: #102b46, -city-button;
+    -fx-background-insets: 0, 1 1 3 1;
+    -fx-background-radius: 9, 8;
+    -fx-text-fill: #10233b;
+    -fx-cursor: hand;
+    -fx-alignment: center;
+}
+.city-game .button:hover, .city-game .button:focused {
+    -fx-background-color: #123047, -city-accent;
+}
+.city-game .button:pressed {
+    -fx-background-insets: 2 0 0 0, 3 1 1 1;
+}
+.city-game .button:disabled {
+    -fx-opacity: 1;
+    -fx-text-fill: #4a6074;
+    -fx-background-color: #c3d0db;
+    -fx-cursor: default;
+}
+.city-game .next-turn {
+    -fx-background-color: #102b46, -city-accent;
+    -fx-padding: 9 10;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 12, 11;
+}
+.city-game .next-turn:hover {
+    -fx-background-color: #102b46, derive(-city-accent, 25%);
+}
+.city-actions {
+    -fx-padding: 8;
+    -fx-spacing: 6;
+}
+.city-actions .button {
+    -fx-padding: 6 4;
+    -fx-wrap-text: true;
+    -fx-text-alignment: center;
+}
+.city-tools {
+    -fx-padding: 3 8 6 8;
+}
+.city-tools .button {
+    -fx-padding: 5 12;
+}
+.city-tools .label {
+    -fx-font-size: 13px;
+}
+.chart-card {
+    -fx-padding: 5;
+}
+.chart-card .chart-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.chart-card .axis {
+    -fx-tick-label-fill: #e8f4ff;
+    -fx-tick-label-font-size: 10px;
+}
+.chart-card .chart-plot-background {
+    -fx-background-color: rgba(4,18,40,0.36);
+}
+.chart-card .chart-vertical-grid-lines, .chart-card .chart-horizontal-grid-lines {
+    -fx-stroke: rgba(210,234,255,0.19);
+}
+.chart-card .chart-series-line {
+    -fx-stroke: -city-accent;
+    -fx-stroke-width: 2.5;
+}

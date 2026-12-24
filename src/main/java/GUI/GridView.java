@@ -75,8 +75,8 @@ public final class GridView
     private final Canvas buildingsCanvas = new Canvas();
     private final Canvas effectsCanvas = new Canvas();
     private final DayNightView dayNight = new DayNightView();
-    private final StackPane canvasLayer = new StackPane(buildingsCanvas, effectsCanvas,
-            dayNight.getShade(), dayNight.getLights());
+    private final StackPane canvasLayer = new StackPane(buildingsCanvas,
+            dayNight.getShade(), dayNight.getLights(), effectsCanvas);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
     private boolean[][] tsunamiCells;
@@ -154,6 +154,7 @@ public final class GridView
         infoLabel.setPadding(new Insets(5));
 
         effectsCanvas.setMouseTransparent(true);
+        canvasLayer.setStyle("-fx-background-color: #95a8af;");
         view.add(canvasLayer, 0, 0);
         configureMouse();
         rebuildCells();
@@ -683,10 +684,38 @@ public final class GridView
     private void renderCell(int row, int column, Controller.CellState state, boolean crisisActive)
     {
         boolean affected = crisisActive && isCrisisAffected(row, column, state);
+        boolean wasRoad = isRoad(row, column);
         renderedStates[row][column] = state;
         crisisCells[row][column] = affected;
         drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), state, affected);
         dayNight.renderCell(cellX(column), cellY(row), row, column, CELL_SIZE, state);
+        if (wasRoad != isRoad(row, column))
+        {
+            redrawRoad(row - 1, column);
+            redrawRoad(row + 1, column);
+            redrawRoad(row, column - 1);
+            redrawRoad(row, column + 1);
+        }
+    }
+
+    // Usa solo le celle già mostrate, senza modificare i collegamenti del modello.
+    private boolean isRoad(int row, int column)
+    {
+        if (row < 0 || column < 0 || row >= renderedStates.length || column >= renderedStates[row].length)
+        {
+            return false;
+        }
+        Controller.CellState state = renderedStates[row][column];
+        return state != null && !state.empty() && state.displayType() == ConstructionType.ROAD;
+    }
+
+    private void redrawRoad(int row, int column)
+    {
+        if (isRoad(row, column))
+        {
+            drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row),
+                    renderedStates[row][column], crisisCells[row][column]);
+        }
     }
 
     // Verifica se la cella deve mostrare l'effetto della crisi energetica.
@@ -703,7 +732,7 @@ public final class GridView
 
         boolean empty = state == null || state.empty();
         boolean grass = !empty && state.type() == ConstructionType.GRASS;
-        Paint fill = Color.WHITESMOKE;
+        Paint fill = CityTiles.LAND;
         if (!empty)
         {
             fill = getConstructionColor(state.displayType());
@@ -716,7 +745,22 @@ public final class GridView
         gc.setFill(fill);
         gc.fillRect(0, 0, CELL_SIZE, CELL_SIZE);
 
-        Color border = Color.LIGHTGRAY;
+        if (!empty && !state.onFire())
+        {
+            if (state.displayType() == ConstructionType.ROAD)
+            {
+                int row = (int) (y / (CELL_SIZE + view.getVgap()));
+                int col = (int) (x / (CELL_SIZE + view.getHgap()));
+                CityTiles.road(gc, isRoad(row - 1, col), isRoad(row, col + 1),
+                        isRoad(row + 1, col), isRoad(row, col - 1));
+            }
+            else
+            {
+                CityTiles.draw(gc, state.displayType());
+            }
+        }
+
+        Color border = CityTiles.EDGE;
         double strokeWidth = 1.0;
         if (crisis)
         {

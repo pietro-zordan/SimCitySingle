@@ -11,7 +11,9 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
-import javafx.scene.shape.Rectangle;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.Stop;
 
 // Scena a tutta finestra. Usa la stessa città della partita e lascia il turno al giocatore.
 final class SeaView extends Pane
@@ -33,6 +35,8 @@ final class SeaView extends Pane
     private long startTime;
     private double seconds;
     private DayNightView lighting;
+    private DayNightView.Lighting lastPalette;
+    private final Color[] palette = WATER.clone();
 
     private final AnimationTimer timer = new AnimationTimer()
     {
@@ -69,15 +73,10 @@ final class SeaView extends Pane
         getChildren().addAll(ocean, island, next);
     }
 
-    // Colora il mare e il mostro, lasciando intatti l'isola e il pulsante.
+    // Il mare segue l'orologio della città senza scurire il mostro e il pulsante.
     void setLighting(DayNightView lighting)
     {
         this.lighting = lighting;
-        Rectangle shade = lighting.createMatchingShade();
-        shade.setManaged(false);
-        shade.widthProperty().bind(ocean.widthProperty());
-        shade.heightProperty().bind(ocean.heightProperty());
-        getChildren().add(1, shade);
     }
 
     static boolean isVisibleAt(int tick)
@@ -144,7 +143,26 @@ final class SeaView extends Pane
         }
         GraphicsContext g = ocean.getGraphicsContext2D();
         g.setLineCap(StrokeLineCap.ROUND);
-        g.setFill(WATER[0]);
+        if (lighting == null)
+        {
+            g.setFill(WATER[0]);
+        }
+        else
+        {
+            DayNightView.Lighting frame = lighting.getLighting();
+            if (frame != lastPalette)
+            {
+                lastPalette = frame;
+                for (int i = 0; i < WATER.length; i++)
+                {
+                    palette[i] = WATER[i].interpolate(frame.sky(), (1 - frame.sun()) * 0.28)
+                            .interpolate(frame.top(), frame.lights() * (0.78 - 0.09 * i));
+                }
+            }
+            g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                    new Stop(0, frame.horizon().interpolate(palette[0], 0.53)),
+                    new Stop(0.58, palette[0]), new Stop(1, palette[0].darker())));
+        }
         g.fillRect(0, 0, w, h);
         drawCoast(g, coast, time);
         drawWaves(g, w, h, coast, time);
@@ -174,7 +192,6 @@ final class SeaView extends Pane
         }
 
         g.save();
-        g.setStroke(warm ? Color.web("#ffe2a1") : Color.web("#d9f6ff"));
         for (int side = 0; side < 2; side++)
         {
             double center = side == 0 ? channel / 2 : ocean.getWidth() - channel / 2;
@@ -183,7 +200,7 @@ final class SeaView extends Pane
                 double y = ocean.getHeight() * (0.18 + i * 0.055);
                 double x = center + Math.sin(i * 2.3 + time * 0.55) * channel * 0.16;
                 double length = Math.min(54, channel * 0.22) * (0.5 + 0.5 * Math.sin(i * 1.8 + time));
-                g.setGlobalAlpha(strength * (0.35 + 0.25 * Math.sin(i + time)));
+                g.setStroke(frame.accent().deriveColor(0, 1, 1, strength * (0.55 + 0.33 * Math.sin(i + time))));
                 g.setLineWidth(1.5 + i * 0.12);
                 g.strokeLine(x - length, y, x + length, y);
             }
@@ -202,7 +219,7 @@ final class SeaView extends Pane
             int crests = Math.max(4, (int) (length / (58 - band * 6)));
             g.save();
             g.translate(coast.getMinX() - distance, coast.getMinY() - distance);
-            g.setFill(WATER[band]);
+            g.setFill(palette[band]);
             g.beginPath();
             g.moveTo(0, 0);
             for (int side = 0; side < 4; side++)
@@ -241,7 +258,7 @@ final class SeaView extends Pane
             double size = 1 + Math.sin(phase) * 0.28;
             if (i % 5 == 0)
             {
-                g.setStroke(i % 10 == 0 ? FOAM : WATER[3]);
+                g.setStroke(i % 10 == 0 ? palette[5] : palette[3]);
                 g.setLineWidth(2.4);
                 g.beginPath();
                 g.moveTo(x - 11 * size, y);
@@ -265,7 +282,7 @@ final class SeaView extends Pane
             }
             else
             {
-                g.setStroke(i % 2 == 0 ? WATER[2] : WATER[1]);
+                g.setStroke(i % 2 == 0 ? palette[2] : palette[1]);
                 g.setLineWidth(2.2);
                 g.strokeLine(x - 7 * size, y, x + 7 * size, y);
             }

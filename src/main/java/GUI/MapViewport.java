@@ -76,8 +76,9 @@ public final class MapViewport
         // attorno alla mappa, assente prima dell'espansione.
         scrollPane.setFocusTraversable(false);
         scrollPane.setStyle(
-                "-fx-background-color: transparent;"
-                        + "-fx-background-insets: 0;"
+                "-fx-background-color: #0b223c;"
+                        + "-fx-background-insets: -4;"
+                        + "-fx-background-radius: 3;"
                         + "-fx-border-color: transparent;"
                         + "-fx-border-width: 0;"
                         + "-fx-focus-color: transparent;"
@@ -423,6 +424,11 @@ public final class MapViewport
                 scrollPane.setVvalue(0.5);
             }
         });
+    }
+
+    boolean isExpanded()
+    {
+        return expanded;
     }
 
     // Sposta la griglia e gli effetti insieme, mantenendo lo zoom normale al rientro.

@@ -4,35 +4,59 @@ import controller.Controller;
 import javafx.animation.AnimationTimer;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
-import model.ConstructionType;
 
-// Illumina la mappa senza modificare il modello o far avanzare i tick.
+import java.util.Locale;
+
+// Un solo orologio per paesaggio, interfaccia, città e mare. I tick non lo modificano.
 final class DayNightView
 {
-    static final double CYCLE_SECONDS = 300.0;
-    private static final long FRAME_INTERVAL = 33_000_000L;
-    private static final Color NIGHT = Color.rgb(10, 23, 65, 0.56);
-    private static final Color DAY = Color.rgb(255, 255, 255, 0);
-    private static final Color DAWN = Color.rgb(245, 139, 103, 0.27);
-    private static final Color SUNSET = Color.rgb(255, 133, 59, 0.32);
+    // Prova rapida. Per la durata normale riportare questo valore a 300.
+    static final double CYCLE_SECONDS = 30;
+    private static final long FRAME_INTERVAL = 80_000_000L;
 
-    record Lighting(Color tint, double lights) { }
+    record Lighting(Color top, Color sky, Color horizon, Color tint, Color accent, Color panel,
+                    double lights, double sun, double moon)
+    {
+        Lighting mix(Lighting other, double p)
+        {
+            return new Lighting(top.interpolate(other.top, p), sky.interpolate(other.sky, p),
+                    horizon.interpolate(other.horizon, p), tint.interpolate(other.tint, p),
+                    accent.interpolate(other.accent, p), panel.interpolate(other.panel, p),
+                    lights + (other.lights - lights) * p, sun + (other.sun - sun) * p,
+                    moon + (other.moon - moon) * p);
+        }
+    }
 
-    private static final double[] TIMES = {0, 15.6, 36, 180, 204, 228, CYCLE_SECONDS};
-    private static final Lighting[] FRAMES = {
-            new Lighting(NIGHT, 1), new Lighting(DAWN, 0.35),
-            new Lighting(DAY, 0), new Lighting(DAY, 0),
-            new Lighting(SUNSET, 0.25), new Lighting(NIGHT, 1),
-            new Lighting(NIGHT, 1)
-    };
+    private static final Lighting NIGHT = new Lighting(Color.web("#071331"), Color.web("#253e79"),
+            Color.web("#966da0"), Color.web("#051234", 0.48), Color.web("#9de4fc"),
+            Color.web("#101f3c"), 1, 0, 1);
+    private static final Lighting DAWN = new Lighting(Color.web("#647ac0"), Color.web("#eea6ae"),
+            Color.web("#ffe7a7"), Color.web("#f69085", 0.15), Color.web("#ffdda1"),
+            Color.web("#3f3552"), 0.35, 0.55, 0);
+    private static final Lighting DAY = new Lighting(Color.web("#3488cc"), Color.web("#8edaf4"),
+            Color.web("#ffedc4"), Color.web("#fff7d4", 0), Color.web("#7af4d1"),
+            Color.web("#103953"), 0, 1, 0);
+    private static final Lighting SUNSET = new Lighting(Color.web("#564081"), Color.web("#fa7568"),
+            Color.web("#ffcb68"), Color.web("#e05225", 0.22), Color.web("#ffc273"),
+            Color.web("#432f49"), 0.48, 0.63, 0);
 
+    // Frazioni del ciclo, indipendenti dalla durata della prova.
+    private static final double[] TIMES = {0, 0.10, 0.21, 0.50, 0.64, 0.77, 1};
+    private static final Lighting[] FRAMES = {NIGHT, DAWN, DAY, DAY, SUNSET, NIGHT, NIGHT};
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
-    private Lighting lighting = FRAMES[0];
+    private final SkylineView skyline = new SkylineView();
+    private Lighting lighting;
+    private Pane controls;
     private long startedAt;
     private long lastFrame;
+    private double seconds;
 
     private final AnimationTimer timer = new AnimationTimer()
     {
@@ -48,7 +72,8 @@ final class DayNightView
                 return;
             }
             lastFrame = now;
-            apply(lightingAt((now - startedAt) / 1_000_000_000.0));
+            seconds = (now - startedAt) / 1_000_000_000.0;
+            apply(lightingAt(seconds));
         }
     };
 
@@ -56,66 +81,87 @@ final class DayNightView
     {
         shade.setMouseTransparent(true);
         lights.setMouseTransparent(true);
-        apply(lighting);
+        apply(NIGHT);
     }
 
-    // Interpola le fasi con una curva morbida e senza salti fra due giornate.
+    // Il panorama sta dietro ai comandi e non intercetta mouse o tastiera.
+    SkylineView attach(Pane gameRoot)
+    {
+        controls = gameRoot;
+        skyline.widthProperty().bind(gameRoot.widthProperty());
+        skyline.heightProperty().bind(gameRoot.heightProperty());
+        skyline.widthProperty().addListener(observable -> redrawSky());
+        skyline.heightProperty().addListener(observable -> redrawSky());
+        controls.visibleProperty().addListener(observable -> redrawSky());
+        updatePalette();
+        return skyline;
+    }
+
     static Lighting lightingAt(double seconds)
     {
-        double time = seconds % CYCLE_SECONDS;
-        if (time < 0)
-        {
-            time += CYCLE_SECONDS;
-        }
+        double time = seconds / CYCLE_SECONDS;
+        time -= Math.floor(time);
         for (int i = 1; i < TIMES.length; i++)
         {
             if (time <= TIMES[i])
             {
+                if (FRAMES[i] == FRAMES[i - 1])
+                {
+                    return FRAMES[i];
+                }
                 double p = (time - TIMES[i - 1]) / (TIMES[i] - TIMES[i - 1]);
-                p = p * p * (3 - 2 * p);
-                Lighting from = FRAMES[i - 1];
-                Lighting to = FRAMES[i];
-                return new Lighting(from.tint().interpolate(to.tint(), p),
-                        from.lights() + (to.lights() - from.lights()) * p);
+                return FRAMES[i - 1].mix(FRAMES[i], p * p * (3 - 2 * p));
             }
         }
-        return FRAMES[0];
+        return NIGHT;
     }
 
     private void apply(Lighting frame)
     {
-        if (frame.equals(lighting) && frame.tint().equals(shade.getFill()))
+        if (!frame.equals(lighting))
         {
-            return;
+            lighting = frame;
+            Color tint = frame.tint();
+            shade.setFill(new LinearGradient(0, 0, 0.85, 1, true, CycleMethod.NO_CYCLE,
+                    new Stop(0, tint.deriveColor(0, 1, 1, 0.64)), new Stop(1, tint)));
+            lights.setOpacity(frame.lights());
+            updatePalette();
         }
-        lighting = frame;
-        shade.setFill(frame.tint());
-        lights.setOpacity(frame.lights());
+        redrawSky();
     }
 
-    Lighting getLighting()
+    private void redrawSky()
     {
-        return lighting;
+        if (controls != null && controls.isVisible())
+        {
+            skyline.draw(lighting, seconds);
+        }
     }
 
-    Rectangle getShade()
+    // Colori di sfondo e accenti cambiano insieme. Il testo resta ad alto contrasto.
+    private void updatePalette()
     {
-        return shade;
+        if (controls != null)
+        {
+            Color button = Color.web("#f5fbff").interpolate(lighting.accent(), 0.12 + lighting.lights() * 0.22);
+            String style = "-city-panel: " + rgb(lighting.panel()) + "; -city-accent: " + rgb(lighting.accent())
+                    + "; -city-button: " + rgb(button) + ";";
+            if (!style.equals(controls.getStyle()))
+            {
+                controls.setStyle(style);
+            }
+        }
     }
 
-    Canvas getLights()
+    private static String rgb(Color color)
     {
-        return lights;
+        return String.format(Locale.ROOT, "#%02x%02x%02x", Math.round(color.getRed() * 255),
+                Math.round(color.getGreen() * 255), Math.round(color.getBlue() * 255));
     }
 
-    // Il mare usa lo stesso colore della griglia, anche durante il cambio di scena.
-    Rectangle createMatchingShade()
-    {
-        Rectangle copy = new Rectangle();
-        copy.setMouseTransparent(true);
-        copy.fillProperty().bind(shade.fillProperty());
-        return copy;
-    }
+    Lighting getLighting() { return lighting; }
+    Rectangle getShade() { return shade; }
+    Canvas getLights() { return lights; }
 
     void start()
     {
@@ -129,7 +175,6 @@ final class DayNightView
         timer.stop();
     }
 
-    // Le dimensioni seguono esattamente il Canvas degli edifici.
     void resize(double width, double height)
     {
         shade.setWidth(width);
@@ -139,7 +184,7 @@ final class DayNightView
         lights.getGraphicsContext2D().clearRect(0, 0, width, height);
     }
 
-    // Ridisegna le luci soltanto quando cambia la cella, non a ogni fotogramma.
+    // Le finestre si ridisegnano solo quando cambia l'edificio, poi varia l'intensità comune.
     void renderCell(double x, double y, int row, int column, int size, Controller.CellState state)
     {
         GraphicsContext g = lights.getGraphicsContext2D();
@@ -148,57 +193,9 @@ final class DayNightView
         {
             return;
         }
-        ConstructionType type = state.displayType();
-        if (type == null)
-        {
-            return;
-        }
-
         g.save();
-        switch (type)
-        {
-            case RESIDENTIAL:
-            case COMMERCIAL:
-            case INDUSTRIAL:
-            case BANK:
-            case CONSTRUCTION_COMPANY:
-            case POLICE_STATION:
-            case MILITARY_BASE:
-            case WASTE_TREATMENT_PLANT:
-            case POWER_PLANT:
-            case NUCLEAR_PLANT:
-                // Alcune finestre restano spente; la disposizione è stabile fra i tick.
-                for (int i = 0; i < 3; i++)
-                {
-                    if (Math.floorMod(row * 13 + column * 7 + i, 5) != 0)
-                    {
-                        lamp(g, x + 7 + i * 8, y + size - 7, 3.2, Color.web("#ffe1a0"));
-                    }
-                }
-                break;
-            case ROAD:
-                if ((row + column) % 2 == 0)
-                {
-                    lamp(g, x + 6, y + 6, 2.6, Color.web("#fff0bb"));
-                }
-                break;
-            case MASONIC_LODGE:
-                lamp(g, x + size / 2.0, y + 7, 3.0, Color.web("#ffd16b"));
-                break;
-            default:
-                break;
-        }
+        g.translate(x, y);
+        CityTiles.lights(g, state.displayType(), row, column);
         g.restore();
-    }
-
-    // Un alone delicato e un punto caldo: il simbolo centrale della cella resta leggibile.
-    private void lamp(GraphicsContext g, double x, double y, double radius, Color color)
-    {
-        g.setFill(Color.color(color.getRed(), color.getGreen(), color.getBlue(), 0.13));
-        g.fillOval(x - radius * 2, y - radius * 2, radius * 4, radius * 4);
-        g.setFill(Color.color(color.getRed(), color.getGreen(), color.getBlue(), 0.38));
-        g.fillOval(x - radius, y - radius, radius * 2, radius * 2);
-        g.setFill(color);
-        g.fillRect(x - radius * 0.55, y - radius * 0.45, radius * 1.1, radius * 0.9);
     }
 }

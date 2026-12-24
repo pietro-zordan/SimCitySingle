@@ -24,6 +24,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
+import javafx.beans.binding.BooleanExpression;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -32,6 +33,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.TextAlignment;
@@ -550,7 +552,9 @@ public final class GameView implements GameObserver
 
         leftPanel.setPadding(new Insets(10, 10, 10, 20));
 
-        leftPanel.setPrefWidth(330);
+        leftPanel.setPrefWidth(305);
+        chartView.getView().getStyleClass().add("chart-card");
+        nextTurnButton.getStyleClass().add("next-turn");
 
         // ---------- PANNELLO LATERALE DESTRO ----------
         VBox notifications = new VBox(10, statusView.getEventBanner(),
@@ -561,15 +565,24 @@ public final class GameView implements GameObserver
                 tsunamiInsuranceButton, tsunamiInsuranceBox, nuclearFireProtectionBox,
                 missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton);
         actions.setAlignment(Pos.TOP_CENTER);
+        actions.getStyleClass().add("city-actions");
+        // Evita la cornice vuota quando non ci sono ancora azioni disponibili.
+        BooleanExpression anyAction = actions.getChildren().get(0).visibleProperty();
+        for (int i = 1; i < actions.getChildren().size(); i++)
+        {
+            anyAction = anyAction.or(actions.getChildren().get(i).visibleProperty());
+        }
+        actions.visibleProperty().bind(anyAction);
         // Quando manca spazio si scorre il pannello senza tagliare le spiegazioni.
         actions.setMinHeight(VBox.USE_PREF_SIZE);
+        actions.setMaxHeight(VBox.USE_PREF_SIZE);
 
         // Next Tick torna sotto la posta, al centro con Change policy.
         // Le due zone si dividono lo spazio libero senza spostare i pulsanti.
         VBox rightPanel = new VBox(10, createScrollableSection(notifications),
                 nextTurnButton, changePolicyButton, createScrollableSection(actions));
 
-        rightPanel.setPadding(new Insets(10, 20, 10, 10));
+        rightPanel.setPadding(new Insets(10, 14, 10, 10));
 
         // La comparsa di banner/eventi (es. Hacker Attack) non deve
         // cambiare la larghezza del pannello laterale e spostare la mappa.
@@ -627,18 +640,24 @@ public final class GameView implements GameObserver
         VBox bottomPanel = new VBox(5, gridView.getInfoLabel(), constructionToolbarView.getView());
 
         bottomPanel.setAlignment(Pos.CENTER);
+        bottomPanel.getStyleClass().add("city-tools");
+        bottomPanel.setMaxWidth(VBox.USE_PREF_SIZE);
+        BorderPane.setAlignment(bottomPanel, Pos.CENTER);
+        BorderPane.setMargin(bottomPanel, new Insets(3, 0, 12, 0));
 
         bottomPanel.setPadding(new Insets(5, 0, 10, 0));
 
         // ---------- ORDINE GRAFICO ----------
         gameRoot = new BorderPane();
         gameRoot.setFocusTraversable(true);
+        gameRoot.getStyleClass().add("city-game");
+        gameRoot.getStylesheets().add(GameView.class.getResource("/city.css").toExternalForm());
 
         gameRoot.setCenter(centralContent);
 
         gameRoot.setBottom(bottomPanel);
 
-        StackPane rootWithToast = new StackPane(gameRoot,
+        StackPane rootWithToast = new StackPane(fitGameToWindow(mapViewport),
                 toast, achievementNotificationView.getView(), gameOverView.getView(), invitationView.getView());
 
         // Il lettore delle lettere e l'icona d'angolo restano sopra al gioco.
@@ -655,12 +674,41 @@ public final class GameView implements GameObserver
 
         StackPane.setAlignment(gameOverView.getView(), Pos.CENTER);
 
+        DayNightView dayNight = gridView.getDayNight();
+        rootWithToast.getChildren().add(0, dayNight.attach(rootWithToast));
         sea = new SeaView(rootWithToast, mapViewport, nextTurnButton);
-        sea.setLighting(gridView.getDayNight());
-        gridView.getDayNight().start();
+        sea.setLighting(dayNight);
+        dayNight.start();
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
         return gameScene;
+    }
+
+    // Nelle finestre piccole riduce insieme la città e i comandi, lasciando il panorama a piena risoluzione.
+    private Pane fitGameToWindow(MapViewport viewport)
+    {
+        Pane frame = new Pane(gameRoot)
+        {
+            @Override
+            protected void layoutChildren()
+            {
+                if (getWidth() <= 0 || getHeight() <= 0)
+                {
+                    return;
+                }
+                boolean expanded = viewport.isExpanded();
+                double minWidth = expanded ? 1250 : 1190;
+                double minHeight = expanded ? 890 : 810;
+                double scale = Math.min(1, Math.min(getWidth() / minWidth, getHeight() / minHeight));
+                double width = getWidth() / scale;
+                double height = getHeight() / scale;
+                gameRoot.resizeRelocate((getWidth() - width) / 2, (getHeight() - height) / 2, width, height);
+                gameRoot.setScaleX(scale);
+                gameRoot.setScaleY(scale);
+            }
+        };
+        frame.setMinSize(0, 0);
+        return frame;
     }
 
     // Lascia scorrere solo la sezione che non entra nella finestra.

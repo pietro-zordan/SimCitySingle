@@ -656,6 +656,8 @@ public final class GameView implements GameObserver
         StackPane.setAlignment(gameOverView.getView(), Pos.CENTER);
 
         sea = new SeaView(rootWithToast, mapViewport, nextTurnButton);
+        sea.setLighting(gridView.getDayNight());
+        gridView.getDayNight().start();
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
         return gameScene;
@@ -1387,6 +1389,7 @@ public final class GameView implements GameObserver
         ufoEncounterView.stop();
         sea.setActive(false);
         eventAnimationView.stop();
+        gridView.getDayNight().stop();
         gridView.stop();
         invitationView.stop();
     }

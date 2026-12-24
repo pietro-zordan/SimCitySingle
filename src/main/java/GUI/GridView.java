@@ -74,7 +74,9 @@ public final class GridView
 
     private final Canvas buildingsCanvas = new Canvas();
     private final Canvas effectsCanvas = new Canvas();
-    private final StackPane canvasLayer = new StackPane(buildingsCanvas, effectsCanvas);
+    private final DayNightView dayNight = new DayNightView();
+    private final StackPane canvasLayer = new StackPane(buildingsCanvas, effectsCanvas,
+            dayNight.getShade(), dayNight.getLights());
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
     private boolean[][] tsunamiCells;
@@ -186,6 +188,7 @@ public final class GridView
         buildingsCanvas.setHeight(height);
         effectsCanvas.setWidth(width);
         effectsCanvas.setHeight(height);
+        dayNight.resize(width, height);
         canvasLayer.setMinSize(width, height);
         canvasLayer.setPrefSize(width, height);
         canvasLayer.setMaxSize(width, height);
@@ -657,6 +660,12 @@ public final class GridView
         drawEffects();
     }
 
+    // Il tempo grafico continua anche quando il giocatore non avanza i turni.
+    DayNightView getDayNight()
+    {
+        return dayNight;
+    }
+
     // Interrompe gli effetti periodici e il tooltip.
     public void stop()
     {
@@ -677,6 +686,7 @@ public final class GridView
         renderedStates[row][column] = state;
         crisisCells[row][column] = affected;
         drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), state, affected);
+        dayNight.renderCell(cellX(column), cellY(row), row, column, CELL_SIZE, state);
     }
 
     // Verifica se la cella deve mostrare l'effetto della crisi energetica.
@@ -1003,6 +1013,7 @@ public final class GridView
         }
 
         earthquakeActive = true;
+        dayNight.getLights().setVisible(false);
         pressedCell = null;
         earthquakeProgress = 0;
         mouseTransparentBeforeEarthquake = view.isMouseTransparent();
@@ -1134,6 +1145,7 @@ public final class GridView
             view.setMouseTransparent(mouseTransparentBeforeEarthquake);
         }
         earthquakeActive = false;
+        dayNight.getLights().setVisible(true);
         drawEffects();
     }
 

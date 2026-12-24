@@ -11,6 +11,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.Rectangle;
 
 // Scena a tutta finestra. Usa la stessa città della partita e lascia il turno al giocatore.
 final class SeaView extends Pane
@@ -31,6 +32,7 @@ final class SeaView extends Pane
     private final SeaJump jump = new SeaJump(ocean.getGraphicsContext2D());
     private long startTime;
     private double seconds;
+    private DayNightView lighting;
 
     private final AnimationTimer timer = new AnimationTimer()
     {
@@ -65,6 +67,17 @@ final class SeaView extends Pane
         next.disableProperty().bind(nextTurn.disabledProperty());
         next.setOnAction(event -> nextTurn.fire());
         getChildren().addAll(ocean, island, next);
+    }
+
+    // Colora il mare e il mostro, lasciando intatti l'isola e il pulsante.
+    void setLighting(DayNightView lighting)
+    {
+        this.lighting = lighting;
+        Rectangle shade = lighting.createMatchingShade();
+        shade.setManaged(false);
+        shade.widthProperty().bind(ocean.widthProperty());
+        shade.heightProperty().bind(ocean.heightProperty());
+        getChildren().add(1, shade);
     }
 
     static boolean isVisibleAt(int tick)
@@ -138,7 +151,44 @@ final class SeaView extends Pane
         g.setStroke(INK);
         g.setLineWidth(7);
         g.strokeRect(coast.getMinX(), coast.getMinY(), coast.getWidth(), coast.getHeight());
+        drawReflections(g, coast, time);
         jump.draw(time, w, h, coast);
+    }
+
+    // Brevi riflessi caldi al tramonto e freddi durante la notte.
+    private void drawReflections(GraphicsContext g, Bounds coast, double time)
+    {
+        if (lighting == null)
+        {
+            return;
+        }
+
+        DayNightView.Lighting frame = lighting.getLighting();
+        Color tint = frame.tint();
+        boolean warm = tint.getRed() > tint.getBlue();
+        double strength = warm ? tint.getOpacity() : frame.lights() * 0.65;
+        double channel = coast.getMinX();
+        if (strength < 0.02 || channel < 12)
+        {
+            return;
+        }
+
+        g.save();
+        g.setStroke(warm ? Color.web("#ffe2a1") : Color.web("#d9f6ff"));
+        for (int side = 0; side < 2; side++)
+        {
+            double center = side == 0 ? channel / 2 : ocean.getWidth() - channel / 2;
+            for (int i = 0; i < 13; i++)
+            {
+                double y = ocean.getHeight() * (0.18 + i * 0.055);
+                double x = center + Math.sin(i * 2.3 + time * 0.55) * channel * 0.16;
+                double length = Math.min(54, channel * 0.22) * (0.5 + 0.5 * Math.sin(i * 1.8 + time));
+                g.setGlobalAlpha(strength * (0.35 + 0.25 * Math.sin(i + time)));
+                g.setLineWidth(1.5 + i * 0.12);
+                g.strokeLine(x - length, y, x + length, y);
+            }
+        }
+        g.restore();
     }
 
     // La schiuma segue i quattro lati della città, anche ridimensionando la finestra.

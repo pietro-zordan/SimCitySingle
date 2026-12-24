@@ -51,8 +51,14 @@ public final class DayCycle
 
     public static double fraction(double seconds, double period)
     {
-        double time = seconds / period;
-        return time - Math.floor(time);
+        // Il primo fotogramma coincide con l'alba. Il tempo trascorso resta a zero
+        // per le dissolvenze audio e i timer degli eventi.
+        double elapsed = seconds % period;
+        if (elapsed < 0)
+        {
+            elapsed += period;
+        }
+        return (elapsed / period + DAWN) % 1;
     }
 
     public static Blend blend(double seconds, double period)

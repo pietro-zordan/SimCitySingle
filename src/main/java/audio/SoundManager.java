@@ -74,8 +74,8 @@ public class SoundManager
         achievementSound = loadClip("achievement.wav");
         tickAdvanceSound = loadClip("tick_advance.wav");
         blackoutSound = loadClip("blackout.wav");
-        ufoPowerdownSound = loadClip("ufo_powerdown.mp3");
-        ufoHowlSound = loadClip("ufo_howl.mp3");
+        ufoPowerdownSound = loadClip("ufo_powerdown.wav");
+        ufoHowlSound = loadClip("ufo_howl.wav");
         insuranceRebuildSound = loadClip("insurance_rebuild.wav");
         demolitionSound = loadClip("demolition.wav");
         placementSound = loadClip("placement.wav");
@@ -96,7 +96,7 @@ public class SoundManager
         resumeGameSound = loadClip("resume_game.wav");
         loadGameSound = loadClip("load_game.wav");
         defeatSound = loadClip("defeat.wav");
-        firePlayer = loadPlayer("fire_roar.mp3");
+        firePlayer = loadPlayer("fire_roar.wav");
         fireCracklePlayer = loadPlayer("fire.wav");
         firePlayer.setCycleCount(MediaPlayer.INDEFINITE);
         fireCracklePlayer.setCycleCount(MediaPlayer.INDEFINITE);

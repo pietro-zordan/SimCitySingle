@@ -12,18 +12,19 @@ class AmbienceTest
     {
         for (double period : new double[]{60, 300})
         {
-            assertEquals(1, Ambience.DAWN.gain(period * 0.10, period));
-            assertEquals(1, Ambience.DAY.gain(period * 0.35, period));
-            assertEquals(1, Ambience.DUSK.gain(period * 0.64, period));
-            assertEquals(1, Ambience.NIGHT.gain(period * 0.88, period));
-            assertEquals(1, Ambience.NIGHT.gain(period, period));
+            assertEquals(1, Ambience.DAWN.gain(0, period));
+            assertEquals(1, Ambience.DAY.gain(period * 0.25, period));
+            assertEquals(1, Ambience.DUSK.gain(period * 0.54, period));
+            assertEquals(1, Ambience.NIGHT.gain(period * 0.78, period));
+            assertEquals(0, Ambience.NIGHT.gain(0, period));
+            assertEquals(1, Ambience.DAWN.gain(period, period));
         }
     }
 
     @Test
     void fiveMinuteCycleSwitchesWithTheSkyWithoutOverlap()
     {
-        double[] boundaries = {21, 46.5, 171, 211.5};
+        double[] boundaries = {291, 16.5, 141, 181.5};
         Ambience[] phases = Ambience.values();
         for (int i = 0; i < phases.length; i++)
         {

@@ -23,9 +23,9 @@ class DayNightViewTest
     @Test
     void skyAndControlsFollowTheSunAndWindowsLightUpAtDusk()
     {
-        var dawn = DayNightView.lightingAt(PERIOD * 0.10);
-        var sunset = DayNightView.lightingAt(PERIOD * 0.64);
-        var night = DayNightView.lightingAt(PERIOD * 0.88);
+        var dawn = DayNightView.lightingAt(0);
+        var sunset = DayNightView.lightingAt(PERIOD * 0.54);
+        var night = DayNightView.lightingAt(PERIOD * 0.78);
         assertNotEquals(dawn.sky(), sunset.sky());
         assertNotEquals(sunset.panel(), night.panel());
         assertNotEquals(sunset.accent(), night.accent());
@@ -33,7 +33,7 @@ class DayNightViewTest
         assertTrue(night.tint().getBlue() > night.tint().getRed());
         assertEquals(1, night.lights(), 0.0001);
         assertEquals(1, night.moon(), 0.0001);
-        double dusk = DayNightView.lightingAt(PERIOD * 0.71).lights();
+        double dusk = DayNightView.lightingAt(PERIOD * 0.61).lights();
         assertTrue(dusk > sunset.lights() && dusk < 1);
     }
 
@@ -42,7 +42,8 @@ class DayNightViewTest
     {
         assertEquals(DayNightView.lightingAt(0), DayNightView.lightingAt(PERIOD));
         assertEquals(DayNightView.lightingAt(PERIOD * 0.25), DayNightView.lightingAt(PERIOD * 1.25));
-        assertEquals(DayNightView.lightingAt(PERIOD - 0.01), DayNightView.lightingAt(0));
+        assertEquals(DayNightView.lightingAt(0).lights(),
+                DayNightView.lightingAt(PERIOD - 0.01).lights(), 0.00001);
         assertEquals(DayNightView.lightingAt(-0.1), DayNightView.lightingAt(PERIOD - 0.1));
     }
 
@@ -50,15 +51,17 @@ class DayNightViewTest
     void celestialBodiesFollowOneArcAndRepeatEveryFiveMinutes()
     {
         assertEquals(300, PERIOD);
-        assertEquals(0, DayCycle.sun(0).visibility());
+        assertEquals(1, DayCycle.sun(0).visibility(), 1e-9);
+        assertEquals(0, DayCycle.moon(0).visibility());
+        assertEquals(1, DayCycle.blend(0, PERIOD).weight(DayCycle.Phase.DAWN));
         assertEquals(0, DayCycle.sun(240).visibility());
-        assertTrue(DayCycle.sun(30).height() < DayCycle.sun(75).height());
-        assertTrue(DayCycle.sun(75).height() < DayCycle.sun(112.5).height());
-        assertTrue(DayCycle.sun(112.5).height() > DayCycle.sun(150).height());
-        assertTrue(DayCycle.sun(150).height() > DayCycle.sun(192).height());
+        assertTrue(DayCycle.sun(0).height() < DayCycle.sun(45).height());
+        assertTrue(DayCycle.sun(45).height() < DayCycle.sun(82.5).height());
+        assertTrue(DayCycle.sun(82.5).height() > DayCycle.sun(120).height());
+        assertTrue(DayCycle.sun(120).height() > DayCycle.sun(162).height());
         assertEquals(0, DayCycle.moon(100).visibility());
-        assertTrue(DayCycle.moon(250).height() < DayCycle.moon(270).height());
-        assertTrue(DayCycle.moon(270).height() > DayCycle.moon(300).height());
+        assertTrue(DayCycle.moon(220).height() < DayCycle.moon(240).height());
+        assertTrue(DayCycle.moon(240).height() > DayCycle.moon(270).height());
         for (int i = 0; i < 300; i++)
         {
             assertEquals(DayCycle.sun(i).height(), DayCycle.sun(i + 300).height(), 1e-9);

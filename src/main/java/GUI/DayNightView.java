@@ -100,7 +100,7 @@ final class DayNightView
     {
         shade.setMouseTransparent(true);
         lights.setMouseTransparent(true);
-        apply(NIGHT);
+        apply(lightingAt(0));
     }
 
     // Il panorama sta dietro ai comandi e non intercetta mouse o tastiera.

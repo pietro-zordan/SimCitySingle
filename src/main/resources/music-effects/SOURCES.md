@@ -14,7 +14,7 @@
 - `fire.wav`: "Fire Crackling" by AntumDeluge, from
   https://opengameart.org/content/fire-crackling (CC0 1.0).
   Used as a looping fire ambience while the Fire event is active.
-- `fire_roar.mp3`: converted copy of "The Fireplace 3.wav" by NoOneIsReal, from
+- `fire_roar.wav`: 22.05 kHz PCM16 copy of "The Fireplace 3.wav" by NoOneIsReal, from
   https://freesound.org/people/NoOneIsReal/sounds/387128/ (CC0 1.0).
   Used as the main, stronger fire layer while the Fire event is active.
 - `missile_grid_impact.wav`: "Explosion" by TinyWorlds, from
@@ -125,3 +125,8 @@ Both splashes are trimmed 44.1 kHz mono PCM16 effects.
 `snow_bells.wav` is an original 20-second sleigh bell effect generated with OpenAI
 Sound, levelled and exported as 22.05 kHz mono PCM16. It follows the intensity
 of the snowfall, while the regular ambient track continues at a lower volume.
+
+## UFO encounter
+
+The two existing effects, `ufo_powerdown.mp3` and `ufo_howl.mp3`, are played
+from PCM16 WAV copies at 44.1 kHz to avoid a dependency on an MP3 decoder.

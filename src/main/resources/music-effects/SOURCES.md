@@ -96,12 +96,17 @@ The clips were trimmed, adjusted for volume and exported as 44.1 kHz mono PCM16 
 
 ## Day and night, navigation
 
-Original recordings generated with OpenAI Sound. The four ambient tracks
-are filtered, leveled mono PCM16 WAVs at 22.05 kHz. The game crossfades them using the sky clock.
+Original recordings generated with OpenAI Sound. The ambient tracks
+are filtered, leveled mono PCM16 WAVs at 22.05 kHz. The game switches them with short fades using the sky clock.
 The short menu effects are trimmed mono PCM16 WAV files. These use 44.1 kHz.
 
 - `ambient_dawn.wav` — overlapping songbird calls.
-- `ambient_day.wav` — café terrace, distant voices and traffic with passing bicycle bells.
+- `ambient_day.wav` — distant traffic. Alternatives are rustling leaves in
+  `day_park.wav` and a courtyard fountain in `day_plaza.wav`.
+- `day_steps.wav`, `day_bike.wav`, `day_tram.wav`, `day_car.wav`, `day_square.wav`,
+  `day_doves.wav`, `day_fountain.wav` and `day_cafe.wav` are individual daytime
+  effects (22.05 kHz mono PCM16). Voices and tableware are separate excerpts
+  from the earlier terrace recording.
 - `ambient_dusk.wav` — slow beach surf with distant gull calls.
 - `ambient_night.wav` — a cricket and a cicada alternate over a quiet, steady noise bed. The two calls are separated by a three-second gap.
 - `menu_home.wav` — short soft pop.

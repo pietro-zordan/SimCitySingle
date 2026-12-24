@@ -6,6 +6,9 @@ import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;
 import java.net.URL;
 import java.util.EnumMap;
+import java.util.Random;
+import audio.DaytimeSounds.Cue;
+import audio.DaytimeSounds.Setting;
 
 public class SoundManager
 {
@@ -15,6 +18,10 @@ public class SoundManager
     private final AudioClip newGameSound;
     private final AudioClip achievementsMenuSound;
     private final EnumMap<Ambience, MediaPlayer> ambience = new EnumMap<>(Ambience.class);
+    private final DaytimeSounds daytime = new DaytimeSounds(new Random());
+    private final EnumMap<Setting, MediaPlayer> dayPlayers = new EnumMap<>(Setting.class);
+    private final EnumMap<Cue, AudioClip> dayClips = new EnumMap<>(Cue.class);
+    private AudioClip currentCue;
     private final MediaPlayer snowBells;
     private double snowIntensity;
     private final MediaPlayer seaTheme;
@@ -61,10 +68,14 @@ public class SoundManager
         achievementsMenuSound = loadClip("menu_achievements.wav");
         for (Ambience phase : Ambience.values())
         {
-            MediaPlayer player = loadPlayer(phase.file);
-            player.setCycleCount(MediaPlayer.INDEFINITE);
-            player.setVolume(0);
-            ambience.put(phase, player);
+            ambience.put(phase, loadLoop(phase.file));
+        }
+        dayPlayers.put(Setting.STREET, ambience.get(Ambience.DAY));
+        dayPlayers.put(Setting.PLAZA, loadLoop(Setting.PLAZA.file));
+        dayPlayers.put(Setting.PARK, loadLoop(Setting.PARK.file));
+        for (Cue cue : Cue.values())
+        {
+            dayClips.put(cue, loadClip(cue.file));
         }
         snowBells = loadPlayer("snow_bells.wav");
         seaTheme = loadPlayer("sea_theme.wav");
@@ -144,6 +155,14 @@ public class SoundManager
         }
 
         return new MediaPlayer(new Media(url.toExternalForm()));
+    }
+
+    private MediaPlayer loadLoop(String file)
+    {
+        MediaPlayer player = loadPlayer(file);
+        player.setCycleCount(MediaPlayer.INDEFINITE);
+        player.setVolume(0);
+        return player;
     }
 
     // Riproduce il suono dello sblocco di un obiettivo.
@@ -425,6 +444,61 @@ public class SoundManager
         snowIntensity = intensity;
     }
 
+    public void setCityPopulation(int population)
+    {
+        daytime.setPopulation(population);
+    }
+
+    // Controlla gli effetti effettivamente in riproduzione, anche se il tick è già cambiato.
+    private boolean eventAudible()
+    {
+        return firePlayer.getStatus() == MediaPlayer.Status.PLAYING
+                || fireCracklePlayer.getStatus() == MediaPlayer.Status.PLAYING
+                || tsunamiPlayer.getStatus() == MediaPlayer.Status.PLAYING
+                || earthquakeSound.isPlaying() || nuclearExplosionSound.isPlaying()
+                || missileSound.isPlaying() || missileGridImpactSound.isPlaying()
+                || missileShieldImpactSound.isPlaying() || energyCrisisSound.isPlaying()
+                || economicBoomSound.isPlaying() || hackerAttackSound.isPlaying()
+                || blackoutSound.isPlaying() || ufoPowerdownSound.isPlaying() || ufoHowlSound.isPlaying()
+                || insuranceRebuildSound.isPlaying() || gridExpansionSound.isPlaying()
+                || achievementSound.isPlaying() || mailNotificationSound.isPlaying()
+                || parchmentSound.isPlaying() || saveGameSound.isPlaying();
+    }
+
+    // Un dettaglio alla volta. Il fondo si abbassa per lasciarlo distinguere.
+    private double updateDaytime(double seconds, double period)
+    {
+        if (snowIntensity > 0 || eventAudible())
+        {
+            stopDayCue();
+            daytime.pause(seconds);
+        }
+        if (currentCue != null && !currentCue.isPlaying())
+        {
+            currentCue = null;
+        }
+        if (currentCue == null)
+        {
+            Cue cue = daytime.nextCue(seconds, period);
+            if (cue != null)
+            {
+                currentCue = dayClips.get(cue);
+                currentCue.play(cue.volume);
+            }
+        }
+        double gain = daytime.backgroundGain(seconds);
+        return currentCue == null ? gain : gain * 0.48;
+    }
+
+    private void stopDayCue()
+    {
+        if (currentCue != null)
+        {
+            currentCue.stop();
+            currentCue = null;
+        }
+    }
+
     // Usa il tempo del paesaggio. Al massimo un riproduttore ambientale alla volta.
     public void updateAmbience(double seconds, double period)
     {
@@ -448,15 +522,27 @@ public class SoundManager
         }
 
         // Ferma prima la vecchia traccia, anche se il timer ha saltato un fotogramma.
-        boolean changed = selected != activeAmbience;
+        MediaPlayer player = ambience.get(selected);
+        if (selected == Ambience.DAY)
+        {
+            player = dayPlayers.get(daytime.select(seconds, period));
+        }
+        boolean changed = selected != activeAmbience || player != ambience.get(selected);
         if (changed)
         {
             silenceAmbience();
             activeAmbience = selected;
+            if (selected == Ambience.DAY)
+            {
+                ambience.put(Ambience.DAY, player);
+            }
         }
         if (selected != null)
         {
-            MediaPlayer player = ambience.get(selected);
+            if (selected == Ambience.DAY)
+            {
+                gain *= updateDaytime(seconds, period);
+            }
             double intro = Math.max(0, Math.min(1, (seconds - lastSeaTime) / 0.8));
             double volume = intro * selected.volume * gain * (1 - 0.8 * snowIntensity);
             player.setVolume(volume);
@@ -470,8 +556,10 @@ public class SoundManager
 
     private void silenceAmbience()
     {
-        for (MediaPlayer player : ambience.values())
+        stopDayCue();
+        if (activeAmbience != null)
         {
+            MediaPlayer player = ambience.get(activeAmbience);
             player.setVolume(0);
             player.stop();
         }
@@ -482,6 +570,7 @@ public class SoundManager
     {
         setSnowIntensity(0);
         lastSeaTime = 0;
+        daytime.reset();
         silenceAmbience();
     }
 
@@ -489,6 +578,9 @@ public class SoundManager
     {
         snowBells.dispose();
         seaTheme.dispose();
+        stopDayCue();
+        ambience.remove(Ambience.DAY);
+        dayPlayers.values().forEach(MediaPlayer::dispose);
         ambience.values().forEach(MediaPlayer::dispose);
     }
 

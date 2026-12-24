@@ -2,7 +2,7 @@ package audio;
 
 import util.DayCycle;
 
-// Ogni file contiene già i suoni caratteristici della sua fase. Non vanno sovrapposti.
+// Le quattro fasi non si sovrappongono. Solo il giorno ha più sottofondi possibili.
 enum Ambience
 {
     DAWN("ambient_dawn.wav", DayCycle.Phase.DAWN, (DayCycle.DAWN_START + DayCycle.DAWN) / 2, 0.30),

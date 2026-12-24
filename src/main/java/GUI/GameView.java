@@ -1258,6 +1258,7 @@ public final class GameView implements GameObserver
     {
         statusView.updateBudget();
         statusView.updateStatistics();
+        soundManager.setCityPopulation(controller.getPopulation());
         statusView.updateTick();
         // La scena marina non parte automaticamente al caricamento.
 
@@ -1410,6 +1411,7 @@ public final class GameView implements GameObserver
         }
 
         statusView.updateStatistics();
+        soundManager.setCityPopulation(controller.getPopulation());
 
         constructionToolbarView.refreshCosts();
 

@@ -21,6 +21,7 @@ final class SkylineView extends Pane
     private static final Color INK = Color.web("#07152f");
     private static final Color SUN = Color.web("#fff3ad");
     private static final Color MOON = Color.web("#e7faff");
+    final CoastFrame frame = new CoastFrame();
     private final IslandWater water = new IslandWater();
     private final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
     private final Canvas disc = new Canvas();
@@ -47,7 +48,7 @@ final class SkylineView extends Pane
         aircraft.setVisible(false);
         aircraft.getTransforms().add(heading);
         passing.setManaged(false);
-        getChildren().addAll(water, disc, boats, passing);
+        getChildren().addAll(water, frame, disc, boats, passing);
     }
 
     Canvas flight() { return aircraft; }
@@ -72,9 +73,11 @@ final class SkylineView extends Pane
         double w = getWidth();
         double h = getHeight();
         if (viewport == null || w <= 0 || h <= 0) return;
-        Bounds coast = viewport.visibleIsland(this);
+        Bounds grid = viewport.fullIsland(this);
+        Bounds coast = viewport.visibleIsland(this, grid);
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
         water.update(w, h, coast, light, seconds, snow);
+        frame.update(grid, coast);
         drawSky(w, h);
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         drawPassages(w, h);

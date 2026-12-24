@@ -464,7 +464,16 @@ public final class MapViewport
     // La costa segue solo la parte della griglia visibile dopo zoom e scorrimento.
     Bounds visibleIsland(Node background)
     {
-        Bounds grid = background.sceneToLocal(mapContent.localToScene(mapContent.getLayoutBounds()));
+        return visibleIsland(background, fullIsland(background));
+    }
+
+    Bounds fullIsland(Node background)
+    {
+        return background.sceneToLocal(mapContent.localToScene(mapContent.getLayoutBounds()));
+    }
+
+    Bounds visibleIsland(Node background, Bounds grid)
+    {
         Bounds clip = scrollPane.getViewportBounds();
         Bounds window = background.sceneToLocal(scrollPane.localToScene(
                 new BoundingBox(0, 0, clip.getWidth(), clip.getHeight())));

@@ -338,6 +338,7 @@ final class DayNightView
 
     void resize(double width, double height, double step)
     {
+        skyline.frame.reset(width, height, step);
         cityLife.reset(width, height, step);
         mapRain.resetGrid(width, height);
         snowCover.setWidth(width);
@@ -354,6 +355,8 @@ final class DayNightView
     // Aggiorna i livelli grafici solo per le caselle cambiate.
     void renderCell(double x, double y, int row, int column, int size, Controller.CellState state)
     {
+        skyline.frame.setRoad(row, column, state != null && !state.empty()
+                && state.displayType() == model.ConstructionType.ROAD && !state.onFire());
         cityLife.updateCell(x, y, row, column, state);
         mapRain.updateRoad(x, y, row, column, state);
         GraphicsContext g = lights.getGraphicsContext2D();

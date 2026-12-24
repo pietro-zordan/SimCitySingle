@@ -292,8 +292,17 @@ final class CityTiles
         return RoadShape.CURVE;
     }
 
+    record Coast(boolean north, boolean east, boolean south, boolean west) { }
+    static final Coast INLAND = new Coast(false, false, false, false);
+
     // Strade continue, con centro libero negli incroci e lampioni sul marciapiede.
     static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south, boolean west)
+    {
+        road(g, row, column, north, east, south, west, INLAND);
+    }
+
+    static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south,
+                     boolean west, Coast coast)
     {
         box(g, SHADE, 0, 0, 30, 30);
         g.setFill(STREET);
@@ -302,6 +311,12 @@ final class CityTiles
         if (south) box(g, STREET, 4, 15, 22, 15);
         if (east) box(g, STREET, 15, 4, 15, 22);
         if (west) box(g, STREET, 0, 4, 15, 22);
+
+        // Il bordo a mare è asfaltato, ma non aggiunge una svolta o una linea tratteggiata.
+        if (coast.north) box(g, STREET, 0, 0, 30, 4);
+        if (coast.south) box(g, STREET, 0, 26, 30, 4);
+        if (coast.west) box(g, STREET, 0, 0, 4, 30);
+        if (coast.east) box(g, STREET, 26, 0, 4, 30);
 
         RoadShape shape = roadShape(north, east, south, west);
         if (shape == RoadShape.CURVE)
@@ -338,20 +353,22 @@ final class CityTiles
     }
 
     // Copre il pixel di separazione tra due caselle stradali realmente collegate.
-    static void roadSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal)
+    static void roadSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal, Coast coast)
     {
         g.setFill(SHADE);
         if (horizontal)
         {
             g.fillRect(x, y, gap, 30);
             g.setFill(STREET);
-            g.fillRect(x, y + 4, gap, 22);
+            double top = coast.north ? 0 : 4;
+            g.fillRect(x, y + top, gap, (coast.south ? 30 : 26) - top);
         }
         else
         {
             g.fillRect(x, y, 30, gap);
             g.setFill(STREET);
-            g.fillRect(x + 4, y, 22, gap);
+            double left = coast.west ? 0 : 4;
+            g.fillRect(x + left, y, (coast.east ? 30 : 26) - left, gap);
         }
     }
 

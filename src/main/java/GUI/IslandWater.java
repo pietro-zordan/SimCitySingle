@@ -12,7 +12,6 @@ import javafx.scene.shape.ClosePath;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.QuadCurveTo;
-import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.StrokeLineCap;
 
 import java.util.Random;
@@ -28,7 +27,6 @@ final class IslandWater extends Pane
     private final Path surf = new Path();
     private final Path[] waves = {new Path(), new Path(), new Path()};
     private final CoastalIce ice = new CoastalIce();
-    private final Rectangle rim = new Rectangle();
     private Bounds coast;
     private DayNightView.Lighting palette;
 
@@ -38,9 +36,6 @@ final class IslandWater extends Pane
         setMouseTransparent(true);
         surf.setFill(null);
         surf.setStrokeWidth(2.2);
-        rim.setFill(Color.web("#0b223c"));
-        rim.setArcWidth(9);
-        rim.setArcHeight(9);
         getChildren().addAll(bed, surf);
         for (Path path : waves)
         {
@@ -49,7 +44,7 @@ final class IslandWater extends Pane
             path.setStrokeLineCap(StrokeLineCap.ROUND);
             getChildren().add(path);
         }
-        getChildren().addAll(ice, rim);
+        getChildren().add(ice);
         for (var node : getChildren()) node.setManaged(false);
     }
 
@@ -102,11 +97,6 @@ final class IslandWater extends Pane
             outline(g, (5 - band) * unit, 52 - band * 6, band, false);
         }
         outline(g, unit, 26, BANDS.length, resized);
-        double border = Math.min(4, unit * 0.17);
-        rim.setX(coast.getMinX() - border);
-        rim.setY(coast.getMinY() - border);
-        rim.setWidth(coast.getWidth() + 2 * border);
-        rim.setHeight(coast.getHeight() + 2 * border);
         texture(g, w, h, resized);
 
         Color sky = palette.horizon();

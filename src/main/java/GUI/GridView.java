@@ -750,8 +750,16 @@ public final class GridView
         }
         if (isRoad(row, column) && isRoad(nextRow, nextColumn))
         {
-            CityTiles.roadSeam(gc, x, y, gap, horizontal);
+            CityTiles.roadSeam(gc, x, y, gap, horizontal, coast(row, column));
         }
+    }
+
+    private CityTiles.Coast coast(int row, int col)
+    {
+        int bottom = renderedStates.length - 1;
+        int right = renderedStates[0].length - 1;
+        if (row > 0 && row < bottom && col > 0 && col < right) return CityTiles.INLAND;
+        return new CityTiles.Coast(row == 0, col == right, row == bottom, col == 0);
     }
 
     // Usa solo le celle già mostrate, senza modificare i collegamenti del modello.
@@ -814,16 +822,18 @@ public final class GridView
         if (row == renderedStates.length - 1 && north) south = true;
         if (col == 0 && east) west = true;
         if (col == renderedStates[0].length - 1 && west) east = true;
+        CityTiles.Coast coast = road ? coast(row, col) : CityTiles.INLAND;
         // Le celle in movimento durante il terremoto appartengono al livello degli effetti.
         if (gc.getCanvas() == buildingsCanvas)
         {
-            dayNight.getSnowCover().paint(x, y, state, row, col, north, east, south, west);
+            dayNight.getSnowCover().paint(x, y, state, row, col, north || coast.north(),
+                    east || coast.east(), south || coast.south(), west || coast.west());
         }
         if (!empty && !burning)
         {
             if (road)
             {
-                CityTiles.road(gc, row, col, north, east, south, west);
+                CityTiles.road(gc, row, col, north, east, south, west, coast);
             }
             else
             {
@@ -853,10 +863,10 @@ public final class GridView
         if (road && !crisis && !burning)
         {
             double edge = CELL_SIZE - 0.5;
-            if (!north) gc.strokeLine(0.5, 0.5, edge, 0.5);
-            if (!south) gc.strokeLine(0.5, edge, edge, edge);
-            if (!west) gc.strokeLine(0.5, 0.5, 0.5, edge);
-            if (!east) gc.strokeLine(edge, 0.5, edge, edge);
+            if (!north && !coast.north()) gc.strokeLine(0.5, 0.5, edge, 0.5);
+            if (!south && !coast.south()) gc.strokeLine(0.5, edge, edge, edge);
+            if (!west && !coast.west()) gc.strokeLine(0.5, 0.5, 0.5, edge);
+            if (!east && !coast.east()) gc.strokeLine(edge, 0.5, edge, edge);
         }
         else
         {

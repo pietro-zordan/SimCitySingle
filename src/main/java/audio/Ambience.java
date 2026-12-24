@@ -1,12 +1,14 @@
 package audio;
 
-// L'inizio di ogni fase è una frazione della giornata, come i colori del cielo.
+import util.DayCycle;
+
+// La dissolvenza audio è centrata nel punto in cui il nuovo cielo diventa predominante.
 enum Ambience
 {
-    DAWN("ambient_dawn.wav", 0.03, 0.34),
-    DAY("ambient_day.wav", 0.225, 0.26),
-    DUSK("ambient_dusk.wav", 0.53, 0.26),
-    NIGHT("ambient_night.wav", 0.775, 0.18);
+    DAWN("ambient_dawn.wav", DayCycle.DAWN / 2, 0.34),
+    DAY("ambient_day.wav", (DayCycle.DAWN + DayCycle.DAY) / 2, 0.26),
+    DUSK("ambient_dusk.wav", (DayCycle.LATE_DAY + DayCycle.SUNSET) / 2, 0.26),
+    NIGHT("ambient_night.wav", (DayCycle.SUNSET + DayCycle.NIGHT) / 2, 0.18);
 
     private static final Ambience[] PHASES = values();
     private static final double FADE_SECONDS = 2;

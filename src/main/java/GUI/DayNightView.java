@@ -1,6 +1,7 @@
 package GUI;
 
 import audio.SoundManager;
+import util.DayCycle;
 import controller.Controller;
 import javafx.animation.AnimationTimer;
 import javafx.scene.canvas.Canvas;
@@ -18,7 +19,7 @@ import java.util.Random;
 // Un solo orologio per paesaggio, interfaccia, città e mare. I tick non lo modificano.
 final class DayNightView
 {
-    static final double CYCLE_SECONDS = 300;
+    static final double CYCLE_SECONDS = DayCycle.SECONDS;
     private static final long FRAME_INTERVAL = 80_000_000L;
 
     record Lighting(Color top, Color sky, Color horizon, Color tint, Color accent, Color panel,
@@ -48,7 +49,8 @@ final class DayNightView
             Color.web("#432f49"), 0.48, 0.63, 0);
 
     // Frazioni del ciclo, indipendenti dalla durata della prova.
-    private static final double[] TIMES = {0, 0.10, 0.21, 0.50, 0.64, 0.77, 1};
+    private static final double[] TIMES = {0, DayCycle.DAWN, DayCycle.DAY, DayCycle.LATE_DAY,
+            DayCycle.SUNSET, DayCycle.NIGHT, 1};
     private static final Lighting[] FRAMES = {NIGHT, DAWN, DAY, DAY, SUNSET, NIGHT, NIGHT};
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();

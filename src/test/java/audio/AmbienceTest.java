@@ -20,6 +20,25 @@ class AmbienceTest
     }
 
     @Test
+    void fiveMinuteCycleSwitchesWithTheSky()
+    {
+        double[] changes = {15, 46.5, 171, 211.5};
+        Ambience[] phases = Ambience.values();
+        for (int i = 0; i < phases.length; i++)
+        {
+            Ambience before = phases[(i + 3) % 4];
+            Ambience after = phases[i];
+            for (double offset : new double[]{0, 300})
+            {
+                double time = changes[i] + offset;
+                assertEquals(1, before.gain(time - 1.1, 300), 1e-9);
+                assertEquals(before.gain(time, 300), after.gain(time, 300), 1e-9);
+                assertEquals(1, after.gain(time + 1.1, 300), 1e-9);
+            }
+        }
+    }
+
+    @Test
     void crossfadesWithoutGapsAcrossTwoDays()
     {
         for (int i = 0; i <= 12000; i++)

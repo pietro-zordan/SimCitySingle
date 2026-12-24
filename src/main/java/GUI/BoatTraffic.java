@@ -57,7 +57,7 @@ final class BoatTraffic extends Canvas
         double channel = h - coast.getMaxY();
         if (trip.vertical) channel = trip.left ? coast.getMinX() : w - coast.getMaxX();
         double scale = Math.min(1.3, Math.min(w / 1200, h / 810));
-        scale = Math.min(scale, channel / (trip.vertical ? 105 : 175));
+        scale = Math.min(scale, channel / (trip.vertical ? 150 : 185));
         double length = trip.vertical ? h : w;
         double path = length + 300 * scale;
         double along = path * progress - 150 * scale;
@@ -70,14 +70,15 @@ final class BoatTraffic extends Canvas
         if (trip.vertical)
         {
             // Si avvicina al largo prima e dopo il pannello dei comandi.
-            double curve = Math.min(70 * scale, channel * 0.16);
-            double distance = channel * 0.19 + curve * (1 - Math.cos(phase));
-            double slope = 2 * Math.PI * curve * Math.sin(phase);
+            double curve = Math.min(118 * scale, channel * 0.32);
+            double arc = 0.5 - 0.5 * Math.cos(phase);
+            double distance = channel * 0.12 + curve * arc * arc;
+            double slope = 2 * Math.PI * curve * arc * Math.sin(phase);
             double heading = Math.toDegrees(Math.atan2(slope, path));
             if (trip.left) return new Pose(distance, along, scale, -heading);
             return new Pose(w - distance, along, scale, heading);
         }
-        return new Pose(along, coast.getMaxY() + channel * 0.64 + drift, scale, tilt);
+        return new Pose(along, coast.getMaxY() + channel * 0.67 + drift, scale, tilt);
     }
 
     void draw(double w, double h, Bounds coast, double time, double lights, double snow, double clouds)

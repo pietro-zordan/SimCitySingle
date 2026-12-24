@@ -27,6 +27,7 @@ final class IslandWater extends Pane
     private final Canvas bed = new Canvas();
     private final Path surf = new Path();
     private final Path[] waves = {new Path(), new Path(), new Path()};
+    private final CoastalIce ice = new CoastalIce();
     private final Rectangle rim = new Rectangle();
     private Bounds coast;
     private DayNightView.Lighting palette;
@@ -48,11 +49,11 @@ final class IslandWater extends Pane
             path.setStrokeLineCap(StrokeLineCap.ROUND);
             getChildren().add(path);
         }
-        getChildren().add(rim);
+        getChildren().addAll(ice, rim);
         for (var node : getChildren()) node.setManaged(false);
     }
 
-    void update(double width, double height, Bounds island, DayNightView.Lighting light, double time)
+    void update(double width, double height, Bounds island, DayNightView.Lighting light, double time, double snow)
     {
         boolean resized = width != bed.getWidth() || height != bed.getHeight() || !island.equals(coast);
         if (resized || paletteChanged(light))
@@ -63,8 +64,11 @@ final class IslandWater extends Pane
             bed.setHeight(height);
             rebuild(width, height, resized);
         }
+        double frozen = CoastalIce.amount(snow);
+        ice.update(coast, width, height, frozen, light.lights());
+        surf.setOpacity(1 - frozen);
         // Le creste si muovono a velocità diverse senza ripercorrere tutte le curve.
-        double tide = Math.sin(time * 1.65) * 3.8;
+        double tide = Math.sin(time * 1.65) * 3.8 * (1 - frozen);
         surf.setScaleX(1 + tide / Math.max(1, coast.getWidth()));
         surf.setScaleY(1 + tide / Math.max(1, coast.getHeight()));
         for (int i = 0; i < waves.length; i++)
@@ -72,7 +76,7 @@ final class IslandWater extends Pane
             double phase = time * (1.25 + 0.15 * i) + i * 2.1;
             waves[i].setTranslateX(4 * Math.sin(phase));
             waves[i].setTranslateY(2.2 * Math.cos(phase));
-            waves[i].setOpacity(0.58 + 0.30 * Math.sin(phase));
+            waves[i].setOpacity((0.58 + 0.30 * Math.sin(phase)) * (1 - 0.4 * frozen));
         }
     }
 

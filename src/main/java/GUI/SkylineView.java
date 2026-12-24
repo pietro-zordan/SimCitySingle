@@ -65,7 +65,7 @@ final class SkylineView extends Pane
         if (viewport == null || w <= 0 || h <= 0) return;
         Bounds coast = viewport.visibleIsland(this);
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
-        water.update(w, h, coast, light, seconds);
+        water.update(w, h, coast, light, seconds, snow);
         drawSky(w, h);
         boats.draw(w, h, coast, time, lighting.lights(), snow, rain.clouds());
         drawPassages(w, h);

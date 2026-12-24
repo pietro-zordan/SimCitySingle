@@ -281,7 +281,7 @@ public class CrimeManager {
     // Decide se camuffare l'attività criminale e quale aspetto assegnarle.
     private void tryToDisguise(CriminalActivity criminalActivity)
     {
-        if (random.nextDouble() < DISGUISE_PROBABILITY)
+        if (CriminalActivity.DISGUISE_ENABLED && random.nextDouble() < DISGUISE_PROBABILITY)
         {
             if (random.nextBoolean())
             {

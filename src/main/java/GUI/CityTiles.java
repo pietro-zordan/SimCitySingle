@@ -26,7 +26,7 @@ final class CityTiles
     private static final Color MIDNIGHT = Color.web("#142338");
     private static final Color METAL = Color.web("#859eb0");
     private static final Color AMBER = Color.web("#ffb829");
-    private static final RadialGradient LAMP = new RadialGradient(0, 0, 8, 7, 8, false,
+    private static final RadialGradient LAMP = new RadialGradient(0, 0, 3, 3, 10, false,
             CycleMethod.NO_CYCLE, new Stop(0, LIGHT), new Stop(0.4, Color.rgb(255, 203, 86, 0.62)),
             new Stop(1, Color.rgb(255, 174, 42, 0)));
 
@@ -213,90 +213,66 @@ final class CityTiles
         return RoadShape.CURVE;
     }
 
-    // Asfalto e marciapiedi si uniscono alle strade vicine; la segnaletica cambia con gli incroci.
+    // Strade continue, con centro libero negli incroci e lampioni sul marciapiede.
     static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south, boolean west)
     {
         box(g, SHADE, 0, 0, 30, 30);
-        box(g, STREET, 4, 4, 22, 22);
-        if (north) box(g, STREET, 4, 0, 22, 5);
-        if (south) box(g, STREET, 4, 25, 22, 5);
-        if (east) box(g, STREET, 25, 4, 5, 22);
-        if (west) box(g, STREET, 0, 4, 5, 22);
-
-        // Quattro angoli dei marciapiedi, con un cordolo chiaro lungo l'asfalto.
-        Color curb = Color.web("#cbd5d3");
-        box(g, curb, 3, 3, 1, 1);
-        box(g, curb, 26, 3, 1, 1);
-        box(g, curb, 3, 26, 1, 1);
-        box(g, curb, 26, 26, 1, 1);
-        if (!north) box(g, curb, 4, 3, 22, 1);
-        if (!south) box(g, curb, 4, 26, 22, 1);
-        if (!west) box(g, curb, 3, 4, 1, 22);
-        if (!east) box(g, curb, 26, 4, 1, 22);
+        g.setFill(STREET);
+        g.fillRoundRect(4, 4, 22, 22, 6, 6);
+        if (north) box(g, STREET, 4, 0, 22, 15);
+        if (south) box(g, STREET, 4, 15, 22, 15);
+        if (east) box(g, STREET, 15, 4, 15, 22);
+        if (west) box(g, STREET, 0, 4, 15, 22);
 
         RoadShape shape = roadShape(north, east, south, west);
-        if (shape == RoadShape.STRAIGHT)
+        if (shape == RoadShape.CURVE)
         {
-            if (north)
-            {
-                box(g, WALL, 14, 3, 2, 8);
-                box(g, WALL, 14, 18, 2, 8);
-            }
-            else
-            {
-                box(g, WALL, 3, 14, 8, 2);
-                box(g, WALL, 18, 14, 8, 2);
-            }
-        }
-        else if (shape == RoadShape.CURVE)
-        {
-            // Una linea curva collega le due corsie senza attraversare il marciapiede.
-            double startX = 15, startY = 15, endX = 15, endY = 15;
-            if (north) startY = 0;
-            else if (south) startY = 30;
-            if (east) endX = 30;
-            else if (west) endX = 0;
+            // Le due direzioni sono perpendicolari: basta un unico arco tratteggiato.
+            double startY = north ? 0 : 30;
+            double endX = east ? 30 : 0;
             g.setStroke(WALL);
-            g.setLineWidth(1.5);
-            g.setLineDashes(4, 3);
+            g.setLineWidth(1.3);
+            g.setLineDashes(5, 4);
             g.beginPath();
-            g.moveTo(startX, startY);
-            g.quadraticCurveTo(15, 15, endX, endY);
+            g.moveTo(15, startY);
+            g.quadraticCurveTo(15, 15, endX, 15);
             g.stroke();
             g.setLineDashes();
         }
-        else if (shape == RoadShape.T_JUNCTION || shape == RoadShape.CROSSROADS)
+        else
         {
-            // Attraversamenti pedonali su ogni ramo; il centro rimane libero.
-            for (int i = 8; i <= 22; i += 4)
-            {
-                if (north) box(g, WALL, i, 5, 2, 3);
-                if (south) box(g, WALL, i, 22, 2, 3);
-                if (west) box(g, WALL, 5, i, 3, 2);
-                if (east) box(g, WALL, 22, i, 3, 2);
-            }
-            if (north) box(g, WALL, 14, 0, 2, 3);
-            if (south) box(g, WALL, 14, 27, 2, 3);
-            if (west) box(g, WALL, 0, 14, 3, 2);
-            if (east) box(g, WALL, 27, 14, 3, 2);
-        }
-        else if (shape == RoadShape.DEAD_END)
-        {
-            // Una breve linea centrale termina prima del fondo cieco.
-            if (north) box(g, WALL, 14, 2, 2, 9);
-            if (south) box(g, WALL, 14, 19, 2, 9);
-            if (west) box(g, WALL, 2, 14, 9, 2);
-            if (east) box(g, WALL, 19, 14, 9, 2);
+            // La linea di ogni ramo si ferma prima del centro, anche negli incroci a T e a quattro vie.
+            g.setFill(WALL);
+            if (north) g.fillRect(14.25, 3, 1.5, 7);
+            if (south) g.fillRect(14.25, 20, 1.5, 7);
+            if (west) g.fillRect(3, 14.25, 7, 1.5);
+            if (east) g.fillRect(20, 14.25, 7, 1.5);
         }
 
         if (hasLamp(row, column))
         {
-            box(g, MIDNIGHT, 2, 5, 3, 15);
-            box(g, METAL, 3, 6, 1, 13);
-            box(g, MIDNIGHT, 1, 18, 5, 3);
-            box(g, MIDNIGHT, 3, 4, 9, 3);
-            box(g, SHADE, 5, 4, 6, 1);
-            box(g, WALL, 6, 7, 5, 2);
+            // Il lampione occupa solo l'angolo del marciapiede, non una corsia.
+            box(g, MIDNIGHT, 1, 1, 3, 3);
+            box(g, METAL, 1, 2, 1, 2);
+            box(g, WALL, 2, 1, 2, 2);
+        }
+    }
+
+    // Copre il pixel di separazione tra due caselle stradali realmente collegate.
+    static void roadSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal)
+    {
+        g.setFill(SHADE);
+        if (horizontal)
+        {
+            g.fillRect(x, y, gap, 30);
+            g.setFill(STREET);
+            g.fillRect(x, y + 4, gap, 22);
+        }
+        else
+        {
+            g.fillRect(x, y, 30, gap);
+            g.setFill(STREET);
+            g.fillRect(x + 4, y, 22, gap);
         }
     }
 
@@ -329,12 +305,9 @@ final class CityTiles
             case ROAD -> {
                 if (hasLamp(row, column))
                 {
-                    polygon(g, Color.rgb(255, 207, 97, 0.18), 6, 8, 11, 8, 18, 21, 2, 21);
-                    g.setFill(Color.rgb(255, 213, 122, 0.28));
-                    g.fillOval(2, 18, 16, 6);
                     g.setFill(LAMP);
-                    g.fillRect(0, 0, 16, 15);
-                    box(g, LIGHT, 6, 7, 5, 2);
+                    g.fillRect(0, 0, 13, 13);
+                    box(g, LIGHT, 2, 1, 2, 2);
                 }
             }
             default -> { }

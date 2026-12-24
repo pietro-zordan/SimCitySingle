@@ -708,6 +708,48 @@ public final class GridView
             redrawRoad(row + 1, column);
             redrawRoad(row, column - 1);
             redrawRoad(row, column + 1);
+            // Aggiorna solo i quattro piccoli spazi tra questa cella e le adiacenti.
+            refreshRoadSeam(row, column, true);
+            refreshRoadSeam(row, column - 1, true);
+            refreshRoadSeam(row, column, false);
+            refreshRoadSeam(row - 1, column, false);
+        }
+    }
+
+    private void refreshRoadSeam(int row, int column, boolean horizontal)
+    {
+        if (row < 0 || column < 0 || row >= renderedStates.length || column >= renderedStates[0].length)
+        {
+            return;
+        }
+        int nextRow = row;
+        int nextColumn = column;
+        if (horizontal) nextColumn++;
+        else nextRow++;
+        if (nextRow >= renderedStates.length || nextColumn >= renderedStates[0].length)
+        {
+            return;
+        }
+
+        GraphicsContext gc = buildingsCanvas.getGraphicsContext2D();
+        double x = cellX(column);
+        double y = cellY(row);
+        double gap;
+        if (horizontal)
+        {
+            x += CELL_SIZE;
+            gap = view.getHgap();
+            gc.clearRect(x, y, gap, CELL_SIZE);
+        }
+        else
+        {
+            y += CELL_SIZE;
+            gap = view.getVgap();
+            gc.clearRect(x, y, CELL_SIZE, gap);
+        }
+        if (isRoad(row, column) && isRoad(nextRow, nextColumn))
+        {
+            CityTiles.roadSeam(gc, x, y, gap, horizontal);
         }
     }
 

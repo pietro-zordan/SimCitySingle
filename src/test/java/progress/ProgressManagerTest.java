@@ -36,9 +36,9 @@ class ProgressManagerTest {
         progressManager = new ProgressManager();
     }
 
-    // Il caricamento conserva entrambe le coperture e permette al giocatore di intervenire a mano.
+    // Le vecchie coperture sono conservate nel file, ma non hanno effetto finché sono disattivate.
     @Test
-    void hiddenActivitiesKeepTheirAppearanceAndPoliceImmunityAfterLoading() throws IOException {
+    void savedDisguisesArePreservedButInactiveAfterLoading() throws IOException {
         Grid grid = new Grid();
         grid.restoreConstruction(new PowerPlant(), 5, 5);
         grid.restoreConstruction(new ConstructionCompany(), 5, 6);
@@ -58,16 +58,20 @@ class ProgressManagerTest {
         Controller loaded = progressManager.loadGame(path);
 
         assertEquals(ConstructionType.CRIMINAL_ACTIVITY, loaded.getCellState(6, 5).type());
-        assertEquals(ConstructionType.COMMERCIAL, loaded.getCellState(6, 5).displayType());
-        assertEquals(ConstructionType.INDUSTRIAL, loaded.getCellState(6, 6).displayType());
+        assertEquals(ConstructionType.CRIMINAL_ACTIVITY, loaded.getCellState(6, 5).displayType());
+        assertEquals(ConstructionType.CRIMINAL_ACTIVITY, loaded.getCellState(6, 6).displayType());
         assertEquals(ConstructionType.CRIMINAL_ACTIVITY, loaded.getCellState(6, 7).displayType());
-        assertEquals(-300, loaded.getEconomy());
+        assertEquals(-900, loaded.getEconomy());
 
         Grid restored = loaded.createProgress().restoreGrid();
         CriminalActivity restoredShop = (CriminalActivity) restored.getCell(6, 5).getConstruction();
         assertEquals(31, restoredShop.getCreationTick());
-        assertFalse(restoredShop.canBeRemovedByPolice(200));
-        assertEquals(0, restoredShop.getMoneyProduction());
+        assertEquals(ConstructionType.COMMERCIAL, restoredShop.getDisguise());
+        assertFalse(restoredShop.isDisguised());
+        assertTrue(restoredShop.canBeRemovedByPolice(200));
+        assertEquals(-300, restoredShop.getMoneyProduction());
+        CriminalActivity restoredFactory = (CriminalActivity) restored.getCell(6, 6).getConstruction();
+        assertEquals(ConstructionType.INDUSTRIAL, restoredFactory.getDisguise());
         loaded.removeConstructionByPlayer(6, 5);
         assertTrue(loaded.getCellState(6, 5).empty());
         assertThrows(IllegalStateException.class, () -> loaded.removeConstructionByPlayer(6, 6));

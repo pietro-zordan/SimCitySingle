@@ -114,7 +114,7 @@ final class SnowCover extends Canvas
         if (!east) g.fillRoundRect(25, 0, 5, 30, 4, 4);
         if (CityTiles.hasLamp(row, column))
         {
-            cap(2, 2, 11, 3);
+            cap(1, 1, 3, 2);
         }
     }
 }

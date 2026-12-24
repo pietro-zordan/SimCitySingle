@@ -3,6 +3,8 @@ package model;
 public class CriminalActivity extends Construction
 {
     private static final int MIN_LIFETIME = 3;
+    // Funzionalità temporaneamente sospesa; i dati dei vecchi salvataggi restano intatti.
+    static final boolean DISGUISE_ENABLED = false;
 
     private int creationTick;
     private ConstructionType disguise;
@@ -76,7 +78,7 @@ public class CriminalActivity extends Construction
 
     public boolean isDisguised()
     {
-        return disguise != null;
+        return DISGUISE_ENABLED && disguise != null;
     }
 
 }

@@ -174,21 +174,21 @@ class ProgressManagerTest {
         assertTrue(loaded.isFreemasonryInvitationPending());
     }
 
-    // Verifica che il salvataggio della partita venga rifiutato durante un evento attivo.
+    // Il salvataggio conserva un evento attivo e i tick rimanenti.
     @Test
-    void saveGameRejectsActiveEvent()
+    void saveGamePreservesActiveEvent() throws IOException
     {
-        Controller controller = mock(Controller.class);
+        Controller controller = new Controller();
+        controller.restoreEventState(new Events.EventState(EventType.ENERGY_CRISIS, 4,
+                null, -1, -1, false, 0, List.of(), List.of()));
         Path file = tempDirectory.resolve("event-save.json");
 
-        when(controller.getActiveEventType()).thenReturn(EventType.FIRE);
-
-        IllegalStateException exception = assertThrows(IllegalStateException.class,
-                () -> progressManager.saveGame(controller, file.toString()));
-
-        assertEquals("Cannot save while an event is in progress.", exception.getMessage());
-        verify(controller, never()).createProgress();
-        assertFalse(Files.exists(file));
+        progressManager.saveGame(controller, file.toString());
+        assertTrue(Files.exists(file));
+        Controller restored = progressManager.loadGame(file.toString());
+        assertEquals(EventType.ENERGY_CRISIS, restored.getActiveEventType());
+        restored.updateOfOneTick();
+        assertNull(restored.getActiveEventType());
     }
 
     // Verifica che il salvataggio rifiuti un controller nullo.

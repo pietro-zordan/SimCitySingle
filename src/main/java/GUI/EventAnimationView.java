@@ -190,6 +190,16 @@ public final class EventAnimationView
         this.missileOverlayHost = missileOverlayHost;
     }
 
+    // Le distruzioni istantanee sono già avvenute prima del salvataggio.
+    public void resumeActiveEvent()
+    {
+        EventType type = controller.getActiveEventType();
+        earthquakeAnimationStarted = type == EventType.EARTHQUAKE;
+        tsunamiAnimationStarted = type == EventType.TSUNAMI;
+        missileAnimationStarted = type == EventType.MISSILE_ATTACK;
+        refresh();
+    }
+
     // Aggiorna le animazioni e gli effetti sonori in base allo stato degli eventi.
     public void refresh()
     {

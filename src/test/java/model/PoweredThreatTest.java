@@ -36,6 +36,37 @@ class PoweredThreatTest
     }
 
     @Test
+    void fullPlantDoesNotLoseExistingCustomersToNewThreats()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new Road(), 10, 10);
+        PowerPlant plant = new PowerPlant();
+        grid.restoreConstruction(plant, 9, 10);
+        for (int c = 7; c <= 12; c++)
+        {
+            grid.restoreConstruction(new Industrial(), 7, c);
+        }
+        grid.rebuildConnectionsAfterLoad();
+        City city = new City(grid, new StandardPolicy());
+        assertEquals(6000, grid.getPowerPlantUsedPower(plant));
+        assertFalse(new CrimeManager(city, grid).placeCriminalActivity(20));
+        assertFalse(new TerrorManager(city, grid).placeTG());
+        assertEquals(6000, grid.getPowerPlantUsedPower(plant));
+    }
+
+    @Test
+    void roadOutsidePowerRangeCannotSpawnThreats()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new Road(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 1, 1);
+        grid.rebuildConnectionsAfterLoad();
+        City city = new City(grid, new StandardPolicy());
+        assertFalse(new CrimeManager(city, grid).placeCriminalActivity(20));
+        assertFalse(new TerrorManager(city, grid).placeTG());
+    }
+
+    @Test
     void savedAssignmentsKeepTheSameCentralAndMilitaryCooldown()
     {
         Grid grid = new Grid();

@@ -66,7 +66,12 @@ class EventPersistenceTest
         Simulation simulation = new Simulation(city, grid);
         simulation.restoreTerrorState(new TerrorManager.State(7, 4, -1200, -800, -400));
         progress.Progress saved = progress.Progress.fromGame(grid, city, simulation);
-        controller.Controller restored = saved.restoreController();
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        controller.Controller restored = gson.fromJson(gson.toJson(saved), progress.Progress.class).restoreController();
         assertEquals(-1200, restored.getHappiness());
+        var terror = gson.toJsonTree(restored.createProgress()).getAsJsonObject().getAsJsonObject("terrorState");
+        assertEquals(7, terror.get("sadnessTicks").getAsInt());
+        assertEquals(4, terror.get("spawnCooldown").getAsInt());
+        assertEquals(-800, terror.get("two").getAsInt());
     }
 }

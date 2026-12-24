@@ -1274,6 +1274,11 @@ public final class GameView implements GameObserver
 
         gridView.refresh();
         raEyeView.refresh(controller.getFreemasonryChoice());
+        statusView.updateEventBanner();
+        if (!controller.isGameOver())
+        {
+            eventAnimationView.resumeActiveEvent();
+        }
         showGameOverIfNeeded();
 
         // Anche una partita salvata al turno 500 deve mostrare la scelta.

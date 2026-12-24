@@ -77,11 +77,7 @@ public class ProgressManager
             throw new IllegalArgumentException("controller.Controller cannot be null");
         }
 
-        if (controller.getActiveEventType() != null)
-        {
-            throw new IllegalStateException("Cannot save while an event is in progress.");
-        }
-
+        // Anche gli eventi attivi sono ora inclusi nello stato persistente.
         Progress progress = controller.createProgress();
 
         save(progress, filePath);

@@ -134,7 +134,8 @@ public class Grid
         {
             return new ArrayList<>();
         }
-        available.removeIf(cell -> energyManager.findAvailablePlant(cell, threat) == null);
+        Set<Cell> powered = energyManager.getAvailablePoweredCells(threat);
+        available.removeIf(cell -> !powered.contains(cell));
         return available;
     }
 

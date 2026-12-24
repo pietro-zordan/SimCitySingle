@@ -36,12 +36,7 @@ public abstract class EconomicBuilding extends Construction
     {
         if (isPowered())
         {
-            // Ricalcola sempre la produzione.
-            moneyProduction = (int)
-                    (getBaseMoneyProduction() * getEffectiveEconomyGrowthRate());
-
-            // Impedisce alla produzione di superare il massimo.
-            moneyProduction = Math.min(moneyProduction, getMaxMoneyProduction());
+            refreshProduction();
 
             // Aumenta il tasso per il tick successivo.
             if (economyGrowthRate < getMaxEconomyGrowthRate())
@@ -55,6 +50,20 @@ public abstract class EconomicBuilding extends Construction
         else
         {
             // Azzera la produzione quando l'edificio non è alimentato.
+            moneyProduction = 0;
+        }
+    }
+
+    // Aggiorna le entrate senza far avanzare il tasso di crescita di un turno.
+    public void refreshProduction()
+    {
+        if (isPowered())
+        {
+            moneyProduction = Math.min((int) (getBaseMoneyProduction() * getEffectiveEconomyGrowthRate()),
+                    getMaxMoneyProduction());
+        }
+        else
+        {
             moneyProduction = 0;
         }
     }

@@ -91,6 +91,26 @@ public class EnergyManager {
         return null;
     }
 
+    Set<Cell> getAvailablePoweredCells(Construction construction)
+    {
+        Set<Cell> result = new HashSet<>();
+        for (PowerPlant plant : grid.getAllPowerPlants())
+        {
+            if (plant.isActive() && plant.getPowerCapacity() - calculateUsedPower(plant) >= construction.getPowerConsumption())
+            {
+                Cell[] range = nearbyCells.get(plant);
+                if (range != null)
+                {
+                    for (Cell cell : range)
+                    {
+                        if (cell != null) result.add(cell);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
     void connectReservedConstruction(PowerPlant plant, Construction construction)
     {
         construction.connectToPowerPlant(plant);
@@ -119,16 +139,24 @@ public class EnergyManager {
         for (PowerPlant plant : grid.getAllPowerPlants())
         {
             List<Position> served = new ArrayList<>();
-            for (Construction construction : servedConstructions.get(plant))
+            Queue<Construction> servedQueue = servedConstructions.get(plant);
+            if (servedQueue != null)
             {
-                if (positions.containsKey(construction)) served.add(positions.get(construction));
+                for (Construction construction : servedQueue)
+                {
+                    if (positions.containsKey(construction)) served.add(positions.get(construction));
+                }
             }
             List<Position> candidates = new ArrayList<>();
-            PriorityQueue<Construction> queue = new PriorityQueue<>(candidatesForReconnection.get(plant));
-            while (!queue.isEmpty())
+            // Conserva l'ordine interno dello heap anche per consumi uguali.
+            PriorityQueue<Construction> queue = candidatesForReconnection.get(plant);
+            if (queue != null)
             {
-                Position position = positions.get(queue.poll());
-                if (position != null) candidates.add(position);
+                for (Construction construction : queue)
+                {
+                    Position position = positions.get(construction);
+                    if (position != null) candidates.add(position);
+                }
             }
             state.add(new PlantState(positions.get(plant), plant.isActive(), served, candidates));
         }

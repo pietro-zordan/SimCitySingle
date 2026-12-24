@@ -84,6 +84,14 @@ public class HackerAttack extends Event
         if (suspendedPowerPlant != null)
         {
             suspendedPowerPlant.resume();
+            for (model.Construction construction : grid.getConstructions())
+            {
+                if (construction instanceof model.EconomicBuilding building
+                        && building.getConnectedPowerPlant() == suspendedPowerPlant)
+                {
+                    building.refreshProduction();
+                }
+            }
             city.refreshStatistics();
         }
     }

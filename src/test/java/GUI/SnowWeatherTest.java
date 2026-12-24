@@ -1,6 +1,5 @@
 package GUI;
 
-import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -8,24 +7,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class SnowWeatherTest
 {
     @Test
-    void firstSnowIsRandomAndThereIsAQuietIntervalAfterThaw()
+    void snowNeverStartsAutomatically()
     {
-        Random expected = new Random(7);
-        SnowWeather weather = new SnowWeather(new Random(7));
-        double first = expected.nextDouble(15, 35);
-        assertEquals(SnowWeather.CLEAR, weather.update(first - 0.1));
-        assertTrue(weather.update(first + 1).flakes() > 0);
-        double after = first + 26.1;
-        assertEquals(SnowWeather.CLEAR, weather.update(after));
-        double next = after + expected.nextDouble(55, 115);
-        assertEquals(SnowWeather.CLEAR, weather.update(next - 0.1));
-        assertTrue(weather.update(next + 1).flakes() > 0);
+        SnowWeather weather = new SnowWeather();
+        for (int seconds = 0; seconds <= 1200; seconds++)
+        {
+            assertEquals(SnowWeather.CLEAR, weather.update(seconds));
+        }
+
+        weather.preview(1200);
+        assertTrue(weather.update(1201).flakes() > 0);
+        assertEquals(SnowWeather.CLEAR, weather.update(1226));
+
+        for (int seconds = 1227; seconds <= 2400; seconds++)
+        {
+            assertEquals(SnowWeather.CLEAR, weather.update(seconds));
+        }
+
+        weather.preview(2400);
+        assertTrue(weather.update(2401).flakes() > 0);
     }
 
     @Test
     void coverBuildsAfterFirstFlakesAndMeltsAfterTheyStop()
     {
-        SnowWeather weather = new SnowWeather(new Random(42));
+        SnowWeather weather = new SnowWeather();
         weather.preview(0);
         assertTrue(weather.update(0.5).flakes() > 0);
         assertEquals(0, weather.update(0.5).cover());
@@ -39,14 +45,17 @@ class SnowWeatherTest
     }
 
     @Test
-    void specialScenesCancelSnowAndLeaveTimeBeforeTheNextStorm()
+    void specialScenesCancelSnowUntilAnotherManualRequest()
     {
-        SnowWeather weather = new SnowWeather(new Random(42));
+        SnowWeather weather = new SnowWeather();
         weather.preview(0);
         assertEquals(1, weather.update(12).flakes());
         weather.suspend();
         assertEquals(SnowWeather.CLEAR, weather.update(13));
         assertEquals(SnowWeather.CLEAR, weather.update(27));
+        assertEquals(SnowWeather.CLEAR, weather.update(300));
+        weather.preview(301);
+        assertTrue(weather.update(302).flakes() > 0);
         assertNotNull(getClass().getResource("/music-effects/snow_bells.wav"));
     }
 }

@@ -14,7 +14,6 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 
 import java.util.Locale;
-import java.util.Random;
 
 // Un solo orologio per paesaggio, interfaccia, città e mare. I tick non lo modificano.
 final class DayNightView
@@ -51,7 +50,7 @@ final class DayNightView
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
     private final SkylineView skyline = new SkylineView();
-    private final SnowWeather weather = new SnowWeather(new Random());
+    private final SnowWeather weather = new SnowWeather();
     private final SnowCover snowCover = new SnowCover();
     private final Snowflakes skyFlakes = new Snowflakes(false);
     private final Snowflakes mapFlakes = new Snowflakes(true);

@@ -26,6 +26,7 @@ import javafx.geometry.Side;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.beans.binding.BooleanExpression;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -685,7 +686,7 @@ public final class GameView implements GameObserver
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
-        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.F8), dayNight::previewSnow);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.N, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), dayNight::previewSnow);
         return gameScene;
     }
 

@@ -1,24 +1,15 @@
 package GUI;
 
-import java.util.Random;
-
-// Il meteo ha un suo sorteggio e non consuma il turno di un evento della simulazione.
+// La neve parte solo su richiesta del giocatore e non consuma un tick.
 final class SnowWeather
 {
     static final double DURATION = 26;
     static final Frame CLEAR = new Frame(0, 0, 0);
     record Frame(double flakes, double cover, double clouds) { }
 
-    private final Random random;
-    private double start;
+    private double start = Double.NaN;
 
-    SnowWeather(Random random)
-    {
-        this.random = random;
-        start = random.nextDouble(15, 35);
-    }
-
-    // Durante il mare o il blackout si annulla l'evento e si riparte con un nuovo intervallo.
+    // Durante il mare o il blackout si annulla l'evento senza programmarne un altro.
     void suspend()
     {
         start = Double.NaN;
@@ -36,12 +27,12 @@ final class SnowWeather
     {
         if (Double.isNaN(start))
         {
-            start = seconds + random.nextDouble(15, 35);
+            return CLEAR;
         }
         double elapsed = seconds - start;
         if (elapsed >= DURATION)
         {
-            start = seconds + random.nextDouble(55, 115);
+            start = Double.NaN;
             return CLEAR;
         }
         if (elapsed <= 0)

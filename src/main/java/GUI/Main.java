@@ -5,6 +5,12 @@ import java.io.IOException;
 import audio.SoundManager;
 import controller.Controller;
 import javafx.application.Application;
+import javafx.beans.binding.Bindings;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontPosture;
+import javafx.scene.text.FontWeight;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.paint.Color;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
@@ -205,10 +211,25 @@ public class Main
             layout.getChildren().add(0, resumeButton);
         }
 
+        // Titolo ispirato alle locandine turistiche italiane, sopra tutti i pulsanti.
+        Label gameTitle = new Label("SimCity");
+        gameTitle.setTextFill(Color.web("#fff3d9"));
+        gameTitle.setMouseTransparent(true);
+        DropShadow titleShadow = new DropShadow(7, Color.rgb(88, 42, 65, 0.65));
+        titleShadow.setOffsetY(3);
+        gameTitle.setEffect(titleShadow);
+        VBox.setMargin(gameTitle, new Insets(0, 0, 18, 0));
+        layout.getChildren().add(0, gameTitle);
+
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(20));
 
         BorderPane root = new BorderPane();
+        // Il titolo si adatta alla finestra senza coprire i comandi.
+        gameTitle.fontProperty().bind(Bindings.createObjectBinding(() ->
+                Font.font("Georgia", FontWeight.NORMAL, FontPosture.ITALIC,
+                        Math.max(42, Math.min(110, Math.min(root.getWidth() * 0.115, root.getHeight() * 0.15)))),
+                root.widthProperty(), root.heightProperty()));
         // L'immagine mantiene le proporzioni e copre la finestra anche ridimensionandola.
         if (homeBackground == null)
         {

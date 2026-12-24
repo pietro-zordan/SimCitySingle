@@ -79,8 +79,8 @@ final class SnowCover extends Canvas
                 cap(14, 12, 11, 3);
             }
             case NUCLEAR_PLANT -> {
-                cap(4, 5, 11, 4);
-                cap(15, 5, 11, 4);
+                cap(3, 6, 13, 2);
+                cap(17, 8, 10, 3);
             }
             case POWER_PLANT, CONSTRUCTION_COMPANY -> cap(2, 4, 26, 3);
             case WASTE_TREATMENT_PLANT -> cap(3, 4, 24, 4);

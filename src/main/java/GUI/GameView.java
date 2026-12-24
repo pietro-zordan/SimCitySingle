@@ -1303,6 +1303,7 @@ public final class GameView implements GameObserver
         {
             gameRoot.setDisable(true);
             invitationView.show();
+            soundManager.playParchmentSound();
         }
     }
 

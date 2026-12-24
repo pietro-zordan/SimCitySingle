@@ -6,6 +6,7 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
+import javafx.scene.shape.ArcType;
 import model.ConstructionType;
 
 // Piccoli edifici sulle caselle da 30 px. I colori dei lotti restano quelli della barra.
@@ -106,16 +107,7 @@ final class CityTiles
                 tree(g, 20, 10);
                 tree(g, 18, 20);
             }
-            case NUCLEAR_PLANT -> {
-                for (int x : new int[]{5, 16})
-                {
-                    g.setFill(SHADE);
-                    g.fillPolygon(new double[]{x, x + 2, x, x + 9, x + 7, x + 9},
-                            new double[]{24, 16, 8, 8, 16, 24}, 6);
-                    box(g, WALL, x, 7, 9, 3);
-                    box(g, INK, x, 23, 9, 2);
-                }
-            }
+            case NUCLEAR_PLANT -> nuclearPlant(g);
             case BANK -> {
                 g.setFill(INK);
                 g.fillPolygon(new double[]{3, 15, 27}, new double[]{12, 5, 12}, 3);
@@ -194,6 +186,53 @@ final class CityTiles
     {
         polygon(g, color, 15, 7, 17, 12, 23, 12, 18, 16, 20, 21,
                 15, 18, 10, 21, 12, 16, 7, 12, 13, 12);
+    }
+
+    // Torre con vapore, cupola del reattore e trifoglio visibile anche nella barra.
+    private static void nuclearPlant(GraphicsContext g)
+    {
+        g.setFill(Color.web("#e2f5ff"));
+        g.fillOval(6, 3, 7, 5);
+        g.fillOval(10, 1, 8, 5);
+        g.fillOval(15, 2, 6, 3);
+
+        g.setFill(SHADE);
+        g.beginPath();
+        g.moveTo(4, 8);
+        g.quadraticCurveTo(8, 15, 2, 25);
+        g.lineTo(17, 25);
+        g.quadraticCurveTo(11, 15, 15, 8);
+        g.closePath();
+        g.fill();
+        polygon(g, WALL, 5, 9, 10, 9, 9, 17, 10, 24, 4, 24, 7, 16);
+        box(g, INK, 3, 7, 13, 3);
+        box(g, Color.web("#ee593a"), 5, 11, 9, 2);
+
+        g.setFill(METAL);
+        g.fillRoundRect(16, 8, 12, 17, 12, 12);
+        g.setFill(WALL);
+        g.fillOval(17, 9, 9, 10);
+        box(g, INK, 15, 15, 13, 10);
+        box(g, SHADE, 24, 18, 3, 4);
+        box(g, MIDNIGHT, 2, 24, 26, 3);
+        radiationSign(g, AMBER);
+    }
+
+    private static void radiationSign(GraphicsContext g, Color face)
+    {
+        g.setFill(MIDNIGHT);
+        g.fillOval(7, 11, 16, 16);
+        g.setFill(face);
+        g.fillOval(8, 12, 14, 14);
+        g.setFill(MIDNIGHT);
+        for (int angle = 0; angle < 360; angle += 120)
+        {
+            g.fillArc(9, 13, 12, 12, angle, 60, ArcType.ROUND);
+        }
+        g.setFill(face);
+        g.fillOval(12.5, 16.5, 5, 5);
+        g.setFill(MIDNIGHT);
+        g.fillOval(13.5, 17.5, 3, 3);
     }
 
     private static void recyclingBin(GraphicsContext g)
@@ -340,7 +379,10 @@ final class CityTiles
                 }
             }
             case INDUSTRIAL -> windows(g, glow, 7, 19, 6, 3, 1);
-            case NUCLEAR_PLANT -> windows(g, LIGHT, 7, 7, 11, 2, 1);
+            case NUCLEAR_PLANT -> {
+                radiationSign(g, GOLD);
+                box(g, LIGHT, 24, 18, 3, 4);
+            }
             case BANK -> box(g, glow, 6, 22, 18, 2);
             case ROAD -> {
                 if (hasLamp(row, column))

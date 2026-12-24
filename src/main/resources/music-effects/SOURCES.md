@@ -109,6 +109,11 @@ The short menu effects are trimmed mono PCM16 WAV files. These use 44.1 kHz.
 - `menu_new_game.wav` — rising glassy pop.
 - `menu_achievements.wav` — small metallic clinks when opening the list.
 
+## Lodge invitation
+
+`parchment.wav` is an original paper unfurling effect generated with OpenAI
+Sound, trimmed to match the one-second opening animation (44.1 kHz mono PCM16).
+
 ## Sea monster
 
 Original instrumental music and water effects generated with OpenAI Sound.

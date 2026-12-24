@@ -43,6 +43,7 @@ public class SoundManager
     private final AudioClip hackerAttackSound;
     private final AudioClip energyCrisisSound;
     private final AudioClip mailNotificationSound;
+    private final AudioClip parchmentSound;
     private final AudioClip mailDockSound;
     private final AudioClip saveGameSound;
     private final AudioClip resumeGameSound;
@@ -89,6 +90,7 @@ public class SoundManager
         hackerAttackSound = loadClip("hacker_intrusion.wav");
         energyCrisisSound = loadClip("energy_crisis_alarm.wav");
         mailNotificationSound = loadClip("mail_notification.wav");
+        parchmentSound = loadClip("parchment.wav");
         mailDockSound = loadClip("mail_dock.wav");
         saveGameSound = loadClip("save_game_camera.wav");
         earthquakeSound = loadClip("earthquake_rumble.wav");
@@ -324,6 +326,12 @@ public class SoundManager
         mailNotificationSound.play();
     }
 
+    // La pergamena si srotola in un secondo, insieme all'apertura dell'invito.
+    public void playParchmentSound()
+    {
+        parchmentSound.play(0.70);
+    }
+
     // Accompagna la casella mentre si richiude nell'angolo.
     public void playMailDockSound()
     {
@@ -505,6 +513,7 @@ public class SoundManager
         hackerAttackSound.stop();
         energyCrisisSound.stop();
         mailNotificationSound.stop();
+        parchmentSound.stop();
         mailDockSound.stop();
         saveGameSound.stop();
         resumeGameSound.stop();

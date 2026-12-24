@@ -41,6 +41,12 @@ public class Mailbox
         return Collections.unmodifiableList(new ArrayList<>(messages));
     }
 
+    // Permette alla vista di controllare gli arrivi senza copiare la lista a ogni tick.
+    public int getMessageCount()
+    {
+        return messages.size();
+    }
+
     /** Indica se almeno una lettera è stata consegnata. */
     public boolean hasMessages()
     {

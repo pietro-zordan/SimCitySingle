@@ -28,8 +28,10 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -550,16 +552,27 @@ public final class GameView implements GameObserver
 
         // ---------- PULSANTI AZIONI ----------
         VBox actionButtons = new VBox(10, eventAnimationView.getHackerAttackPanel(),
-                mailboxView.getView(), nextTurnButton, changePolicyButton, loanView.getActionButton(),
+                mailboxView.getView(), changePolicyButton, loanView.getActionButton(),
                 loanView.getRequestBox(), tsunamiInsuranceButton, tsunamiInsuranceBox, nuclearFireProtectionBox,
                 missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton);
 
         actionButtons.setAlignment(Pos.CENTER);
 
         // ---------- PANNELLO LATERALE DESTRO ----------
-        VBox rightPanel = new VBox(20, statusView.getEventBanner(), actionButtons);
+        // In una finestra bassa scorrono solo i comandi sotto Next Tick.
+        VBox controls = new VBox(20, statusView.getEventBanner(), actionButtons);
+        controls.setAlignment(Pos.TOP_CENTER);
+        ScrollPane options = new ScrollPane(controls);
+        options.setFitToWidth(true);
+        options.setFitToHeight(true);
+        options.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        options.setMinHeight(0);
+        options.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        VBox.setVgrow(options, Priority.ALWAYS);
 
-        rightPanel.setAlignment(Pos.CENTER);
+        // Il pulsante resta fermo quando compaiono il banner, la posta o le opzioni di gioco.
+        VBox rightPanel = new VBox(10, nextTurnButton, options);
+        rightPanel.setAlignment(Pos.TOP_CENTER);
 
         rightPanel.setPadding(new Insets(10, 20, 10, 10));
 
@@ -612,6 +625,8 @@ public final class GameView implements GameObserver
 
         HBox centralContent = new HBox(20, leftPanel, gridColumn, rightPanel);
 
+        // Anche con poco spazio il pannello destro deve partire dal bordo superiore.
+        centralContent.setMinHeight(0);
         centralContent.setAlignment(Pos.CENTER);
 
         VBox bottomPanel = new VBox(5, gridView.getInfoLabel(), constructionToolbarView.getView());

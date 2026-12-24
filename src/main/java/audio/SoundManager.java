@@ -152,9 +152,11 @@ public class SoundManager
     // Riproduce il suono dell'avanzamento del tick senza sovrapporne copie.
     public void playTickAdvanceSound()
     {
-        // Riavvia il brevissimo campione invece di sovrapporne molte copie.
-        tickAdvanceSound.stop();
-        tickAdvanceSound.play();
+        // Durante i clic rapidi lasciamo finire il suono senza bloccare JavaFX con stop().
+        if (!tickAdvanceSound.isPlaying())
+        {
+            tickAdvanceSound.play();
+        }
     }
 
     // Riavvia il suono del blackout.

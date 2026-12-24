@@ -29,16 +29,20 @@ import javafx.util.Duration;
 import model.MailMessage;
 import model.Mailbox;
 
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.Objects;
 
 /** Mostra la posta nel pannello laterale e apre le lettere in un riquadro centrale. */
 public final class MailboxView
 {
     private final Mailbox mailbox;
     private final SoundManager soundManager;
-    private final Set<String> knownMessageIds = new HashSet<>();
+    private final Map<String, Preview> previews = new HashMap<>();
+    private record Preview(VBox node, boolean read, boolean expanded) { }
+    private int displayedUnreadCount;
+    private String displayedExpandedId;
     private final VBox view;
     private final VBox entries;
     private final Label heading;
@@ -57,7 +61,6 @@ public final class MailboxView
     private String expandedId;
     private boolean docked;
     private boolean attached;
-    private boolean hadMessages;
 
     /** Prepara le anteprime, il lettore e l'icona della posta richiusa. */
     public MailboxView(Mailbox mailbox, SoundManager soundManager)
@@ -115,7 +118,7 @@ public final class MailboxView
         refresh();
     }
 
-    /** Restituisce il piccolo elenco da mettere sopra il pulsante Next Tick. */
+    /** Restituisce l’elenco delle lettere per il pannello laterale. */
     public VBox getView()
     {
         return view;
@@ -135,16 +138,15 @@ public final class MailboxView
         attached = true;
     }
 
-    /** Aggiorna anteprime e contatore; nasconde tutto se non ci sono lettere. */
+    // Aggiorna la visibilità anche quando si apre o si richiude la stessa casella.
     public void refresh()
     {
-        List<MailMessage> messages = mailbox.getMessages();
-
-        boolean hasMessages = !messages.isEmpty();
+        int count = mailbox.getMessageCount();
+        int unreadCount = mailbox.getUnreadCount();
+        boolean hasMessages = count > 0;
         boolean wasDocked = docked;
-        boolean animateArrival = attached && hasMessages && (!hadMessages || (docked && mailbox.getUnreadCount() > 0));
-        hadMessages = hasMessages;
-        if (docked && mailbox.getUnreadCount() > 0)
+        boolean animateArrival = attached && hasMessages && (previews.isEmpty() || (docked && unreadCount > 0));
+        if (docked && unreadCount > 0)
         {
             // Una nuova lettera fa ricomparire la casella nel pannello laterale.
             stopFoldingAnimation();
@@ -162,29 +164,49 @@ public final class MailboxView
             return;
         }
 
-        int unreadCount = mailbox.getUnreadCount();
-        heading.setText(unreadCount > 0 ? "MAIL  ·  " + unreadCount + " new" : "MAIL");
-
-        entries.getChildren().clear();
-
-        boolean newMessageArrived = false;
-
-        // La lettera più recente compare in cima, sempre visibile all'arrivo.
-        for (int index = messages.size() - 1; index >= 0; index--)
+        // La casella permette solo di aggiungere lettere e di segnarle come lette.
+        if (count == previews.size() && unreadCount == displayedUnreadCount
+                && Objects.equals(expandedId, displayedExpandedId))
         {
-            MailMessage message = messages.get(index);
-            VBox entry = createEntry(message);
-            entries.getChildren().add(entry);
+            return;
+        }
 
-            if (attached && !knownMessageIds.contains(message.getId()))
+        displayedUnreadCount = unreadCount;
+        displayedExpandedId = expandedId;
+        heading.setText(unreadCount > 0 ? "MAIL  ·  " + unreadCount + " new" : "MAIL");
+        boolean newMessageArrived = false;
+        List<MailMessage> messages = mailbox.getMessages();
+
+        // Inserisce le nuove lettere in cima e sostituisce solo le anteprime cambiate.
+        for (MailMessage message : messages)
+        {
+            String id = message.getId();
+            boolean expanded = id.equals(expandedId);
+            Preview previous = previews.get(id);
+            if (previous != null && previous.read() == message.isRead() && previous.expanded() == expanded)
             {
-                newMessageArrived = true;
-                if (!wasDocked)
+                continue;
+            }
+
+            VBox entry = createEntry(message);
+            previews.put(id, new Preview(entry, message.isRead(), expanded));
+            if (previous != null)
+            {
+                int index = entries.getChildren().indexOf(previous.node());
+                entries.getChildren().set(index, entry);
+            }
+            else
+            {
+                entries.getChildren().add(0, entry);
+                if (attached)
                 {
-                    playNewEntryArrival(entry);
+                    newMessageArrived = true;
+                    if (!wasDocked)
+                    {
+                        playNewEntryArrival(entry);
+                    }
                 }
             }
-            knownMessageIds.add(message.getId());
         }
 
         if (newMessageArrived)

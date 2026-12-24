@@ -291,13 +291,21 @@ final class DayNightView
     {
         GraphicsContext g = lights.getGraphicsContext2D();
         g.clearRect(x, y, size, size);
-        if (state == null || state.empty() || !state.powered() || state.onFire())
+        if (state == null || state.empty())
         {
             return;
         }
         g.save();
         g.translate(x, y);
-        CityTiles.lights(g, state.displayType(), row, column);
+        // Il fuoco rimane luminoso di notte anche in assenza di corrente.
+        if (state.onFire())
+        {
+            CityTiles.fire(g);
+        }
+        else if (state.powered())
+        {
+            CityTiles.lights(g, state.displayType(), row, column);
+        }
         g.restore();
     }
 }

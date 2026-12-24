@@ -3,6 +3,7 @@ package GUI;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import model.ConstructionType;
@@ -30,7 +31,46 @@ final class CityTiles
             CycleMethod.NO_CYCLE, new Stop(0, LIGHT), new Stop(0.4, Color.rgb(255, 203, 86, 0.62)),
             new Stop(1, Color.rgb(255, 174, 42, 0)));
 
+    static final RadialGradient FIRE_BACKGROUND = new RadialGradient(0, 0, 15, 18, 19, false,
+            CycleMethod.NO_CYCLE, new Stop(0, Color.web("#ee5926")), new Stop(1, Color.web("#582337")));
+    private static final LinearGradient FLAME = new LinearGradient(0, 2, 0, 27, false,
+            CycleMethod.NO_CYCLE, new Stop(0, Color.web("#ffed7d")), new Stop(0.38, Color.web("#ff9620")),
+            new Stop(1, Color.web("#fa3822")));
+
     private CityTiles() { }
+
+    // Fiamma a tre punte con bordo scuro, cuore chiaro e scintille.
+    static void fire(GraphicsContext g)
+    {
+        g.beginPath();
+        g.moveTo(13, 2);
+        g.bezierCurveTo(16, 8, 8, 10, 10, 16);
+        g.quadraticCurveTo(7, 15, 6, 11);
+        g.bezierCurveTo(0, 20, 6, 28, 15, 28);
+        g.bezierCurveTo(24, 28, 30, 18, 22, 10);
+        g.quadraticCurveTo(22, 14, 19, 15);
+        g.bezierCurveTo(22, 9, 18, 5, 13, 2);
+        g.closePath();
+        g.setStroke(MIDNIGHT);
+        g.setLineWidth(1.7);
+        g.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        g.stroke();
+        g.setFill(FLAME);
+        g.fill();
+
+        g.beginPath();
+        g.moveTo(15, 11);
+        g.bezierCurveTo(16, 16, 7, 19, 10, 24);
+        g.bezierCurveTo(13, 29, 24, 26, 20, 18);
+        g.quadraticCurveTo(19, 21, 17, 21);
+        g.quadraticCurveTo(19, 16, 15, 11);
+        g.setFill(GOLD);
+        g.fill();
+        g.setFill(LIGHT);
+        g.fillOval(13, 21, 4, 5);
+        polygon(g, GOLD, 6, 3, 8, 6, 6, 9, 4, 6);
+        polygon(g, LIGHT, 24, 3, 25.5, 5, 24, 7, 22.5, 5);
+    }
 
     static void draw(GraphicsContext g, ConstructionType type)
     {

@@ -787,14 +787,15 @@ public final class GridView
 
         boolean empty = state == null || state.empty();
         boolean grass = !empty && state.type() == ConstructionType.GRASS;
+        boolean burning = !empty && state.onFire();
         Paint fill = CityTiles.LAND;
-        if (!empty)
+        if (burning)
+        {
+            fill = CityTiles.FIRE_BACKGROUND;
+        }
+        else if (!empty)
         {
             fill = getConstructionColor(state.displayType());
-            if (state.onFire())
-            {
-                fill = Color.RED;
-            }
         }
 
         gc.setFill(fill);
@@ -812,7 +813,7 @@ public final class GridView
         {
             dayNight.getSnowCover().paint(x, y, state, row, col, north, east, south, west);
         }
-        if (!empty && !state.onFire())
+        if (!empty && !burning)
         {
             if (road)
             {
@@ -843,7 +844,7 @@ public final class GridView
 
         gc.setStroke(border);
         gc.setLineWidth(strokeWidth);
-        if (road && !crisis && !state.onFire())
+        if (road && !crisis && !burning)
         {
             double edge = CELL_SIZE - 0.5;
             if (!north) gc.strokeLine(0.5, 0.5, edge, 0.5);
@@ -856,7 +857,11 @@ public final class GridView
             gc.strokeRect(strokeWidth / 2, strokeWidth / 2, CELL_SIZE - strokeWidth, CELL_SIZE - strokeWidth);
         }
 
-        if (!empty)
+        if (burning)
+        {
+            CityTiles.fire(gc);
+        }
+        else if (!empty)
         {
             if (!state.powered())
             {

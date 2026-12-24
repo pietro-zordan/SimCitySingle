@@ -118,6 +118,11 @@ public class Tsunami extends Event{
         city.decreaseGlobalHappiness(HAPPINESS_DECREASE);
     }
 
+    public void restoreImpact(String direction)
+    {
+        this.direction = direction;
+    }
+
     // Restituisce il lato da cui arriva lo tsunami.
     public String getDirection()
     {

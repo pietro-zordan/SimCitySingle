@@ -44,6 +44,13 @@ public class Earthquake extends Event{
         return affectedLineIndex;
     }
 
+    // Ripristina la linea senza ripetere la distruzione già registrata.
+    public void restoreImpact(String direction, int index)
+    {
+        this.direction = direction;
+        affectedLineIndex = index;
+    }
+
     // Estrae e memorizza l'orientamento della scossa.
     public String getRandomDirection()
     {

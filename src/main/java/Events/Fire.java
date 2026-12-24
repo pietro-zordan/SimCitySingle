@@ -137,6 +137,25 @@ public class Fire extends Event{
         return true;
     }
 
+    public List<Cell> getPendingCells()
+    {
+        return new ArrayList<>(cellsToBurnNextTick);
+    }
+
+    public List<Cell> getInvolvedCells()
+    {
+        return new ArrayList<>(involvedCells);
+    }
+
+    // Le celle già distrutte non vengono bruciate una seconda volta.
+    public void restoreFire(List<Cell> pending, List<Cell> involved)
+    {
+        cellsToBurnNextTick.clear();
+        involvedCells.clear();
+        cellsToBurnNextTick.addAll(pending);
+        involvedCells.addAll(involved);
+    }
+
     // Verifica se la cella indicata è coinvolta nell'incendio.
     public boolean isCellOnFire(int row, int column) {
         if (!grid.isInside(row, column))

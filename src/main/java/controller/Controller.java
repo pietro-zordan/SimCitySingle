@@ -586,6 +586,11 @@ public final class Controller
         return simulation.didBlackoutOccurThisTick();
     }
 
+    public void restoreEventState(Events.EventState state)
+    {
+        simulation.restoreEventState(state);
+    }
+
     public void restoreHappinessAndTerrorState(City.HappinessState happiness, TerrorManager.State terror)
     {
         city.restoreHappinessState(happiness);

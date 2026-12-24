@@ -83,6 +83,25 @@ public class EconomicBoom extends Event
         boostedBuildings.clear();
     }
 
+    public double getMoneyProductionMultiplier()
+    {
+        return moneyProductionMultiplier;
+    }
+
+    // Ripristina esattamente il bonus originario e i suoi destinatari.
+    public void restoreBoost(double multiplier, java.util.List<Construction> buildings)
+    {
+        moneyProductionMultiplier = multiplier;
+        for (Construction construction : buildings)
+        {
+            if (construction instanceof EconomyBoostable boostable)
+            {
+                boostable.applyEconomicBoost(multiplier);
+                boostedBuildings.add(boostable);
+            }
+        }
+    }
+
     // Verifica se la costruzione ha già ricevuto il bonus dell'evento.
     public boolean isBoosted(Construction construction)
     {

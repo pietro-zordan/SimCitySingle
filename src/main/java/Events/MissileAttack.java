@@ -61,6 +61,14 @@ public class MissileAttack extends Event
         }
     }
 
+    // Il danno e il consumo dello scudo sono già stati salvati.
+    public void restoreImpact(int row, int column, boolean intercepted)
+    {
+        targetRow = row;
+        targetColumn = column;
+        this.intercepted = intercepted;
+    }
+
     // Restituisce la riga del bersaglio del missile.
     public int getTargetRow()
     {

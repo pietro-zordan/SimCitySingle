@@ -31,6 +31,7 @@ public class Progress
     private int gridColumns;
     // Nei vecchi salvataggi il campo manca e Gson usa zero.
     private int criticalTicks;
+    private Events.EventState eventState;
     private City.HappinessState happinessState;
     private model.TerrorManager.State terrorState;
     private List<model.EnergyManager.PlantState> energyState;
@@ -161,6 +162,7 @@ public class Progress
         progress.demolitionTicks = simulation.getDemolitionTicks();
 
         progress.criticalTicks = simulation.getCriticalTicks();
+        progress.eventState = simulation.saveEventState();
         progress.happinessState = city.saveHappinessState();
         progress.terrorState = simulation.saveTerrorState();
         progress.energyState = grid.saveEnergyState();
@@ -335,6 +337,8 @@ public class Progress
 
             controller.restoreTsunamiReconstruction(entries, tsunamiReconstructionDirection);
         }
+
+        controller.restoreEventState(eventState);
 
         controller.restoreMasonicLodgeRemovedTick(masonicLodgeRemovedTick);
         controller.restoreFreemasonryChoice(getFreemasonryChoice());

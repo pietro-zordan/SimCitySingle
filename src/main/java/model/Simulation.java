@@ -98,6 +98,19 @@ public class Simulation{
         this.crimeManager = new CrimeManager(city, grid);
     }
 
+    public EventState saveEventState()
+    {
+        return EventState.capture(activeEvent, eventTicksPassed, grid);
+    }
+
+    public void restoreEventState(EventState state)
+    {
+        if (state == null) return;
+        activeEvent = state.restore(city, grid, missileDefense);
+        eventTicksPassed = Math.max(0, state.elapsed());
+        city.refreshStatistics();
+    }
+
     public TerrorManager.State saveTerrorState()
     {
         return terrorManager.saveState();

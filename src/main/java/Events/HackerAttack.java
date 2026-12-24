@@ -66,6 +66,17 @@ public class HackerAttack extends Event
         city.refreshStatistics();
     }
 
+    public PowerPlant getSuspendedPowerPlant()
+    {
+        return suspendedPowerPlant;
+    }
+
+    public void restoreTarget(PowerPlant plant)
+    {
+        suspendedPowerPlant = plant;
+        setSuspended();
+    }
+
     // Riattiva la centrale sospesa al termine dell'evento.
     @Override
     public void end()

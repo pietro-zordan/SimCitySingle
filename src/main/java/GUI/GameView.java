@@ -744,7 +744,7 @@ public final class GameView implements GameObserver
         {
             if (!tickInProgress && !blockingAnimation())
             {
-                dayNight.previewSnow();
+                dayNight.toggleSnow();
             }
         });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN, KeyCombination.SHIFT_DOWN), this::toggleSea);

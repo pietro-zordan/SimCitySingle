@@ -264,7 +264,7 @@ public class Main
         shortcuts.setPadding(new Insets(12));
 
         addShortcut(shortcuts, 0, "Nevicata", "⌘ + ⇧ + N",
-                "Durante la partita: avvia la nevicata.");
+                "Durante la partita: avvia o interrompe la nevicata.");
         addShortcut(shortcuts, 2, "Mostro marino", "⌘ + ⇧ + M",
                 "Durante la partita: apre o chiude la scena marina.");
         addShortcut(shortcuts, 4, "Reset achievements", "⌘ + ⇧ + A",

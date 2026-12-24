@@ -128,11 +128,11 @@ final class DayNightView
         return soundManager != null && controls.isVisible() && !blackout.isVisible();
     }
 
-    void previewSnow()
+    void toggleSnow()
     {
         if (weatherAllowed())
         {
-            weather.preview(seconds);
+            weather.toggle(seconds);
         }
     }
 

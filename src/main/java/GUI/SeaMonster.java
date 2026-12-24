@@ -38,7 +38,7 @@ final class SeaMonster
     }
 
     // Il centro del disegno coincide con il punto della traiettoria calcolato per il salto.
-    void draw(double phase)
+    void draw(double phase, double roll)
     {
         g.save();
         g.translate(-120, -70);
@@ -48,6 +48,12 @@ final class SeaMonster
         double kick = Math.sin(phase * Math.PI * 2 - 0.45);
         double flap = Math.sin(phase * Math.PI * 3 - 0.56);
         double turn = arch * arch;
+        double vertical = Math.cos(roll);
+        double depth = Math.sin(roll);
+        if (roll > 0 && roll < 2 * Math.PI)
+        {
+            drawSpiral(roll);
+        }
 
         // Il fianco si accorcia in prospettiva quando il muso si gira verso chi guarda.
         g.save();
@@ -55,12 +61,22 @@ final class SeaMonster
         g.rotate(13 * kick);
         g.scale(1.09 - 0.16 * turn, 0.9 + 0.12 * turn);
         g.translate(-128, -62);
+        // Il piano della coda e quello delle zampe ruotano attorno al dorso.
+        g.save();
+        project(56, vertical, 0);
         tail(Math.sin((phase - 0.12) * Math.PI * 2));
+        g.restore();
+        g.save();
+        project(60, vertical - 0.47 * depth, -18 * depth);
         leg(86, 62, 0.78, 44 + 19 * kick, true);
+        g.restore();
+        g.save();
+        project(60, vertical, -25 * depth);
         pivot(174, 28, 12 * flap);
         shape(TEAL, 4, "M166 25 Q227 -6 237 29 Q216 17 173 38 Z");
         shape(SKIN, 0, "M177 23 Q218 2 232 22 Q217 11 177 29 Z");
         shape(LIGHT, 0, "M187 19 Q221 6 229 19 Q215 11 187 21 Z");
+        g.restore();
         g.restore();
 
         shape(TEAL, 4, "M64 57 Q76 24 118 26 Q147 10 182 27 L150 98 Q89 97 64 57 Z");
@@ -68,6 +84,8 @@ final class SeaMonster
         shape(SKIN, 0, "M74 44 Q100 17 150 26 L116 35 Q98 34 74 44");
         shape(SKIN, 0, "M68 55 Q76 69 102 76 Q81 76 68 55 M72 50 Q88 38 107 41 Q87 41 72 50");
         hatch(72, 53, 6, 3.8, 8);
+        g.save();
+        project(60, vertical, 0);
         for (int i = 0; i < 4; i++)
         {
             pivot(86 + 15 * i, 31 - i * 2, i * 7 - 15);
@@ -75,7 +93,11 @@ final class SeaMonster
             shape(SKIN, 3, "M-5 0 Q-14 -14 -6 -11 Q-3 -18 1 -11 Q9 -13 3 0 Z");
             g.restore();
         }
+        g.restore();
+        g.save();
+        project(60, vertical + 0.47 * depth, 18 * depth);
         leg(100, 68, 0.92 + 0.15 * turn, 5 + 29 * kick, false);
+        g.restore();
         g.restore();
 
         // La testa precede il corpo nella picchiata. La pinna più vicina si apre in volo.
@@ -83,8 +105,13 @@ final class SeaMonster
         g.translate(124, 56);
         g.scale(0.9 + 0.17 * turn, 0.92 + 0.13 * turn);
         g.translate(-124, -56);
+        // Il muso è rivolto verso il giocatore, perciò la rotazione si vede frontalmente.
+        pivot(168, 63, Math.toDegrees(roll));
         head(phase, turn);
         g.restore();
+        g.restore();
+        g.save();
+        project(60, vertical, 25 * depth);
         pivot(119, 35, 18 * flap + 5);
         g.translate(119, 35);
         g.scale(0.81 + 0.2 * arch, 0.82 + 0.25 * arch);
@@ -95,6 +122,36 @@ final class SeaMonster
         shape(PAPER, 0, "M40 18 L73 10 L80 14 L70 13 Z");
         hatch(79, 16, 6, 4, 5);
         g.restore();
+        g.restore();
+        g.restore();
+    }
+
+    // Proiezione sullo schermo dopo la rotazione lungo l'asse muso-coda.
+    private void project(double axisY, double height, double offset)
+    {
+        g.translate(0, axisY + offset);
+        g.scale(1, height);
+        g.translate(0, -axisY);
+    }
+
+    // Due scie di gocce seguono la rotazione e si assottigliano verso le estremità.
+    private void drawSpiral(double roll)
+    {
+        double intensity = Math.sin(roll / 2);
+        g.save();
+        for (int band = 0; band < 2; band++)
+        {
+            double angle = roll + band * Math.PI;
+            for (int i = 0; i < 14; i++)
+            {
+                double a = angle - i * 0.13;
+                double x = 70 + band * 46 + 32 * Math.sin(a) - i * 2;
+                double y = 62 - 88 * Math.cos(a);
+                double radius = (3.4 - i * 0.2) * intensity;
+                g.setFill(i % 3 == 0 ? PAPER : LIGHT);
+                g.fillOval(x - radius, y - radius, 2 * radius, 2 * radius);
+            }
+        }
         g.restore();
     }
 

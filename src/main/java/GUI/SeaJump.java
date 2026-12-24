@@ -10,6 +10,7 @@ import java.util.Random;
 final class SeaJump
 {
     private static final double INTERVAL = 3.35;
+    private static final int ROLL_INTERVAL = 15;
     private static final Color FOAM = Color.web("#f5ffff");
     private static final Color SPRAY = Color.web("#6af2fc");
     private static final Color BLUE = Color.web("#095388");
@@ -28,12 +29,37 @@ final class SeaJump
         monster = new SeaMonster(graphics);
     }
 
+    // Il primo ciclo vale zero. Si contano i salti, indipendentemente dai tick.
+    static boolean isAcrobatic(int cycle)
+    {
+        return cycle % ROLL_INTERVAL == ROLL_INTERVAL - 1;
+    }
+
+    // Inizia a girarsi fuori dall'acqua e si raddrizza prima del tuffo.
+    static double rollAngle(double phase)
+    {
+        double t = Math.max(0, Math.min(1, (phase - 0.21) / 0.58));
+        return 2 * Math.PI * t * t * (3 - 2 * t);
+    }
+
     // Il primo salto sfrutta uno dei due lati larghi. Poi cambia lato a ogni tuffo.
     private void chooseJump(int current)
     {
-        if (cycle < 0)
+        if (cycle < 0 || isAcrobatic(current))
         {
-            side = 2 + random.nextInt(2);
+            // Sui lati larghi c'è spazio per un salto più alto.
+            if (side == 2)
+            {
+                side = 3;
+            }
+            else if (side == 3)
+            {
+                side = 2;
+            }
+            else
+            {
+                side = 2 + random.nextInt(2);
+            }
         }
         else
         {
@@ -64,7 +90,7 @@ final class SeaJump
             double channel = coast.getMinX();
             size = Math.min(channel / 438, height / 435);
             x = side == 2 ? channel / 2 : width - channel / 2;
-            rise = 192 * heightFactor;
+            rise = isAcrobatic(cycle) ? 254 : 192 * heightFactor;
             travel = 238;
             double top = (rise + 112) * size;
             y = top + position * (height - top - 48 * size);
@@ -97,13 +123,15 @@ final class SeaJump
     // La pendenza della parabola orienta il muso. La prospettiva avvicina il mostro a metà volo.
     private void animate(double time, double travel, double rise)
     {
-        double phase = (time - 0.46) / 1.94;
+        boolean acrobatic = isAcrobatic(cycle);
+        double duration = acrobatic ? 2.26 : 1.94;
+        double phase = (time - 0.46) / duration;
         double x = (phase - 0.5) * travel;
         double y = 132 - 4 * (rise + 132) * phase * (1 - phase);
         double takeoff = -0.37 * travel;
         double landing = 0.35 * travel + 16;
         double contact = 0.5 + 0.5 * Math.sqrt((rise - 81) / (rise + 132));
-        double impactTime = 0.46 + 1.94 * contact;
+        double impactTime = 0.46 + duration * contact;
 
         shadow(x, y, rise, phase);
         if (time < 0.94)
@@ -121,11 +149,18 @@ final class SeaJump
             g.translate(x, y);
             g.rotate(0.78 * pitch);
             g.scale(scale, scale);
-            monster.draw(phase);
+            double roll = acrobatic ? rollAngle(phase) : 0;
+            monster.draw(phase, roll);
             g.restore();
         }
         splash(takeoff, time - 0.55, 0.84);
-        splash(landing, time - impactTime, 1.16);
+        // Il volo più lungo lascia meno tempo alle onde prima del salto successivo.
+        double elapsed = time - impactTime;
+        if (acrobatic)
+        {
+            elapsed *= 1.26 / (INTERVAL - impactTime);
+        }
+        splash(landing, elapsed, acrobatic ? 1.33 : 1.16);
     }
 
     // L'ombra si restringe e si schiarisce man mano che aumenta la distanza dall'acqua.

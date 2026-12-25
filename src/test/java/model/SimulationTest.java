@@ -41,6 +41,21 @@ class SimulationTest {
     }
 
     @Test
+    void seaMonsterHasOneWinningDrawOutOfThirtyFive()
+    {
+        var random = mock(java.util.Random.class);
+        int hits = 0;
+        for (int draw = 0; draw < 35; draw++)
+        {
+            when(random.nextInt(35)).thenReturn(draw);
+            if (Simulation.rollSeaMonster(random)) hits++;
+        }
+        assertEquals(1, hits);
+        verify(random, times(35)).nextInt(35);
+        assertFalse(simulation.seaMonsterThisTick());
+    }
+
+    @Test
     void rainBlocksRandomFiresButLeavesOtherEventsAlone()
     {
         var fire = mock(Fire.class);

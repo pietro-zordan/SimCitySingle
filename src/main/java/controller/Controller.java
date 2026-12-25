@@ -584,6 +584,8 @@ public final class Controller
         return simulation.wasTsunamiReconstructionCompletedThisTick();
     }
 
+    public boolean seaMonsterThisTick() { return simulation.seaMonsterThisTick(); }
+
     // Indica se si è verificato un nuovo blackout durante il tick.
     public boolean didBlackoutOccurThisTick()
     {

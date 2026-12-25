@@ -47,6 +47,7 @@ public class Simulation{
     private final TerrorManager terrorManager;
     private boolean terroristicGroupCreated;
     private boolean blackoutOccurredThisTick;
+    private boolean seaMonsterThisTick;
 
     private final CrimeManager crimeManager;
     private final PortTrade trade = new PortTrade();
@@ -565,6 +566,8 @@ public class Simulation{
         tryToPlaceMasonicLodge();
 
         blackoutOccurredThisTick = hasNewBlackout(poweredBeforeTick);
+        // Un solo sorteggio a turno, indipendente dalla scelta dell'evento cittadino.
+        seaMonsterThisTick = !quietPeriod && rollSeaMonster(random);
         PerformanceMonitor.end("Tick: altri sistemi", phaseStarted);
 
         // Il valore restituito attiva l'avviso nella GUI. Il riciclaggio compare in silenzio.
@@ -609,6 +612,13 @@ public class Simulation{
     {
         return blackoutOccurredThisTick;
     }
+
+    static boolean rollSeaMonster(Random random)
+    {
+        return random.nextInt(35) == 0;
+    }
+
+    public boolean seaMonsterThisTick() { return seaMonsterThisTick; }
 
     // Registra una demolizione al tick corrente, occupando uno dei posti disponibili.
     public void registerRemoval()

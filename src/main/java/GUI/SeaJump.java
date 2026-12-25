@@ -10,7 +10,7 @@ import java.util.Random;
 // Un salto comprende la scia sommersa, la spinta, la fase in aria e il tuffo.
 final class SeaJump
 {
-    private static final double INTERVAL = 3.35;
+    static final double INTERVAL = 3.35;
     private static final double TAKEOFF_TIME = 0.55;
     private static final int ROLL_INTERVAL = 15;
     private static final Color FOAM = Color.web("#f5ffff");

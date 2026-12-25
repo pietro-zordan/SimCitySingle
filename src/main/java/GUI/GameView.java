@@ -439,6 +439,10 @@ public final class GameView implements GameObserver
                 closeSea();
             }
             ufoEncounterView.playIfNeeded();
+            if (controller.seaMonsterThisTick() && canInteract() && !eventNeedsMap())
+            {
+                sea.startEncounter();
+            }
         }
         finally
         {
@@ -794,6 +798,13 @@ public final class GameView implements GameObserver
     {
         return !closed && !tickInProgress && !gameRoot.isDisabled() && !blockingAnimation()
                 && !controller.isGameOver() && !controller.isFreemasonryInvitationPending();
+    }
+
+    private boolean eventNeedsMap()
+    {
+        EventType event = controller.getActiveEventType();
+        return event == EventType.MISSILE_ATTACK || event == EventType.EARTHQUAKE
+                || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
     }
 
     // La scena del mostro usa la stessa griglia e rimane aperta tra i tick normali.
@@ -1456,10 +1467,7 @@ public final class GameView implements GameObserver
 
         if (sea.isVisible())
         {
-            EventType event = controller.getActiveEventType();
-            boolean needsMap = event == EventType.MISSILE_ATTACK || event == EventType.EARTHQUAKE
-                    || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
-            if (SeaView.shouldClose(gameOver, controller.isFreemasonryInvitationPending(), needsMap || blockingAnimation()))
+            if (SeaView.shouldClose(gameOver, controller.isFreemasonryInvitationPending(), eventNeedsMap() || blockingAnimation()))
             {
                 closeSea();
             }

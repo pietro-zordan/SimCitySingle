@@ -32,6 +32,7 @@ final class SeaView extends Pane
     private final Button next = new Button("Next Tick");
     private final SeaJump jump;
     private final SoundManager soundManager;
+    private boolean automatic;
     private long startTime;
     private double seconds;
     private DayNightView lighting;
@@ -48,6 +49,11 @@ final class SeaView extends Pane
                 startTime = now;
             }
             seconds = (now - startTime) / 1_000_000_000.0;
+            if (automatic && seconds >= 3 * SeaJump.INTERVAL)
+            {
+                setActive(false);
+                return;
+            }
             draw(seconds);
         }
     };
@@ -87,6 +93,14 @@ final class SeaView extends Pane
         return gameOver || invitation || blockingAnimation;
     }
 
+    // L'evento termina dopo tre salti. La scorciatoia manuale resta disponibile senza scadenza.
+    void startEncounter()
+    {
+        if (isVisible()) return;
+        automatic = true;
+        setActive(true);
+    }
+
     // Il passaggio da un tick al successivo non interrompe il volo.
     void setActive(boolean active)
     {
@@ -110,6 +124,7 @@ final class SeaView extends Pane
         }
         else
         {
+            automatic = false;
             timer.stop();
             soundManager.stopSea();
             viewport.restoreFromSea(island);

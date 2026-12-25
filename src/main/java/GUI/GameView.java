@@ -691,6 +691,9 @@ public final class GameView implements GameObserver
 
         VBox gridColumn = new VBox(4, mapViewport.getView());
         gridColumn.setAlignment(Pos.CENTER);
+        // Sposta solo la colonna della città verso il basso. Il pannello degli strumenti
+        // occupa già parte dello spazio sotto l'isola.
+        gridColumn.setPadding(new Insets(mapViewport.isExpanded() ? 156 : 108, 0, 0, 0));
 
         HBox centralContent = new HBox(20, leftPanel, gridColumn, rightPanel);
 
@@ -858,10 +861,9 @@ public final class GameView implements GameObserver
                 }
                 boolean expanded = viewport.isExpanded();
                 double minWidth = expanded ? 1250 : 1190;
-                double minHeight = expanded ? 890 : 810;
-                // Riserva acqua tra il bordo, la nave e i controlli dello zoom.
+                // Riserva spazio per le cinque fasce d'acqua in alto e i moli in basso.
+                double minHeight = expanded ? 1120 : 986;
                 boolean ports = gridView.getDayNight().harbor().hasPorts();
-                if (ports) minHeight = expanded ? 990 : 860;
                 viewport.getView().setSpacing(ports && expanded ? 36 : 5);
                 double scale = Math.min(1, Math.min(getWidth() / minWidth, getHeight() / minHeight));
                 double width = getWidth() / scale;

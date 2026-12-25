@@ -23,7 +23,7 @@ final class CityLife extends Canvas
     private static final Color SMOKE = Color.web("#677c90");
     private final GraphicsContext g = getGraphicsContext2D();
     final CityDetails details = new CityDetails();
-    private final StreetTraffic traffic = new StreetTraffic(new Random());
+    final StreetTraffic traffic = new StreetTraffic(new Random());
     private record Building(double x, double y, ConstructionType type, int seed) { }
     private final Map<StreetTraffic.Cell, Building> buildings = new HashMap<>();
     private int population;

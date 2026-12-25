@@ -136,6 +136,8 @@ final class StreetTraffic
     private double step;
     private boolean changed;
     private double spawnDelay;
+    private Cell blastCenter;
+    private int blastRadius;
 
     StreetTraffic(Random random)
     {
@@ -147,11 +149,43 @@ final class StreetTraffic
         this.step = step;
         this.rows = rows;
         this.columns = columns;
+        blastCenter = null;
         gates.clear();
         roads.clear();
         connected.clear();
         vehicles.clear();
         spawnDelay = 0;
+    }
+
+    // La posizione è quella della corsia corrente, anche nelle curve.
+    private int distanceFromBlast(Vehicle vehicle)
+    {
+        Cell cell = vehicle.lane.cell;
+        return Math.max(Math.abs(cell.row - blastCenter.row), Math.abs(cell.column - blastCenter.column));
+    }
+
+    List<Vehicle> hitByRing(int row, int column, int radius, int maxRadius)
+    {
+        blastCenter = new Cell(row, column);
+        blastRadius = maxRadius;
+        List<Vehicle> hit = new ArrayList<>();
+        for (int i = vehicles.size() - 1; i >= 0; i--)
+        {
+            Vehicle vehicle = vehicles.get(i);
+            if (distanceFromBlast(vehicle) == radius)
+            {
+                vehicles.remove(i);
+                if (vehicle.opacity > 0 && vehicle.beyond == 0) hit.add(vehicle);
+            }
+        }
+        return hit;
+    }
+
+    void endBlast()
+    {
+        if (blastCenter == null) return;
+        blastCenter = null;
+        changed = true;
     }
 
     void updateRoad(Cell cell, boolean road)
@@ -361,7 +395,9 @@ final class StreetTraffic
     {
         if (changed)
         {
-            vehicles.removeIf(v -> !valid(v.lane));
+            // Una strada appena distrutta può interrompere la corsia nell'anello successivo.
+            // In quel caso il veicolo si ferma fino al passaggio dell'onda.
+            vehicles.removeIf(v -> !valid(v.lane) && (blastCenter == null || distanceFromBlast(v) > blastRadius));
             connected.clear();
             gates.clear();
             for (Cell cell : roads)
@@ -394,13 +430,14 @@ final class StreetTraffic
             }
             if (current == null)
             {
-                if (wanted && spawnDelay <= 0)
+                if (wanted && spawnDelay <= 0 && blastCenter == null)
                 {
                     spawn(id);
                     spawnDelay = 0.65;
                 }
                 continue;
             }
+            if (blastCenter != null && !valid(current.lane)) continue;
             if (!wanted || current.waiting > 8)
             {
                 current.opacity -= dt * 1.5;

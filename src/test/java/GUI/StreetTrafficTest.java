@@ -12,6 +12,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class StreetTrafficTest
 {
     @Test
+    void blastHitsCarThenBikeEvenWhenTheFirstRingBreaksTheRoute()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 10, 10);
+        var vehicles = traffic.advance(0, 0, 0, 0, 0);
+        for (int col = 1; col <= 8; col++) traffic.updateRoad(new Cell(2, col), true);
+        for (int col : new int[]{3, 4, 7})
+        {
+            boolean bike = col == 4;
+            var lane = new Lane(new Cell(2, col), Direction.EAST, Direction.EAST, 31, false);
+            var vehicle = new StreetTraffic.Vehicle(bike ? StreetTraffic.MAX_CARS : col, lane);
+            vehicle.opacity = 1;
+            vehicles.add(vehicle);
+        }
+        var car = vehicles.get(0);
+        var bike = vehicles.get(1);
+        var safe = vehicles.get(2);
+        assertEquals(java.util.List.of(car), traffic.hitByRing(2, 3, 0, 1));
+        traffic.updateRoad(new Cell(2, 3), false);
+        traffic.advance(0.05, 2, 1000, 0, 0);
+        assertEquals(java.util.List.of(bike), traffic.hitByRing(2, 3, 1, 1));
+        assertTrue(traffic.hitByRing(2, 3, 1, 1).isEmpty());
+        traffic.endBlast();
+        assertEquals(java.util.List.of(safe), vehicles);
+    }
+
+    @Test
     void trafficFollowsPopulationAndBothRushHours()
     {
         assertEquals(0, StreetTraffic.carCount(0, 40, 30));

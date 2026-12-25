@@ -1440,6 +1440,11 @@ public final class GridView
     public void showExplosionRing(int centerRow, int centerColumn, int radius, int maxRadius)
     {
         ensureGridSize();
+        var traffic = dayNight.getCityLife().traffic;
+        for (var vehicle : traffic.hitByRing(centerRow, centerColumn, radius, maxRadius))
+        {
+            VehicleImpact.play(canvasLayer, vehicle, dayNight.seconds());
+        }
         double progress = 0;
         if (maxRadius > 0)
         {
@@ -1490,6 +1495,7 @@ public final class GridView
     public void clearExplosion()
     {
         ensureGridSize();
+        dayNight.getCityLife().traffic.endBlast();
         for (CellPosition cell : visibleExplosionCells)
         {
             explosionColors[cell.row()][cell.column()] = null;

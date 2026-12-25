@@ -124,6 +124,7 @@ final class CityTiles
                 bolt(g, GOLD);
             }
             case WASTE_TREATMENT_PLANT -> recyclingBin(g);
+            case PORT -> port(g);
             case FIRE_STATION -> {
                 // Autorimessa a due portoni, torre di avvistamento e insegna.
                 box(g, MIDNIGHT, 2, 10, 26, 17);
@@ -409,6 +410,10 @@ final class CityTiles
                 box(g, GOLD, 6, 17, 7, 3);
                 box(g, GOLD, 17, 17, 7, 3);
             }
+            case PORT -> {
+                box(g, LIGHT, 7, 7, 5, 3);
+                box(g, GOLD, 9, 15, 2, 3);
+            }
             case POLICE_STATION -> star(g, LIGHT);
             case CONSTRUCTION_COMPANY -> box(g, GOLD, 4, 10, 3, 3);
             case POWER_PLANT -> bolt(g, LIGHT);
@@ -428,6 +433,37 @@ final class CityTiles
             }
             default -> { }
         }
+    }
+
+    // Faro a fasce, lanterna e ancora sulla banchina.
+    private static void port(GraphicsContext g)
+    {
+        Color coral = Color.web("#f35a42");
+        polygon(g, MIDNIGHT, 2, 24, 6, 9, 13, 9, 17, 24);
+        polygon(g, WALL, 4, 23, 7, 10, 12, 10, 15, 23);
+        polygon(g, coral, 6, 14, 7, 11, 12, 11, 13, 14);
+        polygon(g, coral, 5, 21, 6, 17, 13, 17, 14, 21);
+        box(g, MIDNIGHT, 5, 5, 9, 6);
+        box(g, GOLD, 7, 7, 5, 3);
+        polygon(g, coral, 3, 6, 9.5, 1, 16, 6);
+        box(g, MIDNIGHT, 3, 10, 13, 2);
+        box(g, INK, 8, 20, 3, 4);
+        box(g, MIDNIGHT, 2, 23, 16, 2);
+        g.save();
+        g.setStroke(LIGHT);
+        g.setLineWidth(1.9);
+        g.strokeOval(20, 6, 4, 4);
+        g.strokeLine(22, 10, 22, 21);
+        g.strokeLine(18, 12, 26, 12);
+        g.beginPath();
+        g.moveTo(16.5, 16);
+        g.quadraticCurveTo(22, 26, 27.5, 16);
+        g.stroke();
+        polygon(g, LIGHT, 15, 19, 16, 14, 20, 17);
+        polygon(g, LIGHT, 24, 17, 28, 14, 29, 19);
+        g.setStroke(Color.web("#88ebef"));
+        for (int x = 1; x < 27; x += 7) g.strokeArc(x, 24, 7, 3, 180, 180, ArcType.OPEN);
+        g.restore();
     }
 
     private static void windows(GraphicsContext g, Color color, int x, int y, int spacing, int columns, int rows)

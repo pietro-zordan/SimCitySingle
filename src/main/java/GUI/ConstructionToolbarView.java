@@ -29,13 +29,14 @@ public final class ConstructionToolbarView
             ConstructionType.ROAD, ConstructionType.POWER_PLANT, ConstructionType.COMMERCIAL,
             ConstructionType.BANK, ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION,
             ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT, ConstructionType.MILITARY_BASE,
-            ConstructionType.FIRE_STATION);
+            ConstructionType.FIRE_STATION, ConstructionType.PORT);
 
     private static final List<ConstructionType> ZONES = List.of(ConstructionType.RESIDENTIAL,
             ConstructionType.COMMERCIAL, ConstructionType.INDUSTRIAL);
 
     private static final List<ConstructionType> INFRASTRUCTURE = List.of(ConstructionType.ROAD,
-            ConstructionType.POWER_PLANT, ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT);
+            ConstructionType.POWER_PLANT, ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT,
+            ConstructionType.PORT);
 
     private static final List<ConstructionType> SERVICES = List.of(ConstructionType.PARK, ConstructionType.BANK,
             ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION, ConstructionType.FIRE_STATION,
@@ -172,6 +173,10 @@ public final class ConstructionToolbarView
     {
         Button button = new Button(getButtonText(type));
 
+        if (type == ConstructionType.PORT)
+        {
+            button.setTooltip(new javafx.scene.control.Tooltip("Sul bordo della mappa, accanto a una strada."));
+        }
         buttons.put(type, button);
 
         Canvas icon = new Canvas(20, 20);
@@ -237,6 +242,7 @@ public final class ConstructionToolbarView
             case CRIMINAL_ACTIVITY -> "Criminal Activity";
             case POLICE_STATION -> "Police station";
             case FIRE_STATION -> "Fire station";
+            case PORT -> "Porto";
             case GRASS -> "Grass";
             case TERRORISTIC_GROUP -> "Terroristic Group";
             case NUCLEAR_PLANT -> "Nuclear Plant";

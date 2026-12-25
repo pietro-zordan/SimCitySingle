@@ -36,6 +36,9 @@ public class ConstructionFactory
             case CRIMINAL_ACTIVITY:
                 return new CriminalActivity();
 
+            case PORT:
+                return new Port();
+
             case FIRE_STATION:
                 return new FireStation();
 

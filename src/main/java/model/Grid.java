@@ -178,6 +178,11 @@ public class Grid
             throw new IllegalStateException("The cell is already occupied");
         }
 
+        if (construction instanceof Port && !Port.onCoast(row, column, numberOfRows, numberOfColumns))
+        {
+            throw new IllegalStateException("Il porto va costruito sul bordo della mappa, accanto a una strada.");
+        }
+
         boolean placingRoad = construction.getType() == ConstructionType.ROAD;
 
         if (!placingRoad && countBuildableCells() == 1)
@@ -363,6 +368,20 @@ public class Grid
                     newCells[row][column] = new Cell(row, column, this::updateCellIndexes);
                 }
             }
+        }
+
+        // La mappa cresce verso sud e verso est. Sposta solo i porti rimasti nell'entroterra.
+        for (Cell cell : new ArrayList<>(occupiedCells.values()))
+        {
+            int row = cell.getRow();
+            int col = cell.getColumn();
+            if (!(cell.getConstruction() instanceof Port) || Port.onCoast(row, col, newNumberOfRows, newNumberOfColumns))
+            {
+                continue;
+            }
+            if (row == numberOfRows - 1) row = newNumberOfRows - 1;
+            if (col == numberOfColumns - 1) col = newNumberOfColumns - 1;
+            newCells[row][col].placeConstruction(cell.removeConstruction());
         }
 
         cells = newCells;

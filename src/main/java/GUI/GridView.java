@@ -199,6 +199,7 @@ public final class GridView
         visibleTsunamiCells.clear();
         visibleExplosionCells.clear();
         effectsVisible = false;
+        effectsCanvas.setVisible(false);
         hasRenderedFrame = false;
 
         double width = getGridVisualWidth();
@@ -1007,6 +1008,7 @@ public final class GridView
 
         long started = util.PerformanceMonitor.start();
         effectsVisible = active;
+        effectsCanvas.setVisible(active);
         GraphicsContext gc = effectsCanvas.getGraphicsContext2D();
         gc.clearRect(0, 0, effectsCanvas.getWidth(), effectsCanvas.getHeight());
 

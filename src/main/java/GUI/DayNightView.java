@@ -77,6 +77,7 @@ final class DayNightView
     private long lastFrame;
     private long lastPaletteFrame;
     private long lastWeatherFrame;
+    private long lastPulse;
     private double seconds;
     private SoundManager soundManager;
 
@@ -105,7 +106,12 @@ final class DayNightView
                 lastPaletteFrame = now;
                 updatePalette();
             }
-            if (now - lastWeatherFrame >= 30_000_000L)
+            // Se il disegno ha già occupato un intero fotogramma, lascia un impulso
+            // libero per input e movimento delle barche prima di ridisegnare i livelli grandi.
+            long elapsed = now - lastWeatherFrame;
+            boolean slow = now - lastPulse >= 30_000_000L;
+            lastPulse = now;
+            if (elapsed >= 30_000_000L && (!slow || elapsed >= 55_000_000L))
             {
                 lastWeatherFrame = now;
                 effects.draw(controls, seconds, weather, lighting.lights());

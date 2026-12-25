@@ -25,6 +25,7 @@ import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.beans.binding.BooleanExpression;
@@ -356,7 +357,8 @@ public final class GameView implements GameObserver
 
         tickInProgress = true;
         nextTurnButton.setDisable(true);
-        gameRoot.setDisable(true);
+        // Il filtro della scena blocca anche i comandi da tastiera durante il calcolo.
+        // Disabilitare tutta la gerarchia qui costringerebbe JavaFX a ricalcolare ogni controllo.
         gameRoot.setMouseTransparent(true);
 
         Task<Boolean> tickTask = new Task<Boolean>()
@@ -752,6 +754,14 @@ public final class GameView implements GameObserver
         sea.setLighting(dayNight);
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
+        gameScene.addEventFilter(KeyEvent.ANY, event ->
+        {
+            if (tickInProgress) event.consume();
+        });
+        gameScene.addEventFilter(ActionEvent.ACTION, event ->
+        {
+            if (tickInProgress) event.consume();
+        });
         mapViewport.installKeyboardShortcuts(gameScene);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSea);

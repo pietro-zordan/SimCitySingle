@@ -4,6 +4,7 @@ import controller.Controller;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
+import javafx.scene.image.WritableImage;
 import model.ConstructionType;
 
 import java.util.HashMap;
@@ -16,6 +17,9 @@ final class RainLayer extends Canvas
     private static final Color WATER = Color.web("#c8ecff");
     private static final Color AMBER = Color.web("#ffcd78");
     private static final Color PUDDLE = Color.web("#72b1d0");
+    private static final int DEPTHS = 10;
+    private static final int ANGLES = 7;
+    private final WritableImage[][] streaks = new WritableImage[ANGLES][DEPTHS];
     private record Drop(double x, double y, double depth) { }
     private record Road(double x, double y, boolean lamp, double phase) { }
     private record Cell(int row, int column) { }
@@ -35,6 +39,30 @@ final class RainLayer extends Canvas
         {
             drops[i] = new Drop(random.nextDouble(), random.nextDouble(), random.nextDouble());
         }
+    }
+
+    // Prepara una volta le gocce inclinate. JavaFX può riusarle senza tracciare
+    // migliaia di segmenti con spessori e trasparenze diversi a ogni fotogramma.
+    private WritableImage streak(int angle, int layer)
+    {
+        if (streaks[angle][layer] != null) return streaks[angle][layer];
+        double depth = (layer + 0.5) / DEPTHS;
+        double slope = (38 + 104.0 * angle / (ANGLES - 1)) / 500;
+        int length = (int) Math.round((0.65 + depth * 0.85) * (onMap ? 8 : 15));
+        var image = new WritableImage((int) Math.ceil(length * slope) + 4, length);
+        var pixels = image.getPixelWriter();
+        double radius = 0.35 + depth * 0.425;
+        for (int y = 0; y < length; y++)
+        {
+            double center = 1 + y * slope;
+            for (int x = (int) center - 1; x <= (int) center + 2; x++)
+            {
+                double coverage = Math.min(1, Math.min(2 * radius, radius + 0.5 - Math.abs(x - center)));
+                if (coverage > 0) pixels.setColor(x, y, WATER.deriveColor(0, 1, 1, coverage * (0.17 + depth * 0.47)));
+            }
+        }
+        streaks[angle][layer] = image;
+        return image;
     }
 
     // Aggiorna i riflessi solo quando la griglia ridisegna una casella.
@@ -79,9 +107,15 @@ final class RainLayer extends Canvas
             ripples(g, time, width, height, rain.drops());
         }
 
+        if (rain.drops() == 0)
+        {
+            g.setGlobalAlpha(1);
+            return;
+        }
+        g.setGlobalAlpha(rain.drops());
         // Il vento piega le traiettorie. Le gocce vicine sono più lunghe e veloci.
         double wind = time * 90 + 40 * Math.sin(time * 1.3);
-        double slope = (90 + 52 * Math.cos(time * 1.3)) / 500;
+        int angle = (int) Math.round((ANGLES - 1) * (1 + Math.cos(time * 1.3)) / 2);
         int count = Math.min(drops.length, (int) (width * height / (onMap ? 2150 : 1320)));
         for (int i = 0; i < count; i++)
         {
@@ -89,10 +123,7 @@ final class RainLayer extends Canvas
             double speed = 0.65 + drop.depth * 0.85;
             double x = (drop.x * (width + 20) + speed * wind) % (width + 20) - 10;
             double y = (drop.y * (height + 32) + speed * time * 500) % (height + 32) - 16;
-            double length = speed * (onMap ? 8 : 15);
-            g.setLineWidth(0.7 + drop.depth * 0.85);
-            g.setGlobalAlpha(rain.drops() * (0.17 + drop.depth * 0.47));
-            g.strokeLine(x, y, x + slope * length, y + length);
+            g.drawImage(streak(angle, (int) (drop.depth * DEPTHS)), Math.round(x) - 1, Math.round(y));
         }
         g.setGlobalAlpha(1);
     }

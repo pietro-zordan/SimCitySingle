@@ -345,7 +345,7 @@ final class DayNightView
 
     void dispatch(Controller controller)
     {
-        brigade.dispatch(controller.fireRoutes(), seconds);
+        brigade.dispatch(controller, seconds);
     }
 
     CityLife getCityLife() { return cityLife; }

@@ -754,6 +754,11 @@ public final class Controller
         return true;
     }
 
+    public List<EnergyManager.Position> fireEnginePath(EnergyManager.Position from, EnergyManager.Position to)
+    {
+        return FireStation.drive(grid, from, to);
+    }
+
     public List<List<EnergyManager.Position>> fireRoutes() { return simulation.fireRoutes(); }
 
     public boolean hasFlames() { return simulation.hasFlames(); }

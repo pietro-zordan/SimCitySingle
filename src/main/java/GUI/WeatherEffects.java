@@ -21,9 +21,11 @@ final class WeatherEffects extends Pane
     private final BoltLayer lightning = new BoltLayer();
     private final BoltLayer manual = new BoltLayer();
     private int shade = -1;
+    private MapViewport viewport;
     private java.util.function.Consumer<Point2D> hit = point -> { };
 
     void onStrike(java.util.function.Consumer<Point2D> handler) { hit = handler; }
+    void follow(MapViewport viewport) { this.viewport = viewport; }
 
     WeatherEffects()
     {
@@ -66,8 +68,13 @@ final class WeatherEffects extends Pane
         if (storm > 0)
         {
             int width = (int) Math.ceil(w * 1.32);
-            int height = (int) Math.ceil(h * 0.16);
+            int height = (int) Math.ceil(h * 0.10);
             if (clouds.getWidth() != width || clouds.getHeight() != height) clouds(width, height);
+            // Adatta la fascia al margine sopra la prima riga, anche durante lo zoom.
+            double top = viewport == null ? height : viewport.visibleIsland(this).getMinY();
+            double band = Math.max(0, Math.min(height, top - 3));
+            clouds.setScaleY(band / height);
+            clouds.setTranslateY((band - height) / 2);
             clouds.setTranslateX(w * (0.15 * Math.sin(time * 0.11) - 0.16));
             clouds.setOpacity(0.91 * storm);
         }

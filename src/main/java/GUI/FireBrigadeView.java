@@ -1,5 +1,7 @@
 package GUI;
 
+import Events.EventType;
+import controller.Controller;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -8,10 +10,12 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.StrokeLineCap;
+import model.ConstructionType;
 import model.EnergyManager.Position;
 
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 // Coordinate locali della griglia: mezzo, manichette e getti seguono anche lo zoom.
@@ -27,24 +31,21 @@ final class FireBrigadeView extends Canvas
     private static final Color STEAM = Color.web("#ecfaff");
     private static final double SPRAY_START = 0.65;
     private static final double PUT_OUT = 3.05;
+
     private static final class Mission
     {
-        final List<Position> route;
-        final double start;
-        final double journey;
+        final FireEngine engine;
         Point2D previous;
-        double finished = Double.NaN;
+        double angle;
 
-        Mission(List<Position> route, double start)
+        Mission(List<Position> route, double time)
         {
-            this.route = route;
-            this.start = start;
-            journey = Math.min(9, 0.65 + 0.28 * (route.size() - 2));
+            engine = new FireEngine(route, time);
         }
     }
 
     private final GraphicsContext g = getGraphicsContext2D();
-    private final List<Mission> missions = new ArrayList<>();
+    private final Map<Position, Mission> missions = new LinkedHashMap<>();
     private Predicate<Position> finish = p -> false;
     private double step;
 
@@ -59,30 +60,32 @@ final class FireBrigadeView extends Canvas
         setWidth(width);
         setHeight(height);
         this.step = step;
-        missions.clear();
         g.clearRect(0, 0, width, height);
-        setVisible(false);
+        setVisible(!missions.isEmpty());
     }
 
     void onArrival(Predicate<Position> finish) { this.finish = finish; }
 
-    // Una sola autopompa per caserma. Il prossimo intervento parte al termine del precedente.
-    void dispatch(List<List<Position>> routes, double time)
+    void dispatch(Controller controller, double time)
     {
-        for (Mission m : missions)
+        boolean fireActive = controller.getActiveEventType() == EventType.FIRE;
+        var orders = new LinkedHashMap<Position, List<Position>>();
+        for (var route : controller.fireRoutes()) orders.putIfAbsent(route.get(0), route);
+
+        var iterator = missions.values().iterator();
+        while (iterator.hasNext())
         {
-            if (Double.isNaN(m.finished) && !routes.contains(m.route)) clear(m);
-        }
-        missions.removeIf(m -> Double.isNaN(m.finished) && !routes.contains(m.route));
-        for (var route : routes)
-        {
-            boolean busy = false;
-            for (Mission m : missions)
+            Mission mission = iterator.next();
+            Position station = mission.engine.station;
+            if (controller.getCellState(station.row(), station.column()).type() != ConstructionType.FIRE_STATION)
             {
-                if (Double.isNaN(m.finished) && m.route.get(0).equals(route.get(0))) busy = true;
+                clear(mission);
+                iterator.remove();
+                continue;
             }
-            if (!busy) missions.add(new Mission(route, time));
+            mission.engine.update(controller, orders.remove(station), fireActive, time);
         }
+        orders.forEach((station, route) -> missions.put(station, new Mission(route, time)));
         setVisible(!missions.isEmpty());
     }
 
@@ -100,7 +103,7 @@ final class FireBrigadeView extends Canvas
 
     private Point2D linear(List<Position> route, double distance)
     {
-        int last = route.size() - 2;
+        int last = route.size() - 1;
         if (distance <= 0) return center(route.get(0));
         if (distance >= last) return center(route.get(last));
         int i = (int) distance;
@@ -113,7 +116,7 @@ final class FireBrigadeView extends Canvas
     {
         int corner = (int) Math.round(distance);
         double t = (distance - corner + 0.3) / 0.6;
-        if (corner <= 0 || corner >= route.size() - 2 || t <= 0 || t >= 1) return linear(route, distance);
+        if (corner <= 0 || corner >= route.size() - 1 || t <= 0 || t >= 1) return linear(route, distance);
         return linear(route, corner - 0.3).multiply((1 - t) * (1 - t))
                 .add(center(route.get(corner)).multiply(2 * t * (1 - t)))
                 .add(linear(route, corner + 0.3).multiply(t * t));
@@ -122,29 +125,30 @@ final class FireBrigadeView extends Canvas
     void draw(double time)
     {
         if (missions.isEmpty()) return;
-        for (Mission m : missions) clear(m);
-        missions.removeIf(m -> time - m.finished > 0.85);
+        for (Mission m : missions.values()) clear(m);
+        missions.values().removeIf(m -> m.engine.returning && m.engine.parked(time) >= 0);
         setVisible(!missions.isEmpty());
-        for (Mission m : missions)
+        for (Mission m : missions.values())
         {
-            double elapsed = Math.max(0, time - m.start);
-            double t = Math.min(1, elapsed / m.journey);
-            double distance = (m.route.size() - 2) * (t - 0.1 * Math.sin(t * Math.PI * 2));
-            Point2D pos = position(m.route, distance);
-            Point2D forward = position(m.route, distance + 0.02).subtract(position(m.route, distance - 0.02));
+            FireEngine engine = m.engine;
+            double distance = engine.distance(time);
+            Point2D pos = position(engine.path, distance);
+            Point2D forward = position(engine.path, distance + 0.02).subtract(position(engine.path, distance - 0.02));
+            if (forward.magnitude() > 0) m.angle = Math.toDegrees(Math.atan2(forward.getY(), forward.getX()));
             m.previous = pos;
-            double parked = elapsed - m.journey;
-            Position target = m.route.get(m.route.size() - 1);
-            if (parked >= PUT_OUT && Double.isNaN(m.finished) && finish.test(target)) m.finished = time;
-            double fade = Double.isNaN(m.finished) ? 0 : (time - m.finished) / 0.85;
+            double parked = engine.parked(time);
+            if (engine.spraying && parked >= PUT_OUT && finish.test(engine.target)) engine.spraying = false;
             g.save();
             g.translate(pos.getX(), pos.getY());
-            g.setGlobalAlpha(Math.min(1, elapsed * 5) * (1 - fade));
+            double opacity = Math.min(1, (time - engine.departure) * 5);
+            if (engine.returning) opacity = Math.min(opacity, -parked * 5);
+            g.setGlobalAlpha(opacity);
             g.save();
-            g.rotate(Math.toDegrees(Math.atan2(forward.getY(), forward.getX())));
+            g.rotate(m.angle);
             truck(g, time);
             g.restore();
-            if (parked > 0) firefighters(center(target).subtract(pos), parked, fade);
+            if (!engine.returning && parked > 0)
+                firefighters(center(engine.target).subtract(pos), parked, engine.spraying);
             g.restore();
         }
     }
@@ -195,14 +199,14 @@ final class FireBrigadeView extends Canvas
         }
     }
 
-    private void firefighters(Point2D target, double t, double fade)
+    private void firefighters(Point2D target, double t, boolean spraying)
     {
         Point2D direction = target.normalize();
         Point2D across = new Point2D(-direction.getY(), direction.getX());
         g.setLineCap(StrokeLineCap.ROUND);
         for (int sign : new int[]{-1, 1})
         {
-            double walk = Math.min(1, t / SPRAY_START) * (1 - fade);
+            double walk = Math.min(1, t / SPRAY_START);
             Point2D p = direction.multiply(4 + walk * 8).add(across.multiply(sign * (3 + 10 * walk)));
             g.setStroke(GOLD);
             g.setLineWidth(1.25);
@@ -211,9 +215,9 @@ final class FireBrigadeView extends Canvas
             g.quadraticCurveTo(across.getX() * sign * 16, across.getY() * sign * 16, p.getX(), p.getY());
             g.stroke();
             Point2D nozzle = firefighter(p, target, walk, t);
-            if (t > SPRAY_START && fade == 0) spray(nozzle, target, sign, t);
+            if (spraying && t > SPRAY_START) spray(nozzle, target, sign, t);
         }
-        if (t > SPRAY_START)
+        if (spraying && t > SPRAY_START)
         {
             for (int i = 0; i < 9; i++)
             {

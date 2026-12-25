@@ -724,6 +724,7 @@ public final class GameView implements GameObserver
         DayNightView dayNight = gridView.getDayNight();
         SkylineView background = dayNight.attach(rootWithToast, ufoEncounterView.getView());
         background.follow(mapViewport);
+        dayNight.effects().follow(mapViewport);
         dayNight.effects().onStrike(point ->
         {
             if (canInteract() && !sea.isVisible() && mapViewport.visibleIsland(background).contains(background.sceneToLocal(point)))

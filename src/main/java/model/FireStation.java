@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 public final class FireStation extends Construction
 {
@@ -23,6 +24,22 @@ public final class FireStation extends Construction
     public static List<Position> route(Grid grid, Cell target, Set<Cell> burning)
     {
         if (grid.getFireStationCount() == 0) return List.of();
+        return search(grid, target, burning, (cell, current) ->
+                current != target && cell.getConstruction() instanceof FireStation);
+    }
+
+    // Un mezzo già in strada cerca il percorso dal punto di sosta alla nuova destinazione.
+    public static List<Position> drive(Grid grid, Position from, Position to)
+    {
+        Cell start = grid.getCell(from.row(), from.column());
+        Cell end = grid.getCell(to.row(), to.column());
+        if (start == end) return List.of(from);
+        return search(grid, end, Set.of(), (cell, current) -> cell == start);
+    }
+
+    private static List<Position> search(Grid grid, Cell target, Set<Cell> burning,
+                                         BiPredicate<Cell, Cell> origin)
+    {
         Cell[][] towardFire = new Cell[grid.getNumberOfRows()][grid.getNumberOfColumns()];
         var queue = new ArrayDeque<Cell>();
         queue.add(target);
@@ -36,21 +53,20 @@ public final class FireStation extends Construction
                 if (!grid.isInside(row, column) || towardFire[row][column] != null) continue;
                 Cell next = grid.getCell(row, column);
                 if (next == target || burning.contains(next)) continue;
-                if (next.getConstruction() instanceof Road)
-                {
-                    towardFire[row][column] = current;
-                    queue.addLast(next);
-                }
-                else if (current != target && next.getConstruction() instanceof FireStation)
+                if (origin.test(next, current))
                 {
                     var route = new ArrayList<Position>();
                     route.add(new Position(row, column));
-                    // L'ultima posizione è il bersaglio del getto. Il mezzo si ferma prima.
                     for (Cell c = current; c != null; c = towardFire[c.getRow()][c.getColumn()])
                     {
                         route.add(new Position(c.getRow(), c.getColumn()));
                     }
                     return List.copyOf(route);
+                }
+                if (next.getConstruction() instanceof Road)
+                {
+                    towardFire[row][column] = current;
+                    queue.addLast(next);
                 }
             }
         }

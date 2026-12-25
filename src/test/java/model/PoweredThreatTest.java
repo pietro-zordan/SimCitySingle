@@ -14,16 +14,16 @@ class PoweredThreatTest
         City city = new City(grid, new StandardPolicy());
         CrimeManager crime = new CrimeManager(city, grid);
         TerrorManager terror = new TerrorManager(city, grid);
-        assertFalse(crime.placeCriminalActivity(20));
+        assertFalse(crime.placeCriminalActivity(50));
         assertFalse(terror.placeTG());
 
         PowerPlant plant = new PowerPlant();
         grid.placeConstruction(plant, 9, 10);
         plant.suspend();
-        assertFalse(crime.placeCriminalActivity(20));
+        assertFalse(crime.placeCriminalActivity(50));
         assertFalse(terror.placeTG());
         plant.resume();
-        assertTrue(crime.placeCriminalActivity(20));
+        assertTrue(crime.placeCriminalActivity(50));
         assertTrue(terror.placeTG());
         for (Construction construction : grid.getConstructions())
         {
@@ -49,7 +49,7 @@ class PoweredThreatTest
         grid.rebuildConnectionsAfterLoad();
         City city = new City(grid, new StandardPolicy());
         assertEquals(6000, grid.getPowerPlantUsedPower(plant));
-        assertFalse(new CrimeManager(city, grid).placeCriminalActivity(20));
+        assertFalse(new CrimeManager(city, grid).placeCriminalActivity(50));
         assertFalse(new TerrorManager(city, grid).placeTG());
         assertEquals(6000, grid.getPowerPlantUsedPower(plant));
     }
@@ -62,7 +62,7 @@ class PoweredThreatTest
         grid.restoreConstruction(new PowerPlant(), 1, 1);
         grid.rebuildConnectionsAfterLoad();
         City city = new City(grid, new StandardPolicy());
-        assertFalse(new CrimeManager(city, grid).placeCriminalActivity(20));
+        assertFalse(new CrimeManager(city, grid).placeCriminalActivity(50));
         assertFalse(new TerrorManager(city, grid).placeTG());
     }
 

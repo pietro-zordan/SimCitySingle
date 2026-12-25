@@ -492,6 +492,9 @@ public class Simulation{
         PerformanceMonitor.end("Tick: ricostruzione", phaseStarted);
         phaseStarted = PerformanceMonitor.start();
 
+        // Creazione e rimozione usano il tick che il giocatore vedrà a fine turno.
+        currentTick++;
+
         // Prima agiscono le stazioni di polizia.
         int removedThreats = crimeManager.tryToDestroyCriminalActivities(currentTick);
 
@@ -509,7 +512,6 @@ public class Simulation{
         PerformanceMonitor.end("Tick: criminalita", phaseStarted);
         phaseStarted = PerformanceMonitor.start();
 
-        currentTick++;
         expireDemolitions();
 
         bankManager.update(currentTick);

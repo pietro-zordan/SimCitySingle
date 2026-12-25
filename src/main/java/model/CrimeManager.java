@@ -7,7 +7,7 @@ import java.util.Random;
 public class CrimeManager {
     private static final double CRIME_ECONOMY_FACTOR = 0.00008;
     private static final double MAX_CRIME_PROBABILITY = 0.25;
-    private static final int CRIME_UNLOCK_TICK = 20;
+    private static final int CRIME_UNLOCK_TICK = 50;
     private static final double DISGUISE_PROBABILITY = 0.30;
 
     private final Random random;
@@ -39,7 +39,7 @@ public class CrimeManager {
         this.random = random;
     }
 
-    // Dopo il tick 20 prova a generare criminalità usando soltanto la probabilità basata sull'economia.
+    // Dal tick 50 prova a generare criminalità usando soltanto la probabilità basata sull'economia.
     public boolean tryToCreateCriminalActivity(int currentTick) {
         if (currentTick < CRIME_UNLOCK_TICK) {
             return false;
@@ -55,7 +55,7 @@ public class CrimeManager {
         return false;
     }
 
-    // Piazza una nuova attività criminale in una cella costruibile scelta casualmente, ma mai prima del tick 20.
+    // Piazza una nuova attività criminale in una cella costruibile scelta casualmente, ma mai prima del tick 50.
     public boolean placeCriminalActivity(int currentTick) {
         if (currentTick < CRIME_UNLOCK_TICK) {
             return false;

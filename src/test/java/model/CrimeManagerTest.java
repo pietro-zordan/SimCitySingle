@@ -27,7 +27,7 @@ class CrimeManagerTest
         when(random.nextDouble()).thenReturn(0.30);
         CrimeManager crimeManager = new CrimeManager(city, grid, random);
 
-        boolean created = crimeManager.placeCriminalActivity(20);
+        boolean created = crimeManager.placeCriminalActivity(50);
 
         assertTrue(created);
         assertFalse(crimeManager.wasLastActivityDisguised());
@@ -48,13 +48,13 @@ class CrimeManagerTest
         when(random.nextBoolean()).thenReturn(true);
         CrimeManager crimeManager = new CrimeManager(city, grid, random);
 
-        assertTrue(crimeManager.placeCriminalActivity(20));
+        assertTrue(crimeManager.placeCriminalActivity(50));
         assertFalse(crimeManager.wasLastActivityDisguised());
         assertEquals(-300, city.getGlobalEconomy());
         assertEquals(-400, city.getGlobalHappiness());
         assertEquals(200, grid.getTotalEnergyDemand());
 
-        assertTrue(crimeManager.placeCriminalActivity(21));
+        assertTrue(crimeManager.placeCriminalActivity(51));
         assertFalse(crimeManager.wasLastActivityDisguised());
         assertEquals(-600, city.getGlobalEconomy());
         assertEquals(2, countCriminalActivities(grid));
@@ -80,20 +80,24 @@ class CrimeManagerTest
         assertTrue(grid.getCell(10, 10).isEmpty());
     }
 
-    // Verifica che la criminalità non compaia prima del tick 20.
+    // A parità di economia, posizione ed estrazione, il primo tick valido è il 50.
     @Test
-    void criminalActivityCannotAppearBeforeTick20()
+    void criminalActivityUnlocksAtTick50()
     {
         Grid grid = new Grid();
-        City city = new City(grid, new StandardPolicy());
-
         grid.placeConstruction(new Road(), 10, 10);
+        grid.placeConstruction(new PowerPlant(), 9, 10);
+        City city = mock(City.class);
+        when(city.getGlobalEconomy()).thenReturn(1000);
+        Random random = mock(Random.class);
+        when(random.nextDouble()).thenReturn(0.01);
+        CrimeManager crimeManager = new CrimeManager(city, grid, random);
 
-        CrimeManager crimeManager = new CrimeManager(city, grid);
-
-        assertFalse(crimeManager.placeCriminalActivity(19));
-
+        assertFalse(crimeManager.placeCriminalActivity(49));
+        assertFalse(crimeManager.tryToCreateCriminalActivity(49));
         assertEquals(0, countCriminalActivities(grid));
+        assertTrue(crimeManager.tryToCreateCriminalActivity(50));
+        assertEquals(1, countCriminalActivities(grid));
     }
 
     // Verifica che un calo improvviso della felicità non generi direttamente criminalità.
@@ -109,7 +113,7 @@ class CrimeManagerTest
 
         city.decreaseGlobalHappiness(1200);
 
-        assertFalse(crimeManager.tryToCreateCriminalActivity(20));
+        assertFalse(crimeManager.tryToCreateCriminalActivity(50));
         assertEquals(0, countCriminalActivities(grid));
     }
 
@@ -128,7 +132,7 @@ class CrimeManagerTest
         CrimeManager crimeManager = new CrimeManager(city, grid);
 
         assertEquals(1, grid.getBuildableCells().size());
-        assertFalse(crimeManager.placeCriminalActivity(20));
+        assertFalse(crimeManager.placeCriminalActivity(50));
         assertTrue(grid.getCell(10, 11).isEmpty());
     }
 

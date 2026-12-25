@@ -695,7 +695,7 @@ public final class GameView implements GameObserver
         // occupa già parte dello spazio sotto l'isola.
         gridColumn.setPadding(new Insets(mapViewport.isExpanded() ? 156 : 108, 0, 0, 0));
 
-        HBox centralContent = new HBox(20, leftPanel, gridColumn, rightPanel);
+        HBox centralContent = new HBox(leftPanel, sideGap(), gridColumn, sideGap(), rightPanel);
 
         // Permette al pannello destro di adattarsi anche alle finestre basse.
         centralContent.setMinHeight(0);
@@ -854,6 +854,16 @@ public final class GameView implements GameObserver
         });
     }
 
+    // I due spazi crescono in modo simmetrico, fino a cinque caselle per lato.
+    private static Pane sideGap()
+    {
+        Pane gap = new Pane();
+        gap.setMouseTransparent(true);
+        gap.setMaxWidth(5 * GridView.CELL_SIZE);
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        return gap;
+    }
+
     // Nelle finestre piccole riduce insieme la città e i comandi, lasciando il panorama a piena risoluzione.
     private Pane fitGameToWindow(MapViewport viewport)
     {
@@ -867,7 +877,8 @@ public final class GameView implements GameObserver
                     return;
                 }
                 boolean expanded = viewport.isExpanded();
-                double minWidth = expanded ? 1250 : 1190;
+                // Lascia almeno due caselle tra la mappa e ciascun pannello.
+                double minWidth = expanded ? 1330 : 1270;
                 // Riserva spazio per le cinque fasce d'acqua in alto e i moli in basso.
                 double minHeight = expanded ? 1120 : 986;
                 boolean ports = gridView.getDayNight().harbor().hasPorts();

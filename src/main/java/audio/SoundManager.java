@@ -644,6 +644,12 @@ public class SoundManager
         silenceAmbience();
     }
 
+    // Riapre solo l'uscita audio. Musica ed effetti mantengono la loro posizione.
+    public void reconnectAudio()
+    {
+        clips.reconnect();
+    }
+
     public void disposeAmbience()
     {
         clips.close();

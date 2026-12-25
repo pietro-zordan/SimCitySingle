@@ -291,13 +291,14 @@ public class Main
         addShortcut(shortcuts, 4, "Temporale con fulmini e tuoni", "⌘ + ⇧ + T");
         addShortcut(shortcuts, 5, "Nebbia", "⌘ + ⇧ + F");
         addShortcut(shortcuts, 6, "Incendia un edificio a caso con un fulmine", "⌘ + ⇧ + L");
+        addShortcut(shortcuts, 7, "Riavvia l'audio senza uscire dalla partita", "⌘ + ⇧ + R");
 
-        addSection(shortcuts, 7, "Mappa espansa");
-        addShortcut(shortcuts, 8, "Zoom avanti e indietro", "+ / − o rotellina");
-        addShortcut(shortcuts, 9, "Sposta la visuale", "←  ↑  ↓  →");
+        addSection(shortcuts, 8, "Mappa espansa");
+        addShortcut(shortcuts, 9, "Zoom avanti e indietro", "+ / − o rotellina");
+        addShortcut(shortcuts, 10, "Sposta la visuale", "←  ↑  ↓  →");
 
-        addSection(shortcuts, 10, "Menu iniziale");
-        addShortcut(shortcuts, 11, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
+        addSection(shortcuts, 11, "Menu iniziale");
+        addShortcut(shortcuts, 12, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
 
         dialog.getDialogPane().setContent(shortcuts);
         dialog.getDialogPane().setMinWidth(420);

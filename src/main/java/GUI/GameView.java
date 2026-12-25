@@ -784,6 +784,13 @@ public final class GameView implements GameObserver
         mapViewport.installKeyboardShortcuts(gameScene);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSea);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.R, KeyCombination.META_DOWN,
+                KeyCombination.SHIFT_DOWN), () ->
+        {
+            if (closed) return;
+            soundManager.reconnectAudio();
+            showToast("Riavvio dell'audio…");
+        });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.L, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), () ->
         {

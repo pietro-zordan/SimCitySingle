@@ -178,4 +178,27 @@ class ClipPlaybackTest
             verify(silent, timeout(1000)).close();
         }
     }
+
+    @Test
+    void manualReconnectKeepsTheMusicPlayingAndClosesBothLines() throws Exception
+    {
+        var original = mock(SourceDataLine.class);
+        var replacement = mock(SourceDataLine.class);
+        when(original.write(any(), anyInt(), anyInt())).thenAnswer(call -> call.getArgument(2));
+        when(replacement.write(any(), anyInt(), anyInt())).thenAnswer(call -> call.getArgument(2));
+        var device = mock(ClipPlayback.Output.class);
+        when(device.create()).thenReturn(original, replacement);
+        try (var audio = new ClipPlayback(device))
+        {
+            var music = audio.load(getClass().getResource("/music-effects/sea_monster.wav"));
+            music.play();
+            audio.start();
+            verify(original, timeout(2000).atLeastOnce()).write(any(), anyInt(), anyInt());
+            audio.reconnect();
+            verify(replacement, timeout(2000).atLeastOnce()).write(any(), anyInt(), anyInt());
+            verify(original, timeout(1000)).close();
+            assertTrue(music.isPlaying());
+        }
+        verify(replacement, timeout(1000)).close();
+    }
 }

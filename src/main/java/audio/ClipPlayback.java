@@ -12,6 +12,7 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 
 // Un'unica uscita per musica ed effetti. Nessun comando audio nativo sul thread JavaFX.
@@ -25,6 +26,7 @@ final class ClipPlayback implements AutoCloseable
     private final List<AudioTrack> tracks = new ArrayList<>();
     private final Output output;
     private final Thread worker = new Thread(this::stream, "simcity-audio");
+    private final AtomicBoolean reconnect = new AtomicBoolean();
     private volatile boolean closed;
 
     interface Output
@@ -69,6 +71,9 @@ final class ClipPlayback implements AutoCloseable
 
     void start() { worker.start(); }
 
+    // La richiesta dell'utente non deve mai attendere la chiusura del dispositivo.
+    void reconnect() { reconnect.set(true); }
+
     private void mix()
     {
         Arrays.fill(stereo, 0);
@@ -101,7 +106,17 @@ final class ClipPlayback implements AutoCloseable
                 }
 
                 retiring.removeIf(line -> !line.isAlive());
-                if (active != null)
+                if (reconnect.getAndSet(false))
+                {
+                    if (active != null)
+                    {
+                        active.retire();
+                        retiring.add(active);
+                        active = null;
+                    }
+                    retry = now;
+                }
+                else if (active != null)
                 {
                     String problem = active.problem(now);
                     if (problem != null)

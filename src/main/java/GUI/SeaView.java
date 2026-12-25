@@ -124,6 +124,7 @@ final class SeaView extends Pane
         hunt.reset();
         if (isVisible())
         {
+            soundManager.startSea(true);
             jump.reset();
             seconds = 0;
             startTime = 0;
@@ -151,7 +152,7 @@ final class SeaView extends Pane
                 getChildren().addAll(2, java.util.List.of(lighting.boats().trail, lighting.boats(), lighting.harbor()));
             }
             jump.reset();
-            soundManager.startSea();
+            soundManager.startSea(automatic);
             seconds = 0;
             startTime = 0;
             lastFrame = 0;

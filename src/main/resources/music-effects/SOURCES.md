@@ -162,3 +162,9 @@ the distance and direction of each visible strike.
 `fire_siren.wav` and `fire_hose.wav` are original effects generated with OpenAI
 Sound. Both are edited as 2.5-second loops in 22.05 kHz mono PCM16. The two-tone
 siren fades as the engine arrives. The spray follows the visible water jets.
+
+## Sea monster encounter
+
+`sea_monster.wav` is an original instrumental cue generated with OpenAI Sound.
+The brass, strings and low drums were pitched down, retimed and faded to match
+the three jumps of the 10.05-second encounter. Stereo PCM16 at 44.1 kHz.

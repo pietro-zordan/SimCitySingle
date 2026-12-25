@@ -30,6 +30,7 @@ public class SoundManager
     private final MediaPlayer rainPlayer;
     private double rainIntensity;
     private final MediaPlayer seaTheme;
+    private final MediaPlayer monsterTheme;
     private final AudioClip seaBreach;
     private final AudioClip seaPlunge;
     private boolean atSea;
@@ -91,6 +92,8 @@ public class SoundManager
         seaTheme = loadPlayer("sea_theme.wav");
         seaTheme.setCycleCount(MediaPlayer.INDEFINITE);
         seaTheme.setVolume(0.35);
+        monsterTheme = loadPlayer("sea_monster.wav");
+        monsterTheme.setVolume(0.45);
         seaBreach = loadClip("sea_breach.wav");
         seaPlunge = loadClip("sea_plunge.wav");
         achievementSound = loadClip("achievement.wav");
@@ -433,21 +436,30 @@ public class SoundManager
     }
 
     // L'orologio del cielo continua anche mentre la musica del mare ha la precedenza.
-    public void startSea()
+    public void startSea() { startSea(false); }
+
+    public void startSea(boolean encounter)
     {
+        if (atSea)
+        {
+            seaTheme.stop();
+            monsterTheme.stop();
+        }
         setSnowIntensity(0);
         setRainIntensity(0);
         clips.stop(thunder);
         atSea = true;
         setFireBrigade(0, false);
         silenceAmbience();
-        seaTheme.play();
+        if (encounter) monsterTheme.play();
+        else seaTheme.play();
     }
 
     public void stopSea()
     {
         atSea = false;
         seaTheme.stop();
+        monsterTheme.stop();
         clips.stop(seaBreach);
         clips.stop(seaPlunge);
         // La traccia corretta riparte dal prossimo aggiornamento dell'orologio.
@@ -672,6 +684,7 @@ public class SoundManager
         rainPlayer.dispose();
         snowBells.dispose();
         seaTheme.dispose();
+        monsterTheme.dispose();
         stopDayCue();
         ambience.remove(Ambience.DAY);
         dayPlayers.values().forEach(MediaPlayer::dispose);

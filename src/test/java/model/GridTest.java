@@ -336,6 +336,19 @@ class GridTest {
         assertEquals(20, grid.getNumberOfColumns());
     }
 
+    @Test
+    void placementKeepsTheOriginalSizeEvenWhenTheGridIsFull()
+    {
+        for (int i = 0; i < 395; i++) grid.restoreConstruction(new Road(), i / 20, i % 20);
+        for (int col = 15; col < 20; col++)
+        {
+            grid.placeConstruction(new Road(), 19, col);
+            assertEquals(20, grid.getNumberOfRows());
+            assertEquals(20, grid.getNumberOfColumns());
+        }
+        assertEquals(400, grid.getOccupiedCellCount());
+    }
+
     // Verifica che la griglia non si espanda oltre trenta righe e trenta colonne.
     @Test
     void gridStopsAtThirtyByThirty()

@@ -11,6 +11,8 @@ public class Grid
     private static final int INITIAL_GRID_SIZE = 20;
     private static final int GRID_EXPANSION_STEP = 10;
     private static final int MAX_GRID_SIZE = 30;
+    // Sospende la crescita della mappa senza ridimensionare le partite già salvate.
+    private static final boolean AUTOMATIC_EXPANSION = false;
     private static final double EXPANSION_THRESHOLD = 0.99;
 
     private int numberOfRows;
@@ -230,7 +232,7 @@ public class Grid
         }
         fillTrappedCellsWithGrass();
 
-        expandIfNeeded();
+        if (AUTOMATIC_EXPANSION) expandIfNeeded();
 
     }
 

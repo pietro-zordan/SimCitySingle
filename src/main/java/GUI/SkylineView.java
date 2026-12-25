@@ -24,7 +24,7 @@ final class SkylineView extends Pane
     final HarborView harbor = new HarborView();
     final CoastFrame frame = new CoastFrame();
     private final IslandWater water = new IslandWater();
-    private final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
+    final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
     private final Canvas disc = new Canvas();
     private final Canvas aircraft = new Canvas(220, 42);
     private final Rotate heading = new Rotate(0, 195, 21);
@@ -52,6 +52,11 @@ final class SkylineView extends Pane
         getChildren().addAll(water, frame, disc, boats.trail, boats, harbor, passing);
     }
 
+    void restoreTraffic()
+    {
+        getChildren().addAll(getChildren().indexOf(passing), java.util.List.of(boats.trail, boats, harbor));
+    }
+
     Canvas flight() { return aircraft; }
 
     void follow(MapViewport viewport)
@@ -73,7 +78,7 @@ final class SkylineView extends Pane
         this.rain = rain;
         double w = getWidth();
         double h = getHeight();
-        if (viewport == null || w <= 0 || h <= 0) return;
+        if (viewport == null || w <= 0 || h <= 0 || harbor.getParent() != this) return;
         Bounds grid = viewport.fullIsland(this);
         Bounds coast = viewport.visibleIsland(this, grid);
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
@@ -81,8 +86,7 @@ final class SkylineView extends Pane
         frame.update(grid, coast);
         drawSky(w, h);
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
-        // In modalità mare il pontile appartiene a SeaView, che lo disegna con altre coordinate.
-        if (harbor.getParent() == this) harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
+        harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
         drawPassages(w, h);
     }
 
@@ -90,7 +94,7 @@ final class SkylineView extends Pane
     {
         this.time = time;
         boats.move(time);
-        if (harbor.getParent() == this) harbor.moveShip(time);
+        harbor.moveShip(time);
     }
 
     record Orbit(double x, double y, double radius) { }

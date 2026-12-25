@@ -133,4 +133,20 @@ class BoatTrafficTest
             }
         }
     }
+
+    @Test
+    void aSwallowedBoatStaysGoneUntilTheNextTrip()
+    {
+        var grid = new BoundingBox(430, 60, 619, 619);
+        var boats = new BoatTraffic(53);
+        boats.draw(1400, 900, grid, 30, 20, 0, 0, 0);
+        var target = boats.passingTrip();
+        assertNotNull(target);
+        assertTrue(boats.devour(target));
+        boats.draw(1400, 900, grid, 30, 21, 0, 0, 0);
+        assertFalse(boats.isVisible());
+        boats.draw(1400, 900, grid, 30, 72, 0, 0, 0);
+        assertTrue(boats.isVisible());
+        assertFalse(boats.devour(target));
+    }
 }

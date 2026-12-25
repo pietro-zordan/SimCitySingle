@@ -210,52 +210,6 @@ final class HarborView extends Pane
         if (market != null) market.refresh(ships, time, ready);
     }
 
-    // Il mostro cerca solo portacontainer ancora in acqua, mai quelle già attraccate.
-    boolean readyForAttack() { return market != null && market.ready(); }
-
-    Ship attackTarget(double w, double h)
-    {
-        if (market == null || !market.ready()) return null;
-        for (Ship ship : ships)
-        {
-            if (!canEat(ship)) continue;
-            Point2D center = ship.center();
-            if (center.getX() > 0 && center.getX() < w && center.getY() > 0 && center.getY() < h)
-                return ship;
-        }
-        return null;
-    }
-
-    boolean canEat(Ship ship)
-    {
-        return ship != null && ships.contains(ship) && ship.isVisible() && ship.order != null
-                && !ship.moored && !ship.paid && !ship.departed;
-    }
-
-    // Rimuove insieme nave, ordine e scia, promuovendo l'eventuale nave in coda.
-    boolean eat(Ship ship, double time)
-    {
-        if (!canEat(ship) || market == null || !market.ready()) return false;
-        Pier pier = ship.pier;
-        if (pier.first != ship && pier.waiting != ship) return false;
-        if (!market.cancel(pier.row, pier.col, ship.order)) return false;
-        if (pier.first == ship)
-        {
-            pier.first = pier.waiting;
-            pier.waiting = null;
-            if (pier.first != null) pier.first.advance(time);
-        }
-        else
-        {
-            pier.waiting = null;
-        }
-        pier.count--;
-        ships.remove(ship);
-        getChildren().removeAll(ship, ship.trail);
-        market.hide();
-        return true;
-    }
-
     private void restoreShips(Pier pier, double time)
     {
         var cargo = market.cargoAt(pier.row, pier.col);
@@ -327,11 +281,8 @@ final class HarborView extends Pane
             if (ship.queued || age <= 18) continue;
             if (!ship.departed)
             {
-                ship.departed = true;
                 if (ship.order != null) market.depart(pier.row, pier.col, ship.order);
-                pier.first = pier.waiting;
-                pier.waiting = null;
-                if (pier.first != null) pier.first.advance(time);
+                release(ship, time);
             }
             if (age >= VISIT)
             {
@@ -341,6 +292,53 @@ final class HarborView extends Pane
                 fading.add(ship.trail);
             }
         }
+    }
+
+    // Sia la partenza sia un attacco liberano esattamente il posto della nave coinvolta.
+    private void release(Ship ship, double time)
+    {
+        Pier pier = ship.pier;
+        ship.departed = true;
+        if (ship == pier.waiting) pier.waiting = null;
+        else if (ship == pier.first)
+        {
+            pier.first = pier.waiting;
+            pier.waiting = null;
+            if (pier.first != null) pier.first.advance(time);
+        }
+    }
+
+    // Le portacontainer dirette ai moli hanno la precedenza sulle barche da diporto.
+    Ship passingShip(double time, double untilBite)
+    {
+        if (market != null && !market.ready()) return null;
+        Ship leisure = null;
+        for (Ship ship : ships)
+        {
+            if (!ship.moving(time, untilBite) || ship.paid || ship.departed) continue;
+            Point2D center = ship.center();
+            if (center.getX() < 20 || center.getX() > seaWidth - 20
+                    || center.getY() < 16 || center.getY() > seaHeight - 16) continue;
+            if (ship.order != null) return ship;
+            leisure = ship;
+        }
+        return leisure;
+    }
+
+    boolean devour(Ship ship, double time)
+    {
+        if (market == null || !market.ready() || !ships.contains(ship)) return false;
+        if (!ship.moving(time, 0) || ship.paid || ship.departed) return false;
+        Pier pier = ship.pier;
+        if (ship != pier.first && ship != pier.waiting) return false;
+        if (ship.order != null && !market.cancel(pier.row, pier.col, ship.order)) return false;
+        release(ship, time);
+        pier.count--;
+        ships.remove(ship);
+        getChildren().remove(ship);
+        fading.add(ship.trail);
+        market.hide();
+        return true;
     }
 
     static final class Ship extends Canvas
@@ -380,6 +378,13 @@ final class HarborView extends Pane
         Point2D center()
         {
             return new Point2D(getLayoutX() + getWidth() / 2, getLayoutY() + getHeight() / 2);
+        }
+
+        // Una nave già ferma, in manovra al molo o prossima all'attracco è al sicuro.
+        boolean moving(double time, double untilBite)
+        {
+            if (!isVisible() || pausedAt >= 0 || moored || advanceAt >= 0) return false;
+            return time - started + untilBite < (departed ? VISIT : 10);
         }
 
         boolean overHull(Point2D scenePoint)

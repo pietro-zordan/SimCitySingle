@@ -2,7 +2,6 @@ package GUI;
 
 import audio.SoundManager;
 import javafx.geometry.Bounds;
-import javafx.geometry.Point2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
@@ -12,7 +11,6 @@ import java.util.Random;
 final class SeaJump
 {
     static final double INTERVAL = 3.35;
-    static final double BITE_TIME = 0.46 + 1.94 * 0.55;
     private static final double TAKEOFF_TIME = 0.55;
     private static final int ROLL_INTERVAL = 15;
     private static final Color FOAM = Color.web("#f5ffff");
@@ -39,6 +37,7 @@ final class SeaJump
     void reset()
     {
         cycle = -1;
+        lastTime = 0;
     }
 
     // Il primo ciclo vale zero. Si contano i salti, indipendentemente dai tick.
@@ -88,11 +87,6 @@ final class SeaJump
     // Ridimensionare la finestra modifica la scala senza ricominciare il salto.
     void draw(double seconds, double width, double height, Bounds coast)
     {
-        draw(seconds, width, height, coast, null);
-    }
-
-    void draw(double seconds, double width, double height, Bounds coast, Point2D prey)
-    {
         int current = (int) (seconds / INTERVAL);
         if (cycle != current)
         {
@@ -129,17 +123,6 @@ final class SeaJump
             y = (bottom ? height : channel) - 30 * size;
             travel = 420;
             rise = 112 * heightFactor;
-        }
-
-        // Durante la caccia la traiettoria passa con il muso sopra la nave.
-        if (prey != null)
-        {
-            size = Math.max(0.10, Math.min(0.65, Math.min(width, height) / 1000));
-            travel = 220;
-            rise = 125;
-            direction = prey.getX() < width / 2 ? 1 : -1;
-            x = prey.getX() - direction * size * (0.05 * travel + 75);
-            y = prey.getY() - size * (132 - 4 * (rise + 132) * 0.55 * 0.45);
         }
 
         g.save();
@@ -201,6 +184,35 @@ final class SeaJump
             elapsed *= 1.26 / (INTERVAL - impactTime);
         }
         splash(landing, elapsed, acrobatic ? 1.33 : 1.16);
+    }
+
+    // L'acqua copre la parte sommersa. Al culmine del salto la bocca coincide con lo scafo.
+    void bite(double time)
+    {
+        double phase = (time - 0.35) / 1.6;
+        g.clearRect(0, 0, 420, 300);
+        g.save();
+        g.translate(270, 150);
+        if (time < 0.9) bubbles(-78, time);
+        if (phase > 0 && phase < 1)
+        {
+            double arc = 4 * phase * (1 - phase);
+            g.save();
+            g.beginPath();
+            g.rect(-270, -150, 420, 171);
+            g.clip();
+            g.translate(-65 + 148 * (phase - 0.5), 138 - 148 * arc);
+            g.rotate(100 * (phase - 0.5));
+            monster.draw(phase, 0);
+            g.restore();
+        }
+        if (lastTime < 0.55 && time >= 0.55 && time < 1.62) soundManager.playSeaBreach();
+        if (lastTime < 1.62 && time >= 1.62) soundManager.playSeaPlunge(false);
+        lastTime = time;
+        g.translate(0, 21);
+        splash(-104, time - 0.55, 0.76);
+        splash(-16, time - 1.62, 1.15);
+        g.restore();
     }
 
     // L'ombra si restringe e si schiarisce man mano che aumenta la distanza dall'acqua.

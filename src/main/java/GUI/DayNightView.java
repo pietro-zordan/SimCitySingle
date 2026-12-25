@@ -352,18 +352,17 @@ final class DayNightView
 
     double seconds() { return seconds; }
     Lighting getLighting() { return lighting; }
+    BoatTraffic boats() { return skyline.boats; }
     HarborView harbor() { return skyline.harbor; }
 
     // Il pontile segue la griglia anche nella scena del mostro, con lo stesso orologio.
-    void drawSeaPorts(double w, double h, javafx.geometry.Bounds coast)
+    void drawSeaTraffic(double w, double h, javafx.geometry.Bounds coast, double cell)
     {
+        skyline.boats.draw(w, h, coast, cell, seconds, lighting.lights(), snow.cover(), rain.clouds());
         skyline.harbor.draw(w, h, coast, coast, seconds, lighting.lights(), 0);
     }
 
-    void restorePorts()
-    {
-        skyline.getChildren().add(skyline.harbor);
-    }
+    void restoreTraffic() { skyline.restoreTraffic(); }
     Rectangle getShade() { return shade; }
     Canvas getLights() { return lights; }
     FireBrigadeView brigade() { return brigade; }

@@ -94,4 +94,34 @@ class HarborViewTest
         harbor.draw(1400, 900, grid, grid, 52, 0, 0);
         verify(market).deliver(0, 7, waiting);
     }
+
+    @Test
+    void monsterRemovesOnlyThePassingShipAndPromotesItsSuccessor()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
+        var second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
+        when(market.ready()).thenReturn(true);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));
+        when(market.approach(0, 7)).thenReturn(first, second, null);
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        for (double t : new double[]{0, 5, 6})
+            harbor.draw(1400, 900, grid, grid, t, 0, 0);
+        var target = harbor.passingShip(6, SeaHunt.BITE);
+        assertSame(first, target.order);
+        when(market.ready()).thenReturn(false);
+        assertFalse(harbor.devour(target, 7));
+        when(market.ready()).thenReturn(true);
+        when(market.cancel(0, 7, first)).thenReturn(true);
+        assertTrue(harbor.devour(target, 7.2));
+        assertFalse(harbor.devour(target, 7.3));
+        verify(market).cancel(0, 7, first);
+        harbor.draw(1400, 900, grid, grid, 18.1, 0, 0);
+        verify(market, never()).deliver(0, 7, first);
+        verify(market).deliver(0, 7, second);
+        assertNull(harbor.passingShip(18.1, SeaHunt.BITE));
+    }
 }

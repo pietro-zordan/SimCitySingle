@@ -28,6 +28,7 @@ final class BoatTraffic extends Canvas
     private Trip[] trips;
     final BoatWake trail = new BoatWake();
     private Trip current;
+    private Trip swallowed;
     private double screenWidth, screenHeight, cell, offsetX, offsetY;
     private Bounds shore;
 
@@ -87,6 +88,29 @@ final class BoatTraffic extends Canvas
         return new Pose(along, coast.getMaxY() + channel * 0.67 + drift, scale, tilt);
     }
 
+    Trip passingTrip()
+    {
+        if (current == null || !isVisible()) return null;
+        var pos = center();
+        if (pos.getX() < 20 || pos.getX() > screenWidth - 20
+                || pos.getY() < 16 || pos.getY() > screenHeight - 16) return null;
+        return current;
+    }
+
+    javafx.geometry.Point2D center()
+    {
+        return new javafx.geometry.Point2D(getLayoutX() + offsetX, getLayoutY() + offsetY);
+    }
+
+    boolean devour(Trip trip)
+    {
+        if (trip == null || trip != current) return false;
+        swallowed = trip;
+        current = null;
+        setVisible(false);
+        return true;
+    }
+
     // Tra due disegni cambiano solo le coordinate del nodo JavaFX.
     void move(double time)
     {
@@ -107,7 +131,7 @@ final class BoatTraffic extends Canvas
         for (Trip trip : trips)
         {
             double progress = (time % DayCycle.SECONDS - trip.start) / trip.duration;
-            if (progress < 0 || progress >= 1) continue;
+            if (trip == swallowed || progress < 0 || progress >= 1) continue;
             Pose p = position(trip, w, h, coast, progress, cellSize);
             if (p.scale <= 0) break;
             if (trip != current || w != screenWidth || h != screenHeight || !coast.equals(shore)) trail.reset();

@@ -5,7 +5,6 @@ import java.util.Random;
 
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Bounds;
-import javafx.geometry.Point2D;
 import javafx.scene.control.Label;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -35,10 +34,7 @@ final class SeaView extends Pane
     private final SeaJump jump;
     private final SoundManager soundManager;
     private boolean automatic;
-    private HarborView.Ship prey;
-    private Point2D attackPoint;
-    private int attackCycle = -1;
-    private boolean biteDone;
+    private final SeaHunt hunt;
     private int eaten;
     private int missedRevenue;
     private final Label losses = new Label();
@@ -78,6 +74,7 @@ final class SeaView extends Pane
         this.normalView = normalView;
         this.viewport = viewport;
         this.soundManager = soundManager;
+        hunt = new SeaHunt(soundManager, this::recordLoss);
         jump = new SeaJump(ocean.getGraphicsContext2D(), soundManager);
         setVisible(false);
         setManaged(false);
@@ -97,7 +94,7 @@ final class SeaView extends Pane
         losses.setMouseTransparent(true);
         losses.setVisible(false);
         losses.setStyle("-fx-background-color: #083453; -fx-background-radius: 12; -fx-text-fill: white; -fx-padding: 9 14; -fx-font-size: 13px;");
-        getChildren().addAll(ocean, island, next, losses);
+        getChildren().addAll(ocean, hunt, island, next, losses);
     }
 
     // Il mare segue l'orologio della città senza scurire il mostro e il pulsante.
@@ -119,10 +116,7 @@ final class SeaView extends Pane
         eaten = 0;
         missedRevenue = 0;
         losses.setVisible(false);
-        attackCycle = -1;
-        prey = null;
-        attackPoint = null;
-        biteDone = false;
+        hunt.reset();
         if (isVisible())
         {
             jump.reset();
@@ -146,7 +140,10 @@ final class SeaView extends Pane
         if (active)
         {
             viewport.moveToSea(island);
-            if (lighting != null) getChildren().add(1, lighting.harbor());
+            if (lighting != null)
+            {
+                getChildren().addAll(2, java.util.List.of(lighting.boats().trail, lighting.boats(), lighting.harbor()));
+            }
             jump.reset();
             soundManager.startSea();
             seconds = 0;
@@ -158,13 +155,12 @@ final class SeaView extends Pane
         else
         {
             automatic = false;
-            prey = null;
-            attackPoint = null;
+            hunt.reset();
             losses.setVisible(false);
             timer.stop();
             soundManager.stopSea();
             viewport.restoreFromSea(island);
-            if (lighting != null) lighting.restorePorts();
+            if (lighting != null) lighting.restoreTraffic();
         }
     }
 
@@ -231,45 +227,23 @@ final class SeaView extends Pane
         g.setLineWidth(7);
         g.strokeRect(coast.getMinX(), coast.getMinY(), coast.getWidth(), coast.getHeight());
         drawReflections(g, coast, time);
-        if (lighting != null) lighting.drawSeaPorts(w, h, coast);
-        hunt(time, w, h);
-        jump.draw(time, w, h, coast, attackPoint);
+        if (lighting != null)
+        {
+            lighting.drawSeaTraffic(w, h, coast, viewport.cellSizeOnScreen());
+            if (automatic && hunt.draw(time, lighting, w, h, coast)) return;
+        }
+        jump.draw(time, w, h, coast);
     }
 
-    // Un morso per salto dell'evento casuale. La scorciatoia manuale resta dimostrativa.
-    private void hunt(double time, double w, double h)
+    // Mostra il mancato incasso senza sottrarre denaro dal bilancio della città.
+    private void recordLoss(int reward)
     {
-        if (!automatic || lighting == null) return;
-        HarborView harbor = lighting.harbor();
-        int cycle = (int) (time / SeaJump.INTERVAL);
-        double phase = time - cycle * SeaJump.INTERVAL;
-        if (attackCycle != cycle)
-        {
-            attackCycle = cycle;
-            prey = null;
-            attackPoint = null;
-            biteDone = false;
-        }
-        if (biteDone) return;
-        if (phase < SeaJump.BITE_TIME)
-        {
-            if (!harbor.canEat(prey) && phase < 0.95)
-                prey = harbor.attackTarget(w, h);
-            if (harbor.canEat(prey)) attackPoint = prey.center();
-            return;
-        }
-        if (!harbor.readyForAttack()) return;
-        biteDone = true;
-        if (harbor.eat(prey, lighting.seconds()))
-        {
-            eaten++;
-            missedRevenue += prey.order.reward();
-            losses.setText("Portacontainer divorate: " + eaten + "  |  Ricavi potenziali persi: " + missedRevenue + " €");
-            losses.autosize();
-            losses.relocate((w - losses.getWidth()) / 2, h * 0.04);
-            losses.setVisible(true);
-        }
-        prey = null;
+        eaten++;
+        missedRevenue += reward;
+        losses.setText("Portacontainer divorate  " + eaten + "   ·   Ricavi potenziali persi  " + missedRevenue + " €");
+        losses.autosize();
+        losses.relocate((getWidth() - losses.getWidth()) / 2, getHeight() * 0.04);
+        losses.setVisible(true);
     }
 
     // Brevi riflessi caldi al tramonto e freddi durante la notte.

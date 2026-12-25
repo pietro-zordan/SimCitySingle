@@ -10,7 +10,8 @@ import java.util.concurrent.ThreadLocalRandom;
 // Un solo magazzino e una sola quota di arrivi per tutti i porti della città.
 public final class PortTrade
 {
-    public static final int REWARD = 500;
+    private static final Map<Integer, Integer> REWARDS = Map.of(30, 500, 50, 800, 100, 1000);
+    private static final List<Integer> TOTALS = REWARDS.keySet().stream().sorted().toList();
     private static final int MAX_ARRIVALS = 3;
     private static final int WINDOW = 3;
 
@@ -18,9 +19,32 @@ public final class PortTrade
     {
         public Order
         {
-            items = Map.copyOf(items);
-            if (items.isEmpty() || items.values().stream().anyMatch(n -> n != 10 && n != 20 && n != 30))
+            if (items.isEmpty() || items.values().stream().anyMatch(n -> n <= 0 || n > 100 || n % 10 != 0))
                 throw new IllegalArgumentException("Invalid cargo order");
+
+            int total = items.values().stream().mapToInt(Integer::intValue).sum();
+            if (!REWARDS.containsKey(total))
+            {
+                // Nei vecchi salvataggi ogni voce valeva 10, 20 o 30 pezzi.
+                // Mantiene gli stessi prodotti e completa il primo taglio utile.
+                if (items.values().stream().anyMatch(n -> n > 30))
+                    throw new IllegalArgumentException("Invalid cargo total");
+                int target = TOTALS.stream().filter(n -> n > total).findFirst().orElseThrow();
+                var adjusted = new EnumMap<Product, Integer>(items);
+                adjusted.merge(adjusted.keySet().iterator().next(), target - total, Integer::sum);
+                items = adjusted;
+            }
+            items = Map.copyOf(items);
+        }
+
+        public int total()
+        {
+            return items.values().stream().mapToInt(Integer::intValue).sum();
+        }
+
+        public int reward()
+        {
+            return REWARDS.get(total());
         }
     }
 
@@ -43,13 +67,19 @@ public final class PortTrade
         if (arrivals.size() >= MAX_ARRIVALS) return null;
 
         var random = ThreadLocalRandom.current();
+        // Prima scegliamo il totale, poi dividiamo i lotti da 10 tra uno o più prodotti.
+        int lots = TOTALS.get(random.nextInt(TOTALS.size())) / 10;
         var products = new ArrayList<>(List.of(Product.values()));
         Collections.shuffle(products, random);
         int types = random.nextInt(1, products.size() + 1);
         var items = new EnumMap<Product, Integer>(Product.class);
         for (int i = 0; i < types; i++)
         {
-            items.put(products.get(i), 10 * random.nextInt(1, 4));
+            items.put(products.get(i), 10);
+        }
+        for (int i = types; i < lots; i++)
+        {
+            items.merge(products.get(random.nextInt(types)), 10, Integer::sum);
         }
         Order order = new Order(items);
         port.enqueue(order);
@@ -70,7 +100,7 @@ public final class PortTrade
         {
             stock.put(item.getKey(), stockOf(item.getKey()) - item.getValue());
         }
-        city.updateBudget(REWARD);
+        city.updateBudget(order.reward());
         port.markPaid();
         return true;
     }

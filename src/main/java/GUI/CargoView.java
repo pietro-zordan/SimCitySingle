@@ -26,7 +26,7 @@ final class CargoView
     private final VBox card = new VBox(4);
     private final Label title = new Label();
     private final Label result = new Label();
-    private final Label reward = new Label("+" + PortTrade.REWARD + " €");
+    private final Label reward = new Label();
     private final EnumMap<Product, Label> lines = new EnumMap<>(Product.class);
     private Point2D cursor;
     private HarborView.Ship selected;
@@ -126,6 +126,7 @@ final class CargoView
         hide();
         if (sold == null) return;
         double age = time - sold.paidAt;
+        reward.setText("+" + sold.order.reward() + " €");
         reward.setVisible(true);
         reward.autosize();
         reward.setOpacity(Math.min(1, (2.4 - age) * 2));
@@ -157,10 +158,11 @@ final class CargoView
                 String details = ship.paid ? "  ✓" : "   ·   disponibili " + stock;
                 line.setText(ShopTiles.name(product) + "  × " + count + details);
             }
-            String price = PortTrade.REWARD + " €";
+            String price = ship.order.reward() + " €";
             if (ship.paid) result.setText("Consegnato   +" + price);
             else if (ship.departed) result.setText("Ordine non completato");
             else result.setText((complete ? "Carico disponibile" : "Scorte insufficienti") + "   ·   " + price);
+            result.setText(ship.order.total() + " pezzi   ·   " + result.getText());
             result.setStyle("-fx-font-weight: bold; -fx-text-fill: " + (complete ? "#97f7bd" : "#ffd18b") + ";");
             card.setVisible(true);
             card.applyCss();

@@ -64,7 +64,7 @@ class HarborViewTest
     {
         var harbor = new HarborView();
         var market = mock(CargoView.class);
-        var first = new PortTrade.Order(Map.of(Product.CLOTHING, 10));
+        var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
         var waiting = new PortTrade.Order(Map.of(Product.FURNITURE, 30));
         when(market.ready()).thenReturn(true);
         when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));

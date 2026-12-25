@@ -44,15 +44,15 @@ class PortTradeTest
         var trade = new PortTrade();
         var city = new City(new Grid(), new StandardPolicy(), 1500);
         var dock = new Port();
-        var first = new PortTrade.Order(Map.of(CLOTHING, 10, FURNITURE, 30));
-        var next = new PortTrade.Order(Map.of(CLOTHING, 10));
+        var first = new PortTrade.Order(Map.of(CLOTHING, 20, FURNITURE, 30));
+        var next = new PortTrade.Order(Map.of(CLOTHING, 30));
         dock.enqueue(first);
         dock.enqueue(next);
-        trade.produce(new Commercial(CLOTHING));
+        for (int i = 0; i < 2; i++) trade.produce(new Commercial(CLOTHING));
         for (int i = 0; i < 2; i++) trade.produce(new Commercial(FURNITURE));
         assertFalse(trade.deliver(dock, first, city));
         assertFalse(trade.deliver(dock, next, city));
-        assertEquals(10, trade.stockOf(CLOTHING));
+        assertEquals(20, trade.stockOf(CLOTHING));
         assertEquals(20, trade.stockOf(FURNITURE));
         assertEquals(1500, city.getBudget());
         trade.produce(new Commercial(FURNITURE));
@@ -60,7 +60,7 @@ class PortTradeTest
         assertFalse(trade.deliver(dock, first, city));
         assertEquals(0, trade.stockOf(CLOTHING));
         assertEquals(0, trade.stockOf(FURNITURE));
-        assertEquals(2000, city.getBudget());
+        assertEquals(2300, city.getBudget());
         dock.depart(first);
         assertSame(next, dock.cargo().first());
         assertNull(dock.cargo().waiting());
@@ -88,7 +88,7 @@ class PortTradeTest
         grid.restoreConstruction(new Port(), 0, 1);
         grid.restoreConstruction(new Port(), 0, 5);
         var game = new Controller(grid, new StandardPolicy(), 100000, 420, 0);
-        game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 120L, FURNITURE, 120L, GROCERIES, 120L), List.of()));
+        game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 200L, FURNITURE, 200L, GROCERIES, 200L), List.of()));
         var first = game.approachPort(0, 1);
         var next = game.approachPort(0, 1);
         assertNotNull(game.approachPort(0, 5));
@@ -100,10 +100,10 @@ class PortTradeTest
         assertTrue(ships.paid());
         assertFalse(loaded.deliverCargo(0, 1, ships.first()));
         assertNull(loaded.approachPort(0, 5));
-        assertEquals(100500, loaded.getBudget());
+        assertEquals(100000 + first.reward(), loaded.getBudget());
         loaded.leavePort(0, 1, ships.first());
         assertTrue(loaded.deliverCargo(0, 1, ships.waiting()));
-        assertEquals(101000, loaded.getBudget());
+        assertEquals(100000 + first.reward() + next.reward(), loaded.getBudget());
     }
 
     @Test
@@ -113,7 +113,7 @@ class PortTradeTest
         for (int col = 13; col <= 14; col++)
         {
             var port = new Port();
-            port.enqueue(new PortTrade.Order(Map.of(CLOTHING, 10, FURNITURE, 30)));
+            port.enqueue(new PortTrade.Order(Map.of(CLOTHING, 20, FURNITURE, 30)));
             port.enqueue(new PortTrade.Order(Map.of(FURNITURE, 30)));
             grid.restoreConstruction(port, 0, col);
         }
@@ -122,7 +122,60 @@ class PortTradeTest
         assertTrue(game.deliverCargo(0, 13, game.cargoAt(0, 13).first()));
         assertFalse(game.deliverCargo(0, 14, game.cargoAt(0, 14).first()));
         assertEquals(20, game.stockOf(FURNITURE));
-        assertEquals(80, game.stockOf(CLOTHING));
-        assertEquals(100500, game.getBudget());
+        assertEquals(70, game.stockOf(CLOTHING));
+        assertEquals(100800, game.getBudget());
+    }
+
+    @Test
+    void rewardDependsOnTotalRegardlessOfMix()
+    {
+        checkPayment(Map.of(CLOTHING, 30), 500);
+        checkPayment(Map.of(CLOTHING, 10, FURNITURE, 20), 500);
+        checkPayment(Map.of(GROCERIES, 50), 800);
+        checkPayment(Map.of(CLOTHING, 10, GROCERIES, 10, FURNITURE, 30), 800);
+        checkPayment(Map.of(FURNITURE, 100), 1000);
+        checkPayment(Map.of(CLOTHING, 20, GROCERIES, 50, FURNITURE, 30), 1000);
+    }
+
+    private void checkPayment(Map<Product, Integer> items, int expected)
+    {
+        var trade = new PortTrade();
+        var city = new City(new Grid(), new StandardPolicy(), 1500);
+        var dock = new Port();
+        var order = new PortTrade.Order(items);
+        dock.enqueue(order);
+        items.forEach((product, quantity) ->
+        {
+            for (int i = 0; i < quantity; i += 10) trade.produce(new Commercial(product));
+        });
+        assertEquals(items, order.items());
+        assertTrue(trade.deliver(dock, order, city));
+        assertFalse(trade.deliver(dock, order, city));
+        assertEquals(1500 + expected, city.getBudget());
+        for (Product product : Product.values()) assertEquals(0, trade.stockOf(product));
+    }
+
+    @Test
+    void randomOrdersUseOnlySupportedTotals()
+    {
+        var trade = new PortTrade();
+        var dock = new Port();
+        for (int tick = 400; tick < 600; tick++)
+        {
+            var order = trade.approach(dock, tick);
+            assertTrue(List.of(30, 50, 100).contains(order.total()));
+            assertTrue(order.items().values().stream().allMatch(n -> n > 0 && n % 10 == 0));
+            dock.depart(order);
+        }
+    }
+
+    @Test
+    void oldMixedOrdersCanStillBeLoaded()
+    {
+        String json = "{\"items\":{\"CLOTHING\":10,\"FURNITURE\":30}}";
+        var order = new Gson().fromJson(json, PortTrade.Order.class);
+        assertEquals(50, order.total());
+        assertEquals(800, order.reward());
+        assertEquals(2, order.items().size());
     }
 }

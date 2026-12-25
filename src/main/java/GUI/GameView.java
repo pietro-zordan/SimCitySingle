@@ -815,6 +815,10 @@ public final class GameView implements GameObserver
                 boolean expanded = viewport.isExpanded();
                 double minWidth = expanded ? 1250 : 1190;
                 double minHeight = expanded ? 890 : 810;
+                // Riserva acqua tra il bordo, la nave e i controlli dello zoom.
+                boolean ports = gridView.getDayNight().harbor().hasPorts();
+                if (ports) minHeight = expanded ? 990 : 860;
+                viewport.getView().setSpacing(ports && expanded ? 36 : 5);
                 double scale = Math.min(1, Math.min(getWidth() / minWidth, getHeight() / minHeight));
                 double width = getWidth() / scale;
                 double height = getHeight() / scale;
@@ -1450,7 +1454,9 @@ public final class GameView implements GameObserver
                 // && !eventAnimationView.isInvasionAnimationRunning() && !eventAnimationView.isExplosionAnimationRunning()))
                 && !eventAnimationView.isExplosionAnimationRunning()))
         {
+            boolean hadPorts = gridView.getDayNight().harbor().hasPorts();
             gridView.refresh();
+            if (hadPorts != gridView.getDayNight().harbor().hasPorts()) gameRoot.getParent().requestLayout();
         }
 
         statusView.updateStatistics();

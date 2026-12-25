@@ -199,7 +199,7 @@ final class BoatTraffic extends Canvas
     }
 
     // Sui lati si vede la coperta dall'alto con prua, cabina e luci di via.
-    private void deck(GraphicsContext g, Type type, double lights)
+    static void deck(GraphicsContext g, Type type, double lights)
     {
         boolean yacht = type == Type.YACHT;
         g.setLineWidth(2);

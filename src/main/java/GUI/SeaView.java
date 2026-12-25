@@ -100,6 +100,7 @@ final class SeaView extends Pane
         if (active)
         {
             viewport.moveToSea(island);
+            if (lighting != null) getChildren().add(1, lighting.harbor());
             jump.reset();
             soundManager.startSea();
             seconds = 0;
@@ -112,6 +113,7 @@ final class SeaView extends Pane
             timer.stop();
             soundManager.stopSea();
             viewport.restoreFromSea(island);
+            if (lighting != null) lighting.restorePorts();
         }
     }
 
@@ -176,6 +178,7 @@ final class SeaView extends Pane
         g.setLineWidth(7);
         g.strokeRect(coast.getMinX(), coast.getMinY(), coast.getWidth(), coast.getHeight());
         drawReflections(g, coast, time);
+        if (lighting != null) lighting.drawSeaPorts(w, h, coast);
         jump.draw(time, w, h, coast);
     }
 

@@ -381,6 +381,10 @@ public final class GridView
             {
                 message = "Masonic Lodge";
             }
+            else if (state.type() == ConstructionType.PORT)
+            {
+                message = "Porto";
+            }
             else if (state.type() == ConstructionType.GRASS)
             {
                 message = "Grass";

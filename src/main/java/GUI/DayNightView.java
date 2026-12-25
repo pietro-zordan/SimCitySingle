@@ -327,6 +327,18 @@ final class DayNightView
     }
 
     Lighting getLighting() { return lighting; }
+    HarborView harbor() { return skyline.harbor; }
+
+    // Il pontile segue la griglia anche nella scena del mostro, con lo stesso orologio.
+    void drawSeaPorts(double w, double h, javafx.geometry.Bounds coast)
+    {
+        skyline.harbor.draw(w, h, coast, coast, seconds, lighting.lights(), 0);
+    }
+
+    void restorePorts()
+    {
+        skyline.getChildren().add(skyline.harbor);
+    }
     Rectangle getShade() { return shade; }
     Canvas getLights() { return lights; }
     FireBrigadeView brigade() { return brigade; }
@@ -366,6 +378,7 @@ final class DayNightView
     void resize(double width, double height, double step)
     {
         skyline.frame.reset(width, height, step);
+        skyline.harbor.reset(width, height, step);
         cityLife.reset(width, height, step);
         brigade.reset(width, height, step);
         mapRain.resetGrid(width, height);
@@ -385,6 +398,8 @@ final class DayNightView
     {
         skyline.frame.setRoad(row, column, state != null && !state.empty()
                 && state.displayType() == model.ConstructionType.ROAD && !state.onFire());
+        skyline.harbor.updateCell(row, column, state != null && !state.empty()
+                && state.type() == model.ConstructionType.PORT && !state.onFire());
         cityLife.updateCell(x, y, row, column, state);
         mapRain.updateRoad(x, y, row, column, state);
         GraphicsContext g = lights.getGraphicsContext2D();

@@ -48,11 +48,24 @@ class SimulationTest {
         for (int draw = 0; draw < 35; draw++)
         {
             when(random.nextInt(35)).thenReturn(draw);
-            if (Simulation.rollSeaMonster(random)) hits++;
+            if (simulation.rollSeaMonster(random)) hits++;
         }
         assertEquals(1, hits);
         verify(random, times(35)).nextInt(35);
         assertFalse(simulation.seaMonsterThisTick());
+    }
+
+    @Test
+    void disablingTheMonsterSkipsEveryDrawUntilReenabled()
+    {
+        var random = mock(java.util.Random.class);
+        simulation.setSeaMonsterDisabled(true);
+        for (int i = 0; i < 1000; i++) assertFalse(simulation.rollSeaMonster(random));
+        verifyNoInteractions(random);
+
+        simulation.setSeaMonsterDisabled(false);
+        when(random.nextInt(35)).thenReturn(0);
+        assertTrue(simulation.rollSeaMonster(random));
     }
 
     @Test

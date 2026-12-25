@@ -36,6 +36,23 @@ class ProgressManagerTest {
         progressManager = new ProgressManager();
     }
 
+    @Test
+    void seaMonsterSettingBelongsOnlyToTheSavedCity() throws IOException
+    {
+        Controller game = new Controller(new Grid(), new StandardPolicy(), 3000, 0, 0);
+        assertFalse(game.isSeaMonsterDisabled());
+        game.setSeaMonsterDisabled(true);
+        String path = tempDirectory.resolve("monster.json").toString();
+        progressManager.saveGame(game, path);
+        Controller loaded = progressManager.loadGame(path);
+        assertTrue(loaded.isSeaMonsterDisabled());
+
+        loaded.setSeaMonsterDisabled(false);
+        progressManager.saveGame(loaded, path);
+        assertFalse(progressManager.loadGame(path).isSeaMonsterDisabled());
+        assertTrue(game.isSeaMonsterDisabled());
+    }
+
     // Le vecchie coperture sono conservate nel file, ma non hanno effetto finché sono disattivate.
     @Test
     void savedDisguisesArePreservedButInactiveAfterLoading() throws IOException {

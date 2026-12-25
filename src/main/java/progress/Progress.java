@@ -35,6 +35,8 @@ public class Progress
     private City.HappinessState happinessState;
     private model.TerrorManager.State terrorState;
     private model.PortTrade.State trade;
+    // Se il campo manca nei vecchi salvataggi, il mostro resta attivo.
+    private boolean seaMonsterDisabled;
     private List<model.EnergyManager.PlantState> energyState;
     // Le vecchie partite prive del campo restano in attesa della scelta.
     private FreemasonryChoice freemasonryChoice;
@@ -167,6 +169,7 @@ public class Progress
         progress.happinessState = city.saveHappinessState();
         progress.terrorState = simulation.saveTerrorState();
         progress.trade = simulation.saveTrade();
+        progress.seaMonsterDisabled = simulation.isSeaMonsterDisabled();
         progress.energyState = grid.saveEnergyState();
 
         return progress;
@@ -304,6 +307,7 @@ public class Progress
 
         controller.restoreBankruptcyState(criticalTicks);
         controller.restoreTrade(trade);
+        controller.setSeaMonsterDisabled(seaMonsterDisabled);
         controller.restoreHappinessAndTerrorState(happinessState, terrorState);
 
         if (demolitionTicks != null)

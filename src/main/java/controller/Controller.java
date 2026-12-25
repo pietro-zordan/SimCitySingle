@@ -586,6 +586,13 @@ public final class Controller
 
     public boolean seaMonsterThisTick() { return simulation.seaMonsterThisTick(); }
 
+    public boolean isSeaMonsterDisabled() { return simulation.isSeaMonsterDisabled(); }
+
+    public void setSeaMonsterDisabled(boolean disabled)
+    {
+        simulation.setSeaMonsterDisabled(disabled);
+    }
+
     // Indica se si è verificato un nuovo blackout durante il tick.
     public boolean didBlackoutOccurThisTick()
     {

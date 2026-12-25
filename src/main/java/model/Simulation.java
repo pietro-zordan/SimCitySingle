@@ -48,6 +48,7 @@ public class Simulation{
     private boolean terroristicGroupCreated;
     private boolean blackoutOccurredThisTick;
     private boolean seaMonsterThisTick;
+    private boolean seaMonsterDisabled;
 
     private final CrimeManager crimeManager;
     private final PortTrade trade = new PortTrade();
@@ -620,12 +621,21 @@ public class Simulation{
         return blackoutOccurredThisTick;
     }
 
-    static boolean rollSeaMonster(Random random)
+    boolean rollSeaMonster(Random random)
     {
-        return random.nextInt(35) == 0;
+        return !seaMonsterDisabled && random.nextInt(35) == 0;
     }
 
     public boolean seaMonsterThisTick() { return seaMonsterThisTick; }
+
+    public boolean isSeaMonsterDisabled() { return seaMonsterDisabled; }
+
+    // Riattivare il mostro consente nuovi sorteggi solo dal tick successivo.
+    public void setSeaMonsterDisabled(boolean disabled)
+    {
+        seaMonsterDisabled = disabled;
+        if (disabled) seaMonsterThisTick = false;
+    }
 
     // Registra una demolizione al tick corrente, occupando uno dei posti disponibili.
     public void registerRemoval()

@@ -62,6 +62,7 @@ public final class GameView implements GameObserver
     private final String saveFilePath;
     private final GridView gridView;
     private SeaView sea;
+    private boolean monsterKeyHeld;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -771,6 +772,9 @@ public final class GameView implements GameObserver
         dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract));
         gameScene.addEventFilter(KeyEvent.ANY, event ->
         {
+            // Una pressione prolungata deve cambiare lo stato una volta sola.
+            if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.K)
+                monsterKeyHeld = false;
             if (tickInProgress) event.consume();
         });
         gameScene.addEventFilter(MouseEvent.ANY, event ->
@@ -782,6 +786,8 @@ public final class GameView implements GameObserver
             if (tickInProgress) event.consume();
         });
         mapViewport.installKeyboardShortcuts(gameScene);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), this::toggleSeaMonster);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSea);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.R, KeyCombination.META_DOWN,
@@ -828,10 +834,26 @@ public final class GameView implements GameObserver
                 || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
     }
 
+    // Comando segreto valido solo per la partita in corso.
+    private void toggleSeaMonster()
+    {
+        if (monsterKeyHeld || closed || tickInProgress || controller.isGameOver()) return;
+        monsterKeyHeld = true;
+        boolean disabled = !controller.isSeaMonsterDisabled();
+        controller.setSeaMonsterDisabled(disabled);
+        if (disabled) closeSea();
+        showToast(disabled ? "Mostro marino disattivato" : "Mostro marino riattivato");
+    }
+
     // La scena del mostro usa la stessa griglia e rimane aperta tra i tick normali.
     private void toggleSea()
     {
         if (!canInteract() || tickGate.isBusy()) return;
+        if (controller.isSeaMonsterDisabled())
+        {
+            showToast("Mostro marino disattivato");
+            return;
+        }
         if (sea.isVisible()) closeSea();
         else sea.setActive(true);
     }

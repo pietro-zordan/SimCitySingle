@@ -118,6 +118,8 @@ class FireStationTest
         grid.restoreConstruction(new Park(), 2, 3);
         grid.restoreConstruction(new Grass(), 2, 4);
         grid.restoreConstruction(new Residential(), 2, 5);
+        grid.restoreConstruction(new CriminalActivity(), 2, 6);
+        grid.restoreConstruction(new TerroristicGroup(), 2, 7);
         var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
         for (int row = 0; row < 20; row++)
         {

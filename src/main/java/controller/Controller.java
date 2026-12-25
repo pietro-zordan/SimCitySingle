@@ -736,7 +736,15 @@ public final class Controller
 
     public boolean isLightningTarget(int row, int column)
     {
-        return grid.isInside(row, column) && Fire.isLightningTarget(grid.getCell(row, column));
+        if (!grid.isInside(row, column)) return false;
+        var cell = grid.getCell(row, column);
+        if (!Fire.isLightningTarget(cell)) return false;
+        // I simboli delle minacce non sono edifici selezionabili dalla scorciatoia.
+        return switch (cell.getConstruction().getType())
+        {
+            case CRIMINAL_ACTIVITY, TERRORISTIC_GROUP -> false;
+            default -> true;
+        };
     }
 
     public boolean igniteFromLightning(int row, int column)

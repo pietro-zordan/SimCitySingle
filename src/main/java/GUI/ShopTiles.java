@@ -32,7 +32,7 @@ final class ShopTiles
         switch (product)
         {
             case CLOTHING -> shirt(g);
-            case GROCERIES -> apple(g);
+            case GROCERIES -> groceryBag(g);
             case FURNITURE -> sofa(g);
         }
         g.restore();
@@ -64,24 +64,39 @@ final class ShopTiles
         g.fillRect(16, 11, 4, 1);
     }
 
-    private static void apple(GraphicsContext g)
+    private static void groceryBag(GraphicsContext g)
     {
-        g.strokeLine(15, 11, 14, 4);
-        g.setFill(Color.web("#9ee453"));
-        g.fillOval(15, 3, 8, 5);
-        g.strokeOval(15, 3, 8, 5);
-        g.beginPath();
-        g.moveTo(15, 10);
-        g.bezierCurveTo(4, 4, 1, 17, 9, 24);
-        g.quadraticCurveTo(11, 27, 15, 25);
-        g.quadraticCurveTo(19, 27, 21, 24);
-        g.bezierCurveTo(29, 17, 26, 4, 15, 10);
-        g.closePath();
+        // Pane, verdura e pomodoro spuntano dalla busta di carta.
+        g.save();
+        g.translate(7, 4);
+        g.rotate(-18);
+        g.setFill(Color.web("#ef933a"));
+        g.fillRoundRect(-3, -1, 6, 14, 6, 6);
+        g.strokeRoundRect(-3, -1, 6, 14, 6, 6);
+        g.setStroke(WHITE);
+        g.strokeLine(-1.6, 4, 1, 3);
+        g.strokeLine(-1.6, 8, 1, 7);
+        g.restore();
+        g.setFill(Color.web("#7fd94b"));
+        g.fillOval(17, 3, 6, 12);
+        g.strokeOval(17, 3, 6, 12);
+        g.fillOval(21, 6, 6, 9);
+        g.strokeOval(21, 6, 6, 9);
         g.setFill(Color.web("#ff524c"));
-        g.fill();
-        g.stroke();
+        g.fillOval(11, 7, 9, 9);
+        g.strokeOval(11, 7, 9, 9);
+
+        g.setFill(GOLD);
+        g.fillRoundRect(4, 12, 22, 14, 3, 3);
+        g.strokeRoundRect(4, 12, 22, 14, 3, 3);
+        g.setFill(Color.web("#d98a39"));
+        g.fillRect(21, 13, 4, 12);
         g.setFill(WHITE);
-        g.fillOval(8, 12, 3, 5);
+        g.fillRect(5, 13, 16, 2);
+        g.beginPath();
+        g.moveTo(9, 16);
+        g.bezierCurveTo(9, 24, 17, 24, 17, 16);
+        g.stroke();
     }
 
     private static void sofa(GraphicsContext g)

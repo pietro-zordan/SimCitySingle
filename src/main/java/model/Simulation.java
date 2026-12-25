@@ -34,6 +34,7 @@ public class Simulation{
     private final City city;
     private final Mailbox mailbox = new Mailbox();
     private Event activeEvent;
+    private boolean raining;
     // private EnemyInvasion.Plan finalAssault;
     // private EnemyInvasion pausedInvasion;
     private int eventTicksPassed;
@@ -678,7 +679,7 @@ public class Simulation{
     /** Avvia un evento solo se il turno in cui agirebbe non è riservato. */
     private void startEventForTick(Event event, int eventTick)
     {
-        if (event == null || isEventActive() || isUfoQuietPeriod(eventTick))
+        if (event == null || isEventActive() || isUfoQuietPeriod(eventTick) || (raining && event instanceof Fire))
             return;
 
         /* Invasione nemica temporaneamente disattivata.
@@ -745,10 +746,19 @@ public class Simulation{
                 && tick >= UFO_QUIET_START_TICK && tick <= UFO_QUIET_END_TICK;
     }
 
+    // La pioggia chiude tutto l'incendio, comprese le braci previste per il turno successivo.
+    public boolean setRaining(boolean raining)
+    {
+        this.raining = raining;
+        if (!raining || !(activeEvent instanceof Fire)) return false;
+        endFire();
+        return true;
+    }
+
     // Il fulmine non consuma un turno e non sostituisce un altro evento.
     public boolean igniteFromLightning(int row, int column)
     {
-        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)
+        if (raining || isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)
                 || !grid.isInside(row, column)) return false;
         Fire fire = new Fire(city, grid);
         if (!fire.igniteBuilding(grid.getCell(row, column))) return false;
@@ -787,12 +797,14 @@ public class Simulation{
 
     private void finishFireIfContained(Fire fire)
     {
-        if (fire.isFinished(eventTicksPassed))
-        {
-            fire.end();
-            activeEvent = null;
-            eventTicksPassed = 0;
-        }
+        if (fire.isFinished(eventTicksPassed)) endFire();
+    }
+
+    private void endFire()
+    {
+        activeEvent.end();
+        activeEvent = null;
+        eventTicksPassed = 0;
     }
 
     // Controlla se una cella è coinvolta nell'incendio attivo.

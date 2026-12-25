@@ -35,6 +35,47 @@ class FireEngineTest
     }
 
     @Test
+    void rainStopsTheHoseAndSendsTheTruckHomeWithoutWaitingForATick()
+    {
+        var game = city();
+        var brigade = new FireBrigadeView();
+        brigade.reset(619, 619, 31);
+        brigade.dispatch(game, 0);
+        assertTrue(brigade.draw(3).water());
+
+        game.setRaining(true);
+        assertNull(game.getActiveEventType());
+        assertFalse(game.hasFlames());
+        assertTrue(game.fireRoutes().isEmpty());
+        assertFalse(game.getCellState(4, 6).empty());
+        assertEquals(120, game.getCurrentTick());
+        brigade.dispatch(game, 3);
+        assertEquals(FireBrigadeView.SILENT, brigade.draw(3.1));
+        assertTrue(brigade.isVisible());
+        brigade.draw(10);
+        assertFalse(brigade.isVisible());
+
+        assertFalse(game.igniteFromLightning(4, 7));
+        game.setRaining(false);
+        assertTrue(game.igniteFromLightning(4, 7));
+    }
+
+    @Test
+    void rainAlsoStopsSpreadWhenOnlyEmbersAreLeft()
+    {
+        var game = city();
+        assertTrue(game.extinguish(4, 6));
+        assertFalse(game.hasFlames());
+        assertEquals(EventType.FIRE, game.getActiveEventType());
+        game.setRaining(true);
+        assertNull(game.getActiveEventType());
+        game.setRaining(false);
+        var restored = game.createProgress().restoreController();
+        assertNull(restored.getActiveEventType());
+        assertFalse(restored.getCellState(4, 7).empty());
+    }
+
+    @Test
     void waitsForEmbersAndDrivesOneBlockToTheNextFire()
     {
         var game = city();

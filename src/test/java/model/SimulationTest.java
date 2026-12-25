@@ -1,6 +1,7 @@
 package model;
 
 import Events.Event;
+import Events.Fire;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +38,24 @@ class SimulationTest {
     void setUp() {
         // Inizializza una simulazione a tick 0[cite: 33]
         simulation = new Simulation(city, grid);
+    }
+
+    @Test
+    void rainBlocksRandomFiresButLeavesOtherEventsAlone()
+    {
+        var fire = mock(Fire.class);
+        simulation.setRaining(true);
+        simulation.startEvent(fire);
+        verifyNoInteractions(fire);
+
+        when(event.canBeChosen(0)).thenReturn(true);
+        when(event.canStart()).thenReturn(true);
+        simulation.startEvent(event);
+        verify(event).start();
+        simulation.setRaining(false);
+        simulation.setRaining(true);
+        assertTrue(simulation.isEventActive());
+        verify(event, never()).end();
     }
 
     // Verifica che il cambio di politica venga rifiutato prima dell'intervallo previsto.

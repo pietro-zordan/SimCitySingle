@@ -4,6 +4,10 @@ import audio.SoundManager;
 import util.DayCycle;
 import controller.Controller;
 import javafx.animation.AnimationTimer;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -51,6 +55,9 @@ final class DayNightView
 
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
+    private final ParkWeather parks = new ParkWeather();
+    final DoubleProperty parkDryness = new SimpleDoubleProperty();
+    final BooleanProperty raining = new SimpleBooleanProperty();
     private final CityLife cityLife = new CityLife();
     private final FireBrigadeView brigade = new FireBrigadeView();
     private final SkylineView skyline = new SkylineView();
@@ -88,6 +95,10 @@ final class DayNightView
                 lastFrame = now;
                 update(seconds);
             }
+            else if (controls != null && controls.isVisible() && !blackout.isVisible())
+            {
+                skyline.moveBoats(seconds);
+            }
             // Evita di ricalcolare lo stile CSS dell'intera interfaccia a ogni fotogramma.
             if (lastPaletteFrame == 0 || now - lastPaletteFrame >= PALETTE_INTERVAL)
             {
@@ -103,7 +114,7 @@ final class DayNightView
                 {
                     var rescue = brigade.draw(seconds);
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
-                    double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover());
+                    double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get());
                     if (Double.isFinite(balance))
                     {
                         soundManager.playWetTires(balance);
@@ -186,6 +197,8 @@ final class DayNightView
         else weather.suspend(time);
         snow = weather.snow();
         rain = weather.rain();
+        raining.set(rain.drops() > 0);
+        parkDryness.set(parks.update(time, rain.drops()));
         snowCover.setOpacity(snow.cover());
         if (snow.flakes() == 0)
         {
@@ -331,6 +344,7 @@ final class DayNightView
                 Math.round(color.getGreen() * 255), Math.round(color.getBlue() * 255));
     }
 
+    double seconds() { return seconds; }
     Lighting getLighting() { return lighting; }
     HarborView harbor() { return skyline.harbor; }
 

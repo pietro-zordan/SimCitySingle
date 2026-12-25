@@ -228,6 +228,9 @@ public final class GameView implements GameObserver
                         }
                 );
 
+        gridView.getDayNight().parkDryness.addListener((property, oldValue, dry) ->
+                constructionToolbarView.refreshPark(dry.doubleValue()));
+
         eventAnimationView = new EventAnimationView(controller, gridView, nextTurnButton, soundManager);
 
         mailboxView = new MailboxView(controller.getMailbox(), soundManager);
@@ -418,6 +421,7 @@ public final class GameView implements GameObserver
 
         try
         {
+            syncRain();
             showTickFeedback(criminalActivityCreated);
             if (controller.getCurrentTick() == 508 && controller.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
             {
@@ -454,6 +458,7 @@ public final class GameView implements GameObserver
 
         try
         {
+            syncRain();
             updateDisplayedState();
             showToast("Unable to advance tick: " + error.getMessage());
         }
@@ -725,13 +730,15 @@ public final class GameView implements GameObserver
         SkylineView background = dayNight.attach(rootWithToast, ufoEncounterView.getView());
         background.follow(mapViewport);
         dayNight.effects().follow(mapViewport);
-        dayNight.effects().onStrike(point ->
+        dayNight.effects().onStrike((point, ignite) ->
         {
-            if (canInteract() && !sea.isVisible() && mapViewport.visibleIsland(background).contains(background.sceneToLocal(point)))
+            if (!sea.isVisible() && mapViewport.visibleIsland(background).contains(background.sceneToLocal(point)))
             {
-                gridView.lightningAt(point);
+                gridView.lightningAt(point, ignite && canInteract());
             }
         });
+        dayNight.raining.addListener((property, previous, raining) -> syncRain());
+        syncRain();
         dayNight.brigade().onArrival(target ->
                 canInteract() && controller.extinguish(target.row(), target.column()));
         // Il volo passa davanti alla mappa e dietro ai pannelli. Non entra nel layout.
@@ -763,6 +770,12 @@ public final class GameView implements GameObserver
         addWeatherShortcut(gameScene, KeyCode.T, dayNight, WeatherCycle.Type.STORM);
         addWeatherShortcut(gameScene, KeyCode.F, dayNight, WeatherCycle.Type.FOG);
         return gameScene;
+    }
+
+    // Se il meteo cambia durante il calcolo del turno, lo applichiamo appena termina.
+    private void syncRain()
+    {
+        if (!closed && !tickInProgress) controller.setRaining(gridView.getDayNight().raining.get());
     }
 
     // Gli effetti non possono modificare il modello mentre il thread del tick lo aggiorna.

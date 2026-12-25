@@ -49,7 +49,7 @@ final class SkylineView extends Pane
         aircraft.setVisible(false);
         aircraft.getTransforms().add(heading);
         passing.setManaged(false);
-        getChildren().addAll(water, frame, disc, boats, harbor, passing);
+        getChildren().addAll(water, frame, disc, boats.trail, boats, harbor, passing);
     }
 
     Canvas flight() { return aircraft; }
@@ -83,6 +83,13 @@ final class SkylineView extends Pane
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
         drawPassages(w, h);
+    }
+
+    void moveBoats(double time)
+    {
+        this.time = time;
+        boats.move(time);
+        harbor.moveShip(time);
     }
 
     record Orbit(double x, double y, double radius) { }
@@ -119,14 +126,20 @@ final class SkylineView extends Pane
             disc.setWidth(size);
             disc.setHeight(size);
         }
-        disc.relocate(position.x() - 3 * r, position.y() - 3 * r);
+        double inward = Math.hypot(w / 2 - position.x(), h / 2 - position.y());
+        double dx = (w / 2 - position.x()) / inward;
+        double dy = (h / 2 - position.y()) / inward;
+        // La parte del canvas che sarebbe fuori dallo schermo ospita il riflesso.
+        double cx = night ? (3 - 1.6 * dx) * r : 3 * r;
+        double cy = night ? (3 - 1.6 * dy) * r : 3 * r;
+        disc.relocate(position.x() - cx, position.y() - cy);
         double brightness = night ? lighting.moon() : lighting.sun();
         double strength = astro.visibility() * Math.sqrt(brightness);
         Color color = night ? MOON : SUN;
         GraphicsContext pen = disc.getGraphicsContext2D();
         pen.clearRect(0, 0, size, disc.getHeight());
         pen.save();
-        pen.translate(3 * r, 3 * r);
+        pen.translate(cx, cy);
         pen.setGlobalAlpha(strength);
         pen.setFill(new RadialGradient(0, 0, 0, 0, 3 * r, false, CycleMethod.NO_CYCLE,
                 new Stop(0, color), new Stop(0.39, color.deriveColor(0, 1, 1, 0.42)),
@@ -152,10 +165,10 @@ final class SkylineView extends Pane
             for (int i = 0; i < 12; i++)
             {
                 double angle = i * Math.PI / 6 + 0.04 * Math.sin(time * 0.54);
-                double dx = r * Math.cos(angle);
-                double dy = r * Math.sin(angle);
+                double rayX = r * Math.cos(angle);
+                double rayY = r * Math.sin(angle);
                 double reach = 1.45 + 0.1 * Math.sin(time + i);
-                pen.strokeLine(1.19 * dx, 1.19 * dy, reach * dx, reach * dy);
+                pen.strokeLine(1.19 * rayX, 1.19 * rayY, reach * rayX, reach * rayY);
             }
         }
         Color bottom = night ? Color.web("#acd9fb") : Color.web("#ffce39");
@@ -172,10 +185,12 @@ final class SkylineView extends Pane
             pen.fillOval(-0.38 * r, 0.3 * r, 0.32 * r, 0.32 * r);
             pen.fillOval(0.32 * r, -0.35 * r, 0.24 * r, 0.24 * r);
         }
-        // Il riflesso si allunga verso l'interno, anche sui lati e agli angoli.
-        double inward = Math.hypot(w / 2 - position.x(), h / 2 - position.y());
-        double dx = (w / 2 - position.x()) / inward;
-        double dy = (h / 2 - position.y()) / inward;
+        if (night)
+        {
+            Moonlight.draw(pen, dx * 1.1 * r, dy * 1.1 * r, dx, dy, 3.25 * r, 1.06 * r, strength, time);
+            pen.restore();
+            return;
+        }
         pen.setStroke(color);
         for (int i = 0; i < 13; i++)
         {

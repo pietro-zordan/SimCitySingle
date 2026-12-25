@@ -46,6 +46,9 @@ final class HarborView extends Pane
     private static final Color[] CONTAINERS = {RED, Color.web("#ffd16b"), Color.web("#40b7ac")};
     private static final double VISIT = 28;
     private final TreeMap<Integer, Pier> piers = new TreeMap<>();
+    private BoatWake trail = new BoatWake();
+    private BoatWake fading = new BoatWake();
+    private double seaWidth, seaHeight;
     private final Canvas ship = new Canvas();
     private Pier destination;
     private int previous = -1;
@@ -60,7 +63,7 @@ final class HarborView extends Pane
         setMouseTransparent(true);
         ship.setManaged(false);
         ship.setVisible(false);
-        getChildren().add(ship);
+        getChildren().addAll(fading, trail, ship);
     }
 
     boolean hasPorts() { return !piers.isEmpty(); }
@@ -75,7 +78,9 @@ final class HarborView extends Pane
         previous = -1;
         visit = 0;
         ship.setVisible(false);
-        getChildren().setAll(ship);
+        trail.reset();
+        fading.reset();
+        getChildren().setAll(fading, trail, ship);
     }
 
     void updateCell(int row, int col, boolean port)
@@ -96,9 +101,14 @@ final class HarborView extends Pane
             if (destination == removed)
             {
                 destination = null;
+                trail.reset();
                 ship.setVisible(false);
             }
-            if (piers.isEmpty()) visit = 0;
+            if (piers.isEmpty())
+            {
+                visit = 0;
+                fading.reset();
+            }
         }
     }
 
@@ -125,6 +135,14 @@ final class HarborView extends Pane
     void draw(double w, double h, Bounds grid, Bounds view, double time, double lights, double snow)
     {
         if (piers.isEmpty()) return;
+        if (w != seaWidth || h != seaHeight)
+        {
+            trail.reset();
+            fading.reset();
+        }
+        fading.fade(time);
+        seaWidth = w;
+        seaHeight = h;
         for (Pier pier : piers.values())
         {
             Berth dock = berth(pier.row, pier.col, width, height, step, grid, view, h);
@@ -134,8 +152,17 @@ final class HarborView extends Pane
         }
         if (destination == null || !destination.isVisible() || time - started >= VISIT)
         {
-            if (destination != null && time - started >= VISIT) visit++;
+            if (destination != null && time - started >= VISIT)
+            {
+                visit++;
+                // La scia in uscita si esaurisce mentre la nuova nave entra dall'altro lato.
+                BoatWake next = fading;
+                fading = trail;
+                fading.fade(time);
+                trail = next;
+            }
             destination = null;
+            trail.reset();
             ship.setVisible(false);
             // Alterna gli scali visibili senza spostare la nave se si aggiunge un altro porto.
             for (int i = 0; i < piers.size(); i++)
@@ -238,17 +265,34 @@ final class HarborView extends Pane
         }
     }
 
+    void moveShip(double time)
+    {
+        if (destination == null || !ship.isVisible()) return;
+        Berth dock = destination.dock;
+        positionShip(dock, motion(dock, seaWidth, seaHeight, time - started));
+    }
+
+    private void positionShip(Berth dock, Motion motion)
+    {
+        double angle = Math.toRadians(dock.heading());
+        double x = dock.x + motion.along * Math.cos(angle) + motion.offshore * Math.sin(angle);
+        double y = dock.y + motion.along * Math.sin(angle) - motion.offshore * Math.cos(angle);
+        ship.relocate(x - ship.getWidth() / 2, y - ship.getHeight() / 2);
+    }
+
     // Lo scafo si orienta lungo la traiettoria, con cime tese solo durante la sosta.
     private void drawShip(Berth dock, Motion motion, double time, double lights)
     {
         double scale = dock.unit / 30;
         double size = Math.ceil(94 * scale);
-        double angle = Math.toRadians(dock.heading());
-        double x = dock.x + motion.along * Math.cos(angle) + motion.offshore * Math.sin(angle);
-        double y = dock.y + motion.along * Math.sin(angle) - motion.offshore * Math.cos(angle);
         ship.setWidth(size);
         ship.setHeight(size);
-        ship.relocate(x - size / 2, y - size / 2);
+        positionShip(dock, motion);
+        double heading = Math.toRadians(dock.heading());
+        double sternX = ship.getLayoutX() + size / 2 - 16 * scale * Math.cos(heading);
+        double sternY = ship.getLayoutY() + size / 2 - 16 * scale * Math.sin(heading);
+        boolean vertical = dock.side == Side.EAST || dock.side == Side.WEST;
+        trail.update(time, sternX, sternY, vertical, scale * 0.74, motion.wake);
         ship.setRotate(dock.heading());
         ship.setVisible(true);
         GraphicsContext g = ship.getGraphicsContext2D();
@@ -272,12 +316,12 @@ final class HarborView extends Pane
         g.setFill(Color.rgb(3, 45, 70, 0.37));
         g.fillOval(-18, -5, 37, 14);
         g.setLineWidth(1.3);
-        g.setStroke(Color.rgb(229, 255, 255, 0.75 * motion.wake));
-        for (int i = 0; i < 12; i++)
+        g.setStroke(Color.rgb(229, 255, 255, 0.55 * motion.wake));
+        for (int i = 0; i < 8; i++)
         {
-            double age = (time * 0.8 + i / 12.0) % 1;
+            double age = (time * 1.8 + i / 8.0) % 1;
             double offset = (i % 2 == 0 ? -1 : 1) * (3 + age * 8);
-            g.strokeLine(-12 - 29 * age, offset, -16 - 29 * age, offset * 1.12);
+            g.strokeLine(-12 - 18 * age, offset, -16 - 18 * age, offset * 1.12);
         }
         if (vessel % 2 == 0) cargo(g, lights);
         else

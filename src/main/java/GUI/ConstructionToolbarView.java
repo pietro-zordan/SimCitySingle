@@ -222,6 +222,16 @@ public final class ConstructionToolbarView
         return box;
     }
 
+    void refreshPark(double dry)
+    {
+        Canvas icon = (Canvas) buttons.get(ConstructionType.PARK).getGraphic();
+        var g = icon.getGraphicsContext2D();
+        g.clearRect(0, 0, 30, 30);
+        g.setFill(GridView.getConstructionColor(ConstructionType.PARK));
+        g.fillRoundRect(0, 0, 30, 30, 6, 6);
+        CityTiles.park(g, dry);
+    }
+
     // Il lucchetto sporge nell'intervallo tra i pulsanti e lascia leggibile il nome.
     private Canvas createLockIcon()
     {

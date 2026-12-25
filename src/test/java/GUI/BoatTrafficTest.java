@@ -11,6 +11,66 @@ import static org.junit.jupiter.api.Assertions.*;
 class BoatTrafficTest
 {
     @Test
+    void departingWakeFadesIndependentlyOfTheNextArrival()
+    {
+        var port = new HarborView();
+        var grid = new BoundingBox(430, 60, 619, 619);
+        port.reset(619, 619, 31);
+        port.updateCell(0, 7, true);
+        for (double time : new double[]{0, 27.7, 27.8, 27.9, 28, 28.1})
+        {
+            port.draw(1400, 900, grid, grid, time, 0, 0);
+        }
+        assertEquals(2, visibleWakes(port));
+        port.draw(1400, 900, grid, grid, 31, 0, 0);
+        port.draw(1400, 900, grid, grid, 31.1, 0, 0);
+        assertEquals(1, visibleWakes(port));
+        port.draw(1400, 900, grid, grid, 41, 0, 0);
+        assertEquals(0, visibleWakes(port));
+    }
+
+    private long visibleWakes(HarborView port)
+    {
+        return port.getChildren().stream().filter(n -> n instanceof BoatWake && n.isVisible()).count();
+    }
+
+    @Test
+    void boatMovesBetweenTwoDrawsOfTheSea()
+    {
+        var boat = new BoatTraffic(53);
+        var grid = new BoundingBox(433, 59, 619, 619);
+        for (var trip : BoatTraffic.schedule(53, 0))
+        {
+            double time = trip.start() + trip.duration() / 2;
+            boat.draw(1400, 900, grid, 30, time, 0, 0, 0);
+            for (int frame = 1; frame <= 4; frame++)
+            {
+                double before = trip.vertical() ? boat.getLayoutY() : boat.getLayoutX();
+                boat.move(time + frame / 60.0);
+                double after = trip.vertical() ? boat.getLayoutY() : boat.getLayoutX();
+                assertTrue((after - before) * trip.direction() > 0);
+            }
+        }
+    }
+
+    @Test
+    void wakeFadesAfterTheBoatLeavesAndNeverConnectsDifferentRoutes()
+    {
+        var wake = new BoatWake();
+        wake.update(0, 30, 70, false, 1, 1);
+        wake.update(0.1, 35, 70, false, 1, 1);
+        wake.fade(1);
+        assertTrue(wake.isVisible());
+        wake.fade(3);
+        assertFalse(wake.isVisible());
+        wake.update(4, 20, 70, false, 1, 1);
+        wake.update(4.1, 900, 70, false, 1, 1);
+        assertFalse(wake.isVisible());
+        wake.update(4.2, 900, 75, true, 1, 1);
+        assertFalse(wake.isVisible());
+    }
+
+    @Test
     void allThreeBoatsPassWithoutOverlappingAndKeepTheirScheduleOnRedraw()
     {
         for (int day = 0; day < 40; day++)

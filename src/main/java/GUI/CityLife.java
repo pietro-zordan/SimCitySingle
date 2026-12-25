@@ -22,6 +22,7 @@ final class CityLife extends Canvas
     private static final Color STEAM = Color.web("#eaf9ff");
     private static final Color SMOKE = Color.web("#677c90");
     private final GraphicsContext g = getGraphicsContext2D();
+    final CityDetails details = new CityDetails();
     private final StreetTraffic traffic = new StreetTraffic(new Random());
     private record Building(double x, double y, ConstructionType type, int seed) { }
     private final Map<StreetTraffic.Cell, Building> buildings = new HashMap<>();
@@ -38,6 +39,7 @@ final class CityLife extends Canvas
     void reset(double width, double height, double step)
     {
         buildings.clear();
+        details.clearParks();
         traffic.reset(step, (int) Math.round(height / step), (int) Math.round(width / step));
         setWidth(width);
         setHeight(height);
@@ -54,6 +56,7 @@ final class CityLife extends Canvas
     {
         StreetTraffic.Cell cell = new StreetTraffic.Cell(row, column);
         boolean usable = state != null && !state.empty() && !state.onFire();
+        details.updatePark(cell, x, y, usable && state.displayType() == ConstructionType.PARK);
         traffic.updateRoad(cell, usable && state.displayType() == ConstructionType.ROAD);
         buildings.remove(cell);
         if (usable && state.powered())
@@ -68,7 +71,7 @@ final class CityLife extends Canvas
     }
 
     // Restituisce la posizione stereo di un singolo passaggio sul bagnato, se presente.
-    double draw(double time, double lights, RainWeather.Frame rain, double snow)
+    double draw(double time, double lights, RainWeather.Frame rain, double snow, double dry)
     {
         double dt = Math.min(0.1, Math.max(0, time - previous));
         previous = time;
@@ -78,7 +81,8 @@ final class CityLife extends Canvas
         {
             g.clearRect(0, 0, getWidth(), getHeight());
         }
-        painted = !buildings.isEmpty() || !vehicles.isEmpty();
+        boolean active = details.update(time, snow);
+        painted = active || !buildings.isEmpty() || !vehicles.isEmpty();
         double balance = Double.NaN;
         if (!painted) return balance;
 
@@ -103,6 +107,7 @@ final class CityLife extends Canvas
                 nextSplash = time + 11 + v.id * 2;
             }
         }
+        if (active) details.draw(g, time, dry, lights);
         return balance;
     }
 

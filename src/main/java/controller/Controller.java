@@ -747,6 +747,11 @@ public final class Controller
         };
     }
 
+    public void setRaining(boolean raining)
+    {
+        if (simulation.setRaining(raining)) notifyObservers();
+    }
+
     public boolean igniteFromLightning(int row, int column)
     {
         if (!simulation.igniteFromLightning(row, column)) return false;

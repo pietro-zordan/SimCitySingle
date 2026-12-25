@@ -9,7 +9,7 @@ import util.DayCycle;
 
 import java.util.Random;
 
-// Una sola piccola superficie segue lo scafo, anche quando scompare dietro ai pannelli.
+// Lo scafo si muove indipendentemente dalla scia che rimane sul mare.
 final class BoatTraffic extends Canvas
 {
     enum Type { YACHT, SAIL, SPEEDBOAT }
@@ -26,6 +26,10 @@ final class BoatTraffic extends Canvas
     private final long seed;
     private long day = -1;
     private Trip[] trips;
+    final BoatWake trail = new BoatWake();
+    private Trip current;
+    private double screenWidth, screenHeight, cell, offsetX, offsetY;
+    private Bounds shore;
 
     BoatTraffic(long seed)
     {
@@ -83,6 +87,15 @@ final class BoatTraffic extends Canvas
         return new Pose(along, coast.getMaxY() + channel * 0.67 + drift, scale, tilt);
     }
 
+    // Tra due disegni cambiano solo le coordinate del nodo JavaFX.
+    void move(double time)
+    {
+        if (current == null) return;
+        double elapsed = time - day * DayCycle.SECONDS - current.start;
+        Pose p = position(current, screenWidth, screenHeight, shore, elapsed / current.duration, cell);
+        relocate(p.x - offsetX, p.y - offsetY);
+    }
+
     void draw(double w, double h, Bounds coast, double cellSize, double time, double lights, double snow, double clouds)
     {
         long today = (long) (time / DayCycle.SECONDS);
@@ -97,15 +110,27 @@ final class BoatTraffic extends Canvas
             if (progress < 0 || progress >= 1) continue;
             Pose p = position(trip, w, h, coast, progress, cellSize);
             if (p.scale <= 0) break;
+            if (trip != current || w != screenWidth || h != screenHeight || !coast.equals(shore)) trail.reset();
+            current = trip;
+            shore = coast;
+            screenWidth = w;
+            screenHeight = h;
+            cell = cellSize;
             setVisible(true);
-            double length = Math.ceil(192 * p.scale);
+            double length = Math.ceil(112 * p.scale);
             double width = Math.ceil((trip.vertical ? 164 : 104) * p.scale);
             setWidth(trip.vertical ? width : length);
             setHeight(trip.vertical ? length : width);
-            double front = (trip.direction > 0 ? 144 : 48) * p.scale;
+            double front = (trip.direction > 0 ? 64 : 48) * p.scale;
             double x = trip.vertical ? width / 2 : front;
             double y = trip.vertical ? front : 63 * p.scale;
+            offsetX = x;
+            offsetY = y;
             relocate(p.x - x, p.y - y);
+            double stern = (trip.type == Type.SAIL ? 18 : 26) * p.scale * trip.direction;
+            double power = trip.type == Type.SPEEDBOAT ? 1 : trip.type == Type.SAIL ? 0.56 : 0.78;
+            trail.update(time, p.x - (trip.vertical ? 0 : stern), p.y - (trip.vertical ? stern : 0),
+                    trip.vertical, p.scale, power);
             GraphicsContext g = getGraphicsContext2D();
             g.clearRect(0, 0, getWidth(), getHeight());
             g.save();
@@ -127,23 +152,23 @@ final class BoatTraffic extends Canvas
             g.restore();
             return;
         }
+        current = null;
         setVisible(false);
+        trail.fade(time);
     }
 
     private void wake(GraphicsContext g, Trip trip, double time)
     {
         boolean fast = trip.type == Type.SPEEDBOAT;
-        double speed = fast ? 1.35 : trip.type == Type.SAIL ? 0.5 : 0.72;
         double opacity = g.getGlobalAlpha();
         g.setFill(FOAM);
-        for (int i = 0; i < 32; i++)
+        for (int i = 0; i < 10; i++)
         {
-            double age = (time * speed + i / 32.0) % 1;
-            double spread = (i % 2 == 0 ? -1 : 1) * (3 + age * (fast ? 20 : 12));
+            double age = (time * 2 + i / 10.0) % 1;
+            double spread = (i % 2 == 0 ? -1 : 1) * (2 + 5 * age);
             g.setGlobalAlpha(opacity * (1 - age) * 0.92);
-            double x = -24 - age * (fast ? 112 : 80);
-            g.fillOval(x, spread + Math.sin(i + time * 3), 8 + age * 10, 1.8);
-            if (fast) g.fillOval(x - 2, spread * 0.33, 6, 2.4);
+            double x = (trip.type == Type.SAIL ? -18 : -24) - age * (fast ? 26 : 17);
+            g.fillOval(x, spread + Math.sin(i + time * 3), 7, 2);
         }
         if (!trip.vertical)
         {

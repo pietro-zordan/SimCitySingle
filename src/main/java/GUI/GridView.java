@@ -160,6 +160,22 @@ public final class GridView
         view.add(canvasLayer, 0, 0);
         configureMouse();
         rebuildCells();
+        dayNight.parkDryness.addListener(observable -> refreshParks());
+    }
+
+    // La siccità cambia l'aspetto dei soli parchi, senza richiedere un tick.
+    private void refreshParks()
+    {
+        if (earthquakeActive) return;
+        for (int row = 0; row < renderedStates.length; row++)
+        {
+            for (int col = 0; col < renderedStates[row].length; col++)
+            {
+                var state = renderedStates[row][col];
+                if (state != null && state.displayType() == ConstructionType.PARK && !state.onFire())
+                    drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(col), cellY(row), state, crisisCells[row][col]);
+            }
+        }
     }
 
     // Ricrea la rappresentazione grafica quando cambia la dimensione della griglia.
@@ -223,7 +239,7 @@ public final class GridView
         return cellAt(event.getSceneX(), event.getSceneY());
     }
 
-    // Sceglie tra gli edifici visibili e verifica che il modello abbia avviato il fuoco prima del lampo.
+    // Durante la pioggia resta visibile il lampo senza accendere un nuovo incendio.
     Point2D igniteRandomVisibleBuilding(Bounds sceneBounds)
     {
         Bounds area = buildingsCanvas.sceneToLocal(sceneBounds);
@@ -244,14 +260,22 @@ public final class GridView
         if (targets.isEmpty()) return null;
         int index = java.util.concurrent.ThreadLocalRandom.current().nextInt(targets.size());
         CellPosition hit = targets.get(index);
-        if (!controller.igniteFromLightning(hit.row(), hit.column())) return null;
+        if (!dayNight.raining.get() && !controller.igniteFromLightning(hit.row(), hit.column())) return null;
         return getCellCenterInScene(hit.row(), hit.column());
     }
 
-    void lightningAt(Point2D scenePoint)
+    void lightningAt(Point2D scenePoint, boolean canIgnite)
     {
+        Point2D p = buildingsCanvas.sceneToLocal(scenePoint);
+        dayNight.getCityLife().details.add(CityDetails.Kind.SCORCH, p.getX(), p.getY(), dayNight.seconds());
         CellPosition hit = cellAt(scenePoint.getX(), scenePoint.getY());
-        if (hit != null) controller.igniteFromLightning(hit.row(), hit.column());
+        if (canIgnite && hit != null) controller.igniteFromLightning(hit.row(), hit.column());
+    }
+
+    private void showDetail(CityDetails.Kind kind, int row, int column)
+    {
+        dayNight.getCityLife().details.add(kind, cellX(column) + CELL_SIZE / 2.0,
+                cellY(row) + CELL_SIZE / 2.0, dayNight.seconds());
     }
 
     private CellPosition cellAt(double sceneX, double sceneY)
@@ -511,6 +535,7 @@ public final class GridView
                 try
                 {
                     controller.placeConstruction(ConstructionType.ROAD, row, column);
+                    showDetail(CityDetails.Kind.DUST, row, column);
                     placed++;
                 }
                 catch (IllegalStateException | IllegalArgumentException exception)
@@ -591,6 +616,7 @@ public final class GridView
                 int previousColumns = controller.getNumberOfColumns();
 
                 controller.placeConstruction(selectedType, row, column);
+                showDetail(CityDetails.Kind.DUST, row, column);
 
                 boolean gridExpanded = controller.getNumberOfRows() != previousRows
                         || controller.getNumberOfColumns() != previousColumns;
@@ -741,6 +767,9 @@ public final class GridView
     {
         boolean affected = crisisActive && isCrisisAffected(row, column, state);
         boolean wasRoad = isRoad(row, column);
+        var previous = renderedStates[row][column];
+        if (previous != null && previous.onFire() && !state.onFire() && !state.empty() && state.type() == previous.type())
+            showDetail(CityDetails.Kind.SMOKE, row, column);
         renderedStates[row][column] = state;
         crisisCells[row][column] = affected;
         drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), state, affected);
@@ -876,6 +905,10 @@ public final class GridView
             if (road)
             {
                 CityTiles.road(gc, row, col, north, east, south, west, coast);
+            }
+            else if (state.displayType() == ConstructionType.PARK)
+            {
+                CityTiles.park(gc, dayNight.parkDryness.get());
             }
             else
             {
@@ -1328,8 +1361,9 @@ public final class GridView
         if (earthquakeActive)
         {
             view.setMouseTransparent(mouseTransparentBeforeEarthquake);
+            earthquakeActive = false;
+            refreshParks();
         }
-        earthquakeActive = false;
         dayNight.getLights().setVisible(true);
         drawEffects();
     }

@@ -102,11 +102,7 @@ final class CityTiles
                 box(g, INK, 5, 16, 20, 9);
                 windows(g, SHADE, 7, 19, 6, 3, 1);
             }
-            case PARK -> {
-                tree(g, 9, 14);
-                tree(g, 20, 10);
-                tree(g, 18, 20);
-            }
+            case PARK -> park(g, 0);
             case NUCLEAR_PLANT -> nuclearPlant(g);
             case BANK -> {
                 g.setFill(INK);
@@ -289,13 +285,20 @@ final class CityTiles
         g.fill();
     }
 
-    private static void tree(GraphicsContext g, int x, int y)
+    static void park(GraphicsContext g, double dry)
+    {
+        tree(g, 9, 14, dry);
+        tree(g, 20, 10, dry * 0.65);
+        tree(g, 18, 20, dry * 0.85);
+    }
+
+    private static void tree(GraphicsContext g, int x, int y, double dry)
     {
         box(g, INK, x - 1, y + 3, 2, 5);
-        g.setFill(TREE);
-        g.fillOval(x - 5, y - 5, 11, 11);
-        g.setFill(LEAF);
-        g.fillOval(x - 5, y - 6, 9, 9);
+        g.setFill(TREE.interpolate(Color.SADDLEBROWN, dry * 0.86));
+        g.fillOval(x - 5, y - 5 + 2 * dry, 11, 11 - dry);
+        g.setFill(LEAF.interpolate(Color.GOLDENROD, dry));
+        g.fillOval(x - 5, y - 6 + 2 * dry, 9, 9 - dry);
     }
 
     enum RoadShape { ISOLATED, DEAD_END, STRAIGHT, CURVE, T_JUNCTION, CROSSROADS }

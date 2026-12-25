@@ -200,6 +200,13 @@ final class SeaView extends Pane
             return;
         }
 
+        if (!warm && frame.moon() > 0)
+        {
+            var moon = util.DayCycle.moon(lighting.seconds());
+            double center = channel * (0.32 + 0.36 * moon.progress());
+            Moonlight.draw(g, center, 0, 0, 1, ocean.getHeight() * 0.76,
+                    Math.min(115, channel * 0.39), frame.moon() * moon.visibility(), lighting.seconds());
+        }
         g.save();
         for (int side = 0; side < 2; side++)
         {

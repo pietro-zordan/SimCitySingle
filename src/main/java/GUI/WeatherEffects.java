@@ -22,9 +22,9 @@ final class WeatherEffects extends Pane
     private final BoltLayer manual = new BoltLayer();
     private int shade = -1;
     private MapViewport viewport;
-    private java.util.function.Consumer<Point2D> hit = point -> { };
+    private java.util.function.BiConsumer<Point2D, Boolean> hit = (point, ignite) -> { };
 
-    void onStrike(java.util.function.Consumer<Point2D> handler) { hit = handler; }
+    void onStrike(java.util.function.BiConsumer<Point2D, Boolean> handler) { hit = handler; }
     void follow(MapViewport viewport) { this.viewport = viewport; }
 
     WeatherEffects()
@@ -93,10 +93,10 @@ final class WeatherEffects extends Pane
             if (strike == null) return;
             if (strike != rendered || getWidth() != w || getHeight() != h)
             {
-                // Il comando manuale ha già acceso il bersaglio. Solo il temporale tira la probabilità.
-                if (this == lightning && rendered != strike && strike.canIgnite())
+                // Il comando manuale ha già gestito il bersaglio. Solo il temporale tenta l'accensione qui.
+                if (rendered != strike)
                 {
-                    hit.accept(localToScene(strike.x() * w, strike.y() * h));
+                    hit.accept(localToScene(strike.x() * w, strike.y() * h), this == lightning && strike.canIgnite());
                 }
                 rendered = strike;
                 setWidth(w);

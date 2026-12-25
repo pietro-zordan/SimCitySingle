@@ -43,6 +43,7 @@ final class SeaView extends Pane
     private int missedRevenue;
     private final Label losses = new Label();
     private long startTime;
+    private long lastFrame;
     private double seconds;
     private DayNightView lighting;
     private DayNightView.Lighting lastPalette;
@@ -63,7 +64,12 @@ final class SeaView extends Pane
                 setActive(false);
                 return;
             }
-            draw(seconds);
+            // Un canvas a pieno schermo non deve ridisegnarsi a 60/120 Hz.
+            if (lastFrame == 0 || now - lastFrame >= 30_000_000L)
+            {
+                lastFrame = now;
+                draw(seconds);
+            }
         }
     };
 
@@ -122,6 +128,7 @@ final class SeaView extends Pane
             jump.reset();
             seconds = 0;
             startTime = 0;
+            lastFrame = 0;
         }
         else setActive(true);
     }
@@ -144,6 +151,7 @@ final class SeaView extends Pane
             soundManager.startSea();
             seconds = 0;
             startTime = 0;
+            lastFrame = 0;
             requestLayout();
             timer.start();
         }
@@ -250,6 +258,7 @@ final class SeaView extends Pane
             if (harbor.canEat(prey)) attackPoint = prey.center();
             return;
         }
+        if (!harbor.readyForAttack()) return;
         biteDone = true;
         if (harbor.eat(prey, lighting.seconds()))
         {

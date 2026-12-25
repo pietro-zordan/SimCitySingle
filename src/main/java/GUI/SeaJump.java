@@ -86,6 +86,11 @@ final class SeaJump
 
     // Le distanze sono espresse nelle stesse coordinate del disegno (240 x 140).
     // Ridimensionare la finestra modifica la scala senza ricominciare il salto.
+    void draw(double seconds, double width, double height, Bounds coast)
+    {
+        draw(seconds, width, height, coast, null);
+    }
+
     void draw(double seconds, double width, double height, Bounds coast, Point2D prey)
     {
         int current = (int) (seconds / INTERVAL);

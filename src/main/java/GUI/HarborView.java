@@ -211,6 +211,8 @@ final class HarborView extends Pane
     }
 
     // Il mostro cerca solo portacontainer ancora in acqua, mai quelle già attraccate.
+    boolean readyForAttack() { return market != null && market.ready(); }
+
     Ship attackTarget(double w, double h)
     {
         if (market == null || !market.ready()) return null;

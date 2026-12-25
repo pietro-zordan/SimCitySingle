@@ -26,6 +26,7 @@ import javafx.geometry.Side;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.beans.binding.BooleanExpression;
@@ -431,6 +432,7 @@ public final class GameView implements GameObserver
                 // dei cinque turni riservati all'avvistamento.
                 eventAnimationView.stop();
             }
+            refreshScheduled.set(false);
             updateDisplayedState();
             // L'incontro si avvia solo avanzando al tick 510, non ricaricando
             // una partita già salvata su quel numero di tick.
@@ -465,6 +467,7 @@ public final class GameView implements GameObserver
         try
         {
             syncRain();
+            refreshScheduled.set(false);
             updateDisplayedState();
             showToast("Unable to advance tick: " + error.getMessage());
         }
@@ -760,6 +763,10 @@ public final class GameView implements GameObserver
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract));
         gameScene.addEventFilter(KeyEvent.ANY, event ->
+        {
+            if (tickInProgress) event.consume();
+        });
+        gameScene.addEventFilter(MouseEvent.ANY, event ->
         {
             if (tickInProgress) event.consume();
         });
@@ -1443,8 +1450,7 @@ public final class GameView implements GameObserver
                     @Override
                     public void run()
                     {
-                        refreshScheduled.set(false);
-                        updateDisplayedState();
+                        if (refreshScheduled.getAndSet(false)) updateDisplayedState();
                     }
                 }
         );
@@ -1612,6 +1618,7 @@ public final class GameView implements GameObserver
         sea.setActive(false);
         eventAnimationView.stop();
         gridView.getDayNight().stop();
+        soundManager.stopGameplaySounds();
         gridView.stop();
         invitationView.stop();
     }

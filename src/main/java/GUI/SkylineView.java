@@ -81,7 +81,8 @@ final class SkylineView extends Pane
         frame.update(grid, coast);
         drawSky(w, h);
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
-        harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
+        // In modalità mare il pontile appartiene a SeaView, che lo disegna con altre coordinate.
+        if (harbor.getParent() == this) harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
         drawPassages(w, h);
     }
 
@@ -89,7 +90,7 @@ final class SkylineView extends Pane
     {
         this.time = time;
         boats.move(time);
-        harbor.moveShip(time);
+        if (harbor.getParent() == this) harbor.moveShip(time);
     }
 
     record Orbit(double x, double y, double radius) { }

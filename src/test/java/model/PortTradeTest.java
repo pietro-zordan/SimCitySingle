@@ -105,4 +105,24 @@ class PortTradeTest
         assertTrue(loaded.deliverCargo(0, 1, ships.waiting()));
         assertEquals(101000, loaded.getBudget());
     }
+
+    @Test
+    void neighboringPortsCannotSellTheSameStock()
+    {
+        var grid = new Grid();
+        for (int col = 13; col <= 14; col++)
+        {
+            var port = new Port();
+            port.enqueue(new PortTrade.Order(Map.of(CLOTHING, 10, FURNITURE, 30)));
+            port.enqueue(new PortTrade.Order(Map.of(FURNITURE, 30)));
+            grid.restoreConstruction(port, 0, col);
+        }
+        var game = new Controller(grid, new StandardPolicy(), 100000, 480, 0);
+        game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 90L, FURNITURE, 50L), List.of()));
+        assertTrue(game.deliverCargo(0, 13, game.cargoAt(0, 13).first()));
+        assertFalse(game.deliverCargo(0, 14, game.cargoAt(0, 14).first()));
+        assertEquals(20, game.stockOf(FURNITURE));
+        assertEquals(80, game.stockOf(CLOTHING));
+        assertEquals(100500, game.getBudget());
+    }
 }

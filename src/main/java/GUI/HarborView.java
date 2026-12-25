@@ -84,7 +84,8 @@ final class HarborView extends Pane
 
     void updateCell(int row, int col, boolean port)
     {
-        int id = row * (int) Math.round(width / step) + col;
+        int columns = (int) Math.round(width / step);
+        int id = row * columns + col;
         if (port)
         {
             if (piers.containsKey(id)) return;
@@ -105,6 +106,22 @@ final class HarborView extends Pane
             });
             if (market != null) market.hide();
             if (piers.isEmpty()) reset(width, height, step);
+        }
+
+        // Calcola le distanze soltanto quando cambia la disposizione dei porti.
+        for (var entry : piers.entrySet())
+        {
+            Pier pier = entry.getValue();
+            int stride = pier.col == 0 || pier.col == columns - 1 ? columns : 1;
+            pier.nearby = false;
+            for (int i = 1; i <= 3; i++)
+            {
+                if (piers.containsKey(entry.getKey() - i * stride) || piers.containsKey(entry.getKey() + i * stride))
+                {
+                    pier.nearby = true;
+                    break;
+                }
+            }
         }
     }
 
@@ -141,6 +158,20 @@ final class HarborView extends Pane
             pier.dock = dock;
             pier.setVisible(dock != null && dock.unit > 0);
             if (!pier.isVisible()) continue;
+            // Tra moli ravvicinati la coda si dispone verso il largo.
+            pier.parallel = pier.nearby || dock.before(w, h) < 2.7 * dock.unit;
+            if (pier.parallel)
+            {
+                double space = switch (dock.side)
+                {
+                    case NORTH -> dock.y;
+                    case EAST -> w - dock.x;
+                    case SOUTH -> h - dock.y;
+                    case WEST -> dock.x;
+                };
+                double unit = Math.min(dock.unit * 0.64, space / 2);
+                pier.dock = new Berth(dock.side, dock.x, dock.y, unit);
+            }
             pier.paint(lights, snow);
             if (ready && !pier.loaded && market != null) restoreShips(pier, time);
         }
@@ -154,6 +185,7 @@ final class HarborView extends Pane
             if (!wake.isVisible()) getChildren().remove(fading.remove(i));
         }
 
+        for (Ship ship : ships) ship.pause(!ready || !ship.pier.isVisible(), time);
         if (ready)
         {
             advanceVisits(time);
@@ -164,10 +196,12 @@ final class HarborView extends Pane
             ship.setVisible(ship.pier.isVisible());
             if (resized || !ship.isVisible()) ship.trail.reset();
             if (!ship.isVisible()) continue;
-            Motion pose = ship.pose(w, h, time);
+            Motion pose = ship.pose(w, h, ship.pausedAt >= 0 ? ship.pausedAt : time);
             ship.moored = pose.moored;
-            if (ready && pose.moored && ship.order != null && !ship.paid)
+            if (ready && pose.moored && ship.order != null && !ship.paid && ship.lastAttempt != market.tick())
             {
+                // Il magazzino può rifornirsi solo al tick successivo.
+                ship.lastAttempt = market.tick();
                 ship.paid = market.deliver(ship.pier.row, ship.pier.col, ship.order);
                 if (ship.paid) ship.paidAt = time;
             }
@@ -202,7 +236,7 @@ final class HarborView extends Pane
                 if (!pier.isVisible() || pier.count != pass) continue;
                 if (pass == 1 && (pier.first == null || pier.first.order == null)) continue;
                 Order order = market == null ? null : market.approach(pier.row, pier.col);
-                if (order == null && pass == 1) continue;
+                if (order == null && (pass == 1 || ships.stream().anyMatch(ship -> ship.order == null))) continue;
                 // Esaurita la quota merci, una barca da diporto può visitare un molo libero.
                 int type = order != null ? 0 : 1 + 2 * (visit++ % 3);
                 launch(pier, time, order, type);
@@ -235,6 +269,7 @@ final class HarborView extends Pane
         while (iterator.hasNext())
         {
             Ship ship = iterator.next();
+            if (ship.pausedAt >= 0) continue;
             Pier pier = ship.pier;
             if (ship.advanceAt >= 0)
             {
@@ -270,6 +305,8 @@ final class HarborView extends Pane
         final BoatWake trail = new BoatWake();
         double started;
         private double advanceAt = -1;
+        private double pausedAt = -1;
+        private int lastAttempt = -1;
         boolean queued, departed, paid, moored;
         double paidAt = Double.NEGATIVE_INFINITY;
 
@@ -280,6 +317,18 @@ final class HarborView extends Pane
             this.type = type;
             started = time;
             setManaged(false);
+        }
+
+        // Zoom e animazioni bloccanti non consumano il tempo di sosta.
+        void pause(boolean paused, double time)
+        {
+            if (paused && pausedAt < 0) pausedAt = time;
+            if (!paused && pausedAt >= 0)
+            {
+                started += time - pausedAt;
+                if (advanceAt >= 0) advanceAt += time - pausedAt;
+                pausedAt = -1;
+            }
         }
 
         boolean overHull(Point2D scenePoint)
@@ -311,7 +360,13 @@ final class HarborView extends Pane
             if (!queued && advanceAt < 0) return motion(dock, w, h, time - started);
             Motion approach = motion(dock, w, h, Math.min(10, time - started));
             double t = queued ? 0 : Math.max(0, Math.min(1, (time - advanceAt) / 3));
-            double gap = 1.85 * dock.unit * (1 - t * t * (3 - 2 * t));
+            double remaining = 1 - t * t * (3 - 2 * t);
+            if (pier.parallel)
+            {
+                double offshore = Math.max(approach.offshore, (0.82 + 0.8 * remaining) * dock.unit);
+                return new Motion(approach.along, offshore, 0, approach.wake, false);
+            }
+            double gap = 1.85 * dock.unit * remaining;
             return new Motion(approach.along - gap, approach.offshore, approach.angle,
                     Math.max(approach.wake, t * (1 - t)), false);
         }
@@ -336,7 +391,7 @@ final class HarborView extends Pane
     {
         final int row, col;
         Berth dock;
-        boolean loaded;
+        boolean loaded, nearby, parallel;
         Ship first, waiting;
         int count;
         int lastLight = -1, lastSnow = -1;
@@ -406,7 +461,7 @@ final class HarborView extends Pane
     {
         for (Ship ship : ships)
         {
-            if (ship.isVisible()) positionShip(ship, ship.pier.dock, ship.pose(seaWidth, seaHeight, time));
+            if (ship.isVisible() && ship.pausedAt < 0) positionShip(ship, ship.pier.dock, ship.pose(seaWidth, seaHeight, time));
         }
     }
 

@@ -1,7 +1,14 @@
 package GUI;
 
 import javafx.geometry.BoundingBox;
+import model.Port;
+import model.PortTrade;
+import model.Product;
 import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+
+import static org.mockito.Mockito.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -50,5 +57,41 @@ class HarborViewTest
             assertTrue(HarborView.motion(dock, 1400, 900, 0).along() < -dock.before(1400, 900));
             assertTrue(previous > dock.after(1400, 900));
         }
+    }
+
+    @Test
+    void onlyTheDockedShipCanSellAndItRetriesOncePerTick()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        var first = new PortTrade.Order(Map.of(Product.CLOTHING, 10));
+        var waiting = new PortTrade.Order(Map.of(Product.FURNITURE, 30));
+        when(market.ready()).thenReturn(true);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));
+        when(market.approach(0, 7)).thenReturn(first, waiting);
+        when(market.deliver(0, 7, first)).thenReturn(false, true);
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        for (double t : new double[]{0, 5, 10, 11, 15})
+            harbor.draw(1400, 900, grid, grid, t, 0, 0);
+        verify(market, times(2)).approach(0, 7);
+        verify(market).deliver(0, 7, first);
+        verify(market, never()).deliver(0, 7, waiting);
+        when(market.tick()).thenReturn(1);
+        harbor.draw(1400, 900, grid, grid, 16, 0, 0);
+        verify(market, times(2)).deliver(0, 7, first);
+
+        // Se lo zoom nasconde il porto, il tempo di sosta non scade.
+        var cropped = new BoundingBox(430, 200, 619, 479);
+        harbor.draw(1400, 900, grid, cropped, 17, 0, 0);
+        harbor.draw(1400, 900, grid, cropped, 40, 0, 0);
+        harbor.draw(1400, 900, grid, grid, 47, 0, 0);
+        verify(market, never()).depart(0, 7, first);
+        harbor.draw(1400, 900, grid, grid, 49, 0, 0);
+        verify(market).depart(0, 7, first);
+        verify(market, never()).deliver(0, 7, waiting);
+        harbor.draw(1400, 900, grid, grid, 52, 0, 0);
+        verify(market).deliver(0, 7, waiting);
     }
 }

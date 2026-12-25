@@ -77,12 +77,16 @@ final class CargoView
     }
 
     boolean ready() { return canTrade.getAsBoolean(); }
+    int tick() { return controller.getCurrentTick(); }
     Port.Cargo cargoAt(int row, int column) { return controller.cargoAt(row, column); }
     PortTrade.Order approach(int row, int column) { return controller.approachPort(row, column); }
 
     boolean deliver(int row, int column, PortTrade.Order order)
     {
-        return controller.deliverCargo(row, column, order);
+        if (!controller.deliverCargo(row, column, order)) return false;
+        // La vendita modifica anche le scorte mostrate sulla nave in attesa.
+        shownTick = -1;
+        return true;
     }
 
     void depart(int row, int column, PortTrade.Order order)
@@ -163,9 +167,9 @@ final class CargoView
             card.autosize();
         }
         double x = cursor.getX() + 16;
-        double y = cursor.getY() + 18;
+        double y = cursor.getY() + 30;
         if (x + card.getWidth() > root.getWidth() - 6) x = cursor.getX() - card.getWidth() - 16;
-        if (y + card.getHeight() > root.getHeight() - 6) y = cursor.getY() - card.getHeight() - 18;
+        if (y + card.getHeight() > root.getHeight() - 6) y = cursor.getY() - card.getHeight() - 30;
         card.relocate(Math.max(6, x), Math.max(6, y));
     }
 }

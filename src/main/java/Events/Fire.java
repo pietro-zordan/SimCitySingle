@@ -28,7 +28,7 @@ public class Fire extends Event{
     // Celle che verranno bruciate durante il tick successivo
     private final Set<Cell> cellsToBurnNextTick = new LinkedHashSet<>();
 
-    // Celle già coinvolte nell'incendio
+    // Include anche le celle che hanno resistito, per non ripetere il tiro da più lati.
     private final Set<Cell> involvedCells = new HashSet<>();
 
     // Inizializza l'incendio e il valore necessario per il suo avvio casuale.
@@ -106,11 +106,10 @@ public class Fire extends Event{
 
     public void willItBurn(Cell cell)
     {
-        if (!isBurnable(cell) || involvedCells.contains(cell)) return;
+        if (!isBurnable(cell) || !involvedCells.add(cell)) return;
         if (random.nextInt(100) < spreadPercent())
         {
             queued.add(cell);
-            involvedCells.add(cell);
         }
     }
 

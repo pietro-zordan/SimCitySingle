@@ -54,6 +54,24 @@ class FireStationTest
     }
 
     @Test
+    void twoFireFrontsGiveTheSameBuildingOnlyOneRoll()
+    {
+        var grid = street();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        for (int col = 4; col <= 6; col++) grid.restoreConstruction(new Residential(), 4, col);
+        var fire = new Fire(new City(grid, new StandardPolicy()), grid);
+        var middle = grid.getCell(4, 5);
+        fire.igniteBuilding(grid.getCell(4, 4));
+        fire.igniteBuilding(grid.getCell(4, 6));
+        fire.restoreSpread(5, List.of());
+        assertTrue(fire.extinguish(grid.getCell(4, 4)));
+        assertTrue(fire.getInvolvedCells().contains(middle));
+        assertTrue(fire.extinguish(grid.getCell(4, 6)));
+        assertEquals(3, fire.getInvolvedCells().size());
+        assertTrue(fire.getQueuedCells().isEmpty());
+    }
+
+    @Test
     void closestReachableStationSavesTheBuildingEvenIfThePlayerSkipsTheAnimation()
     {
         for (boolean skip : new boolean[]{true, false})

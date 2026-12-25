@@ -59,6 +59,7 @@ public final class GameView implements GameObserver
     private final Runnable achievementSaveAction;
     private final String saveFilePath;
     private final GridView gridView;
+    private SeaView sea;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -427,6 +428,10 @@ public final class GameView implements GameObserver
             updateDisplayedState();
             // L'incontro si avvia solo avanzando al tick 510, non ricaricando
             // una partita già salvata su quel numero di tick.
+            if (controller.getCurrentTick() == 510 && controller.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
+            {
+                closeSea();
+            }
             ufoEncounterView.playIfNeeded();
         }
         finally
@@ -721,13 +726,13 @@ public final class GameView implements GameObserver
         background.follow(mapViewport);
         dayNight.effects().onStrike(point ->
         {
-            if (canHandleFire() && mapViewport.visibleIsland(background).contains(background.sceneToLocal(point)))
+            if (canInteract() && !sea.isVisible() && mapViewport.visibleIsland(background).contains(background.sceneToLocal(point)))
             {
                 gridView.lightningAt(point);
             }
         });
         dayNight.brigade().onArrival(target ->
-                canHandleFire() && controller.extinguish(target.row(), target.column()));
+                canInteract() && controller.extinguish(target.row(), target.column()));
         // Il volo passa davanti alla mappa e dietro ai pannelli. Non entra nel layout.
         centralContent.getChildren().addAll(background.flight(), dayNight.effects());
         leftPanel.setViewOrder(-1);
@@ -735,9 +740,13 @@ public final class GameView implements GameObserver
         rootWithToast.getChildren().add(0, background);
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());
+        sea = new SeaView(rootWithToast, mapViewport, nextTurnButton, soundManager);
+        sea.setLighting(dayNight);
         dayNight.start(soundManager);
-        Scene gameScene = new Scene(rootWithToast, 1400, 900);
+        Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         mapViewport.installKeyboardShortcuts(gameScene);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,
+                KeyCombination.SHIFT_DOWN), this::toggleSea);
         addWeatherShortcut(gameScene, KeyCode.N, dayNight, WeatherCycle.Type.SNOW);
         addWeatherShortcut(gameScene, KeyCode.P, dayNight, WeatherCycle.Type.RAIN);
         addWeatherShortcut(gameScene, KeyCode.T, dayNight, WeatherCycle.Type.STORM);
@@ -746,10 +755,27 @@ public final class GameView implements GameObserver
     }
 
     // Gli effetti non possono modificare il modello mentre il thread del tick lo aggiorna.
-    private boolean canHandleFire()
+    private boolean canInteract()
     {
         return !closed && !tickInProgress && !gameRoot.isDisabled() && !blockingAnimation()
                 && !controller.isGameOver() && !controller.isFreemasonryInvitationPending();
+    }
+
+    // La scena del mostro usa la stessa griglia e rimane aperta tra i tick normali.
+    private void toggleSea()
+    {
+        if (!canInteract() || tickGate.isBusy()) return;
+        if (sea.isVisible()) closeSea();
+        else sea.setActive(true);
+    }
+
+    // Ripristina la posizione della mappa prima che un evento calcoli le sue coordinate.
+    private void closeSea()
+    {
+        if (!sea.isVisible()) return;
+        sea.setActive(false);
+        scene.getRoot().applyCss();
+        scene.getRoot().layout();
     }
 
     private void addWeatherShortcut(Scene scene, KeyCode key, DayNightView dayNight, WeatherCycle.Type type)
@@ -757,7 +783,7 @@ public final class GameView implements GameObserver
         scene.getAccelerators().put(new KeyCodeCombination(key, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), () ->
         {
-            if (!closed && !tickInProgress && !blockingAnimation() && !gameRoot.isDisabled())
+            if (canInteract() && !sea.isVisible())
             {
                 dayNight.toggleWeather(type);
             }
@@ -1389,6 +1415,17 @@ public final class GameView implements GameObserver
 
         gridView.ensureGridSize();
 
+        if (sea.isVisible())
+        {
+            EventType event = controller.getActiveEventType();
+            boolean needsMap = event == EventType.MISSILE_ATTACK || event == EventType.EARTHQUAKE
+                    || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
+            if (SeaView.shouldClose(gameOver, controller.isFreemasonryInvitationPending(), needsMap || blockingAnimation()))
+            {
+                closeSea();
+            }
+        }
+
         if (gameOver)
         {
             eventAnimationView.stop();
@@ -1523,6 +1560,7 @@ public final class GameView implements GameObserver
         achievementNotificationView.stop();
         mailboxView.stop();
         ufoEncounterView.stop();
+        sea.setActive(false);
         eventAnimationView.stop();
         gridView.getDayNight().stop();
         gridView.stop();

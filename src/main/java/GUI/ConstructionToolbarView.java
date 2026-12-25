@@ -20,6 +20,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.ArcType;
 import model.ConstructionType;
 
 public final class ConstructionToolbarView
@@ -48,8 +50,6 @@ public final class ConstructionToolbarView
     private final Map<ConstructionType, Label> costLabels = new EnumMap<>(ConstructionType.class);
 
     private final Map<ConstructionType, Button> buttons = new EnumMap<>(ConstructionType.class);
-
-    private final Map<ConstructionType, Label> lockLabels = new EnumMap<>(ConstructionType.class);
 
     private final Map<ConstructionType, VBox> constructionBoxes = new EnumMap<>(ConstructionType.class);
 
@@ -210,20 +210,45 @@ public final class ConstructionToolbarView
         Label costLabel = new Label();
         costLabels.put(type, costLabel);
 
-        Label lockLabel = new Label("🔒");
-        lockLabel.setStyle("-fx-font-size: 22px;");
-        lockLabel.setMouseTransparent(true);
-        lockLabel.setVisible(false);
-
-        lockLabels.put(type, lockLabel);
-
-        StackPane buttonContainer = new StackPane(button, lockLabel);
+        Canvas lock = createLockIcon();
+        lock.visibleProperty().bind(button.disableProperty());
+        StackPane.setAlignment(lock, Pos.TOP_RIGHT);
+        StackPane buttonContainer = new StackPane(button, lock);
 
         VBox box = new VBox(2, buttonContainer, costLabel);
 
         box.setAlignment(Pos.CENTER);
 
         return box;
+    }
+
+    // Il lucchetto sporge nell'intervallo tra i pulsanti e lascia leggibile il nome.
+    private Canvas createLockIcon()
+    {
+        Canvas lock = new Canvas(20, 20);
+        lock.setMouseTransparent(true);
+        lock.setTranslateX(7);
+        lock.setTranslateY(-5);
+
+        var g = lock.getGraphicsContext2D();
+        Color navy = Color.web("#10233b");
+        Color gold = Color.web("#ffcf55");
+        g.setFill(gold);
+        g.fillOval(0, 0, 20, 20);
+        g.setFill(navy);
+        g.fillOval(1, 1, 18, 18);
+
+        g.setStroke(gold);
+        g.setLineWidth(2);
+        g.strokeArc(7, 4.5, 6, 7, 0, 180, ArcType.OPEN);
+        g.strokeLine(7, 8, 7, 10);
+        g.strokeLine(13, 8, 13, 10);
+        g.setFill(gold);
+        g.fillRoundRect(5, 9, 10, 7, 3, 3);
+        g.setFill(navy);
+        g.fillOval(8.75, 10.5, 2.5, 2.5);
+        g.fillRect(9.25, 12, 1.5, 2.5);
+        return lock;
     }
 
     // Restituisce il testo da mostrare sul pulsante della costruzione.
@@ -262,11 +287,7 @@ public final class ConstructionToolbarView
 
         for (ConstructionType type : TYPES)
         {
-            boolean locked = !controller.isConstructionUnlocked(type);
-
-            buttons.get(type).setDisable(locked);
-
-            lockLabels.get(type).setVisible(locked);
+            buttons.get(type).setDisable(!controller.isConstructionUnlocked(type));
         }
     }
 

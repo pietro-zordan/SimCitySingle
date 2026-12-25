@@ -409,6 +409,7 @@ public class SoundManager
     {
         setSnowIntensity(0);
         setRainIntensity(0);
+        thunder.stop();
         atSea = true;
         silenceAmbience();
         seaTheme.play();
@@ -455,7 +456,7 @@ public class SoundManager
     // Il tuono arriva dal lato della scarica. Le scariche lontane sono più basse e più deboli.
     public void playThunder(double strength, double balance)
     {
-        if (!atSea && rainIntensity > 0 && !eventAudible() && !thunder.isPlaying())
+        if (!atSea && !eventAudible() && !thunder.isPlaying())
         {
             thunder.play(0.68 * strength, balance, 0.86 + 0.20 * strength, 0, 0);
         }
@@ -624,6 +625,7 @@ public class SoundManager
     {
         setSnowIntensity(0);
         setRainIntensity(0);
+        thunder.stop();
         lastSeaTime = 0;
         daytime.reset();
         silenceAmbience();

@@ -27,8 +27,10 @@ final class Lightning
         random = new Random(strike.seed());
         unit = Math.min(w / 1400, h / 900);
         target = new Point2D(strike.x() * w, strike.y() * h);
-        double offset = (strike.x() > 0.5 ? -1 : 1) * random.nextDouble(0.055, 0.16);
-        source = new Point2D(target.getX() + offset * w, h * 0.064);
+        // Per le prime righe la scarica entra di sbieco dal bordo alto, sopra il bersaglio.
+        double nearTop = Math.max(0, 1 - strike.y() / 0.32);
+        double offset = (strike.x() > 0.5 ? -1 : 1) * (random.nextDouble(0.055, 0.16) + 0.21 * nearTop);
+        source = new Point2D(target.getX() + offset * w, h * 0.064 * (1 - nearTop));
         branch(source, target, 3.4 * unit, 0);
     }
 

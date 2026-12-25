@@ -24,6 +24,8 @@ final class WeatherCycle
     private double fogPeak;
     private Strike[] strikes = new Strike[0];
     private int nextThunder;
+    private Strike manual;
+    private boolean thunderPending;
     private boolean clearing;
     private double storm;
     private double fog;
@@ -59,6 +61,13 @@ final class WeatherCycle
 
     void suspend(double time)
     {
+        manual = null;
+        thunderPending = false;
+        clearWeather(time);
+    }
+
+    private void clearWeather(double time)
+    {
         if (type != Type.CLEAR)
         {
             previous = type;
@@ -90,7 +99,7 @@ final class WeatherCycle
             else shower.toggle(time);
             return;
         }
-        suspend(time);
+        clearWeather(time);
         start = time;
         type = requested;
         if (type == Type.SNOW) snowfall.toggle(time);
@@ -119,20 +128,20 @@ final class WeatherCycle
             rain = shower.update(time);
             if (type == Type.STORM) storm = rain.clouds();
             if (elapsed >= RainWeather.DURATION - RainWeather.DRYING) clearing = true;
-            if (rain == RainWeather.CLEAR) suspend(time);
+            if (rain == RainWeather.CLEAR) clearWeather(time);
         }
         else if (type == Type.SNOW)
         {
             snow = snowfall.update(time);
             if (elapsed >= SnowWeather.DURATION - SnowWeather.STOP_DURATION) clearing = true;
-            if (snow == SnowWeather.CLEAR) suspend(time);
+            if (snow == SnowWeather.CLEAR) clearWeather(time);
         }
         else if (type == Type.FOG)
         {
             if (elapsed >= 27) clearing = true;
             fog = smooth(elapsed / 7) * smooth((36 - elapsed) / 9);
             if (!Double.isNaN(fogStop)) fog = Math.min(fog, fogPeak * smooth(1 - (time - fogStop) / 5));
-            if (clearing && fog == 0) suspend(time);
+            if (clearing && fog == 0) clearWeather(time);
         }
     }
 
@@ -140,6 +149,20 @@ final class WeatherCycle
     {
         double x = Math.max(0, Math.min(1, value));
         return x * x * (3 - 2 * x);
+    }
+
+    // Una scarica singola non modifica la sequenza del temporale né la durata del meteo.
+    void strikeAt(double time, double x, double y)
+    {
+        if (manualFlash(time) != null) return;
+        manual = new Strike(random.nextLong(), time, x, y, random.nextDouble(300, 370));
+        thunderPending = true;
+    }
+
+    Strike manualFlash(double time)
+    {
+        if (manual == null || time < manual.time || time >= manual.time + 1.1) return null;
+        return manual;
     }
 
     Strike flash(double time)
@@ -156,6 +179,11 @@ final class WeatherCycle
     // Nessuna coda di tuoni arretrati quando si torna da una pausa.
     Strike thunder(double time)
     {
+        if (thunderPending && time >= manual.thunderTime())
+        {
+            thunderPending = false;
+            if (time - manual.thunderTime() < 0.5) return manual;
+        }
         while (!clearing && nextThunder < strikes.length && time >= strikes[nextThunder].thunderTime())
         {
             Strike strike = strikes[nextThunder++];

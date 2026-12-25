@@ -17,6 +17,7 @@ import controller.Controller;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
+import javafx.geometry.Bounds;
 import javafx.geometry.VPos;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
@@ -220,6 +221,26 @@ public final class GridView
     private CellPosition cellAt(MouseEvent event)
     {
         return cellAt(event.getSceneX(), event.getSceneY());
+    }
+
+    // Ogni centro visibile ha la stessa probabilità, anche dopo zoom e scorrimento.
+    Point2D randomVisibleCell(Bounds sceneBounds)
+    {
+        Bounds area = buildingsCanvas.sceneToLocal(sceneBounds);
+        List<Point2D> centers = new ArrayList<>();
+        for (int row = 0; row < controller.getNumberOfRows(); row++)
+        {
+            double y = cellY(row) + CELL_SIZE / 2.0;
+            if (y < area.getMinY() || y > area.getMaxY()) continue;
+            for (int column = 0; column < controller.getNumberOfColumns(); column++)
+            {
+                double x = cellX(column) + CELL_SIZE / 2.0;
+                if (area.contains(x, y)) centers.add(new Point2D(x, y));
+            }
+        }
+        if (centers.isEmpty()) return null;
+        int index = java.util.concurrent.ThreadLocalRandom.current().nextInt(centers.size());
+        return buildingsCanvas.localToScene(centers.get(index));
     }
 
     void lightningAt(Point2D scenePoint)

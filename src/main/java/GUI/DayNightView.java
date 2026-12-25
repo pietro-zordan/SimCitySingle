@@ -4,6 +4,7 @@ import audio.SoundManager;
 import util.DayCycle;
 import controller.Controller;
 import javafx.animation.AnimationTimer;
+import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.Pane;
@@ -153,6 +154,15 @@ final class DayNightView
     }
 
     WeatherEffects effects() { return effects; }
+
+    // Disegna subito il lampo, prima che un nuovo tick possa spostare la griglia.
+    void strikeAt(Point2D scenePoint)
+    {
+        if (!weatherAllowed() || controls.getWidth() <= 0 || controls.getHeight() <= 0) return;
+        Point2D local = controls.sceneToLocal(scenePoint);
+        weather.strikeAt(seconds, local.getX() / controls.getWidth(), local.getY() / controls.getHeight());
+        effects.draw(controls, seconds, weather, lighting.lights());
+    }
 
     void toggleWeather(WeatherCycle.Type type)
     {

@@ -747,6 +747,14 @@ public final class GameView implements GameObserver
         mapViewport.installKeyboardShortcuts(gameScene);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSea);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.L, KeyCombination.META_DOWN,
+                KeyCombination.SHIFT_DOWN), () ->
+        {
+            if (!canInteract() || sea.isVisible()) return;
+            var visible = background.localToScene(mapViewport.visibleIsland(background));
+            var target = gridView.randomVisibleCell(visible);
+            if (target != null) dayNight.strikeAt(target);
+        });
         addWeatherShortcut(gameScene, KeyCode.N, dayNight, WeatherCycle.Type.SNOW);
         addWeatherShortcut(gameScene, KeyCode.P, dayNight, WeatherCycle.Type.RAIN);
         addWeatherShortcut(gameScene, KeyCode.T, dayNight, WeatherCycle.Type.STORM);

@@ -18,8 +18,8 @@ final class WeatherEffects extends Pane
     private final Canvas fogBack = new Canvas();
     private final Canvas fogFront = new Canvas();
     private final Canvas clouds = new Canvas();
-    private final Canvas lightning = new Canvas();
-    private WeatherCycle.Strike rendered;
+    private final BoltLayer lightning = new BoltLayer();
+    private final BoltLayer manual = new BoltLayer();
     private int shade = -1;
     private java.util.function.Consumer<Point2D> hit = point -> { };
 
@@ -30,14 +30,16 @@ final class WeatherEffects extends Pane
         setManaged(false);
         setMouseTransparent(true);
         setVisible(false);
-        getChildren().addAll(fogBack, fogFront, clouds, lightning);
+        getChildren().addAll(fogBack, fogFront, clouds, lightning, manual);
     }
 
     void draw(Pane root, double time, WeatherCycle weather, double lights)
     {
         double mist = weather.fog();
         double storm = weather.storm();
-        setVisible(root != null && getParent() != null && (mist > 0 || storm > 0));
+        var strike = weather.flash(time);
+        var single = weather.manualFlash(time);
+        setVisible(root != null && getParent() != null && (mist > 0 || storm > 0 || strike != null || single != null));
         if (!isVisible()) return;
 
         Point2D origin = getParent().sceneToLocal(root.localToScene(0, 0));
@@ -69,22 +71,33 @@ final class WeatherEffects extends Pane
             clouds.setTranslateX(w * (0.15 * Math.sin(time * 0.11) - 0.16));
             clouds.setOpacity(0.91 * storm);
         }
-        WeatherCycle.Strike strike = weather.flash(time);
-        lightning.setVisible(strike != null);
-        if (strike == null) return;
-        if (strike != rendered || lightning.getWidth() != w || lightning.getHeight() != h)
+        lightning.draw(strike, time, w, h);
+        manual.draw(single, time, w, h);
+    }
+
+    // Un comando durante un temporale non sostituisce il fulmine naturale già in corso.
+    private final class BoltLayer extends Canvas
+    {
+        private WeatherCycle.Strike rendered;
+
+        void draw(WeatherCycle.Strike strike, double time, double w, double h)
         {
-            // Il tiro avviene una sola volta, anche se la finestra cambia dimensione durante il lampo.
-            if (rendered != strike && strike.canIgnite())
+            setVisible(strike != null);
+            if (strike == null) return;
+            if (strike != rendered || getWidth() != w || getHeight() != h)
             {
-                hit.accept(localToScene(strike.x() * w, strike.y() * h));
+                // Il ridimensionamento non deve provocare un secondo incendio.
+                if (rendered != strike && strike.canIgnite())
+                {
+                    hit.accept(localToScene(strike.x() * w, strike.y() * h));
+                }
+                rendered = strike;
+                setWidth(w);
+                setHeight(h);
+                new Lightning(strike, w, h).paint(getGraphicsContext2D(), w, h);
             }
-            rendered = strike;
-            lightning.setWidth(w);
-            lightning.setHeight(h);
-            new Lightning(strike, w, h).paint(lightning.getGraphicsContext2D(), w, h);
+            setOpacity(Lightning.brightness(time - strike.time()) * (0.67 + 0.33 * strike.strength()));
         }
-        lightning.setOpacity(Lightning.brightness(time - strike.time()) * (0.67 + 0.33 * strike.strength()));
     }
 
     // Due strati di nubi con il bordo inferiore chiaro e la parte alta in ombra.

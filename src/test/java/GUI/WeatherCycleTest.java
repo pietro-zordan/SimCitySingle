@@ -69,6 +69,42 @@ class WeatherCycleTest
     }
 
     @Test
+    void singleBoltWorksInClearWeatherWithOneDelayedThunder()
+    {
+        var cycle = new WeatherCycle(new Random(25));
+        cycle.strikeAt(1, 0.42, 0.27);
+        var strike = cycle.manualFlash(1);
+        assertEquals(0.42, strike.x());
+        assertEquals(0.27, strike.y());
+        assertEquals(CLEAR, cycle.type());
+        assertNull(cycle.thunder(1));
+        cycle.strikeAt(1.05, 0.51, 0.32);
+        assertSame(strike, cycle.manualFlash(1.05));
+        assertSame(strike, cycle.thunder(strike.thunderTime()));
+        assertNull(cycle.thunder(strike.thunderTime()));
+        assertNull(cycle.manualFlash(2.2));
+        cycle.strikeAt(3, 0.32, 0.46);
+        assertNotSame(strike, cycle.manualFlash(3));
+        cycle.suspend(3.1);
+        assertNull(cycle.manualFlash(3.2));
+        assertNull(cycle.thunder(4.1));
+    }
+
+    @Test
+    void shortcutPreservesStormAndItsOwnLightning()
+    {
+        var cycle = new WeatherCycle(new Random(10));
+        cycle.toggle(STORM, 0);
+        cycle.update(5.35);
+        var natural = cycle.flash(5.35);
+        assertNotNull(natural);
+        cycle.strikeAt(5.35, 0.4, 0.3);
+        assertNotNull(cycle.manualFlash(5.35));
+        assertSame(natural, cycle.flash(5.35));
+        assertEquals(STORM, cycle.type());
+    }
+
+    @Test
     void forcedSwitchClearsLightningAndSuspensionCancelsWeather()
     {
         var cycle = new WeatherCycle(new Random(4));

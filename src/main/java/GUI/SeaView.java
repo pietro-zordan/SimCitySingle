@@ -5,6 +5,8 @@ import java.util.Random;
 
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.control.Label;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
@@ -33,6 +35,13 @@ final class SeaView extends Pane
     private final SeaJump jump;
     private final SoundManager soundManager;
     private boolean automatic;
+    private HarborView.Ship prey;
+    private Point2D attackPoint;
+    private int attackCycle = -1;
+    private boolean biteDone;
+    private int eaten;
+    private int missedRevenue;
+    private final Label losses = new Label();
     private long startTime;
     private double seconds;
     private DayNightView lighting;
@@ -78,7 +87,11 @@ final class SeaView extends Pane
         next.translateYProperty().bind(javafx.beans.binding.Bindings.when(next.pressedProperty()).then(3).otherwise(0));
         next.disableProperty().bind(nextTurn.disabledProperty());
         next.setOnAction(event -> nextTurn.fire());
-        getChildren().addAll(ocean, island, next);
+        losses.setManaged(false);
+        losses.setMouseTransparent(true);
+        losses.setVisible(false);
+        losses.setStyle("-fx-background-color: #083453; -fx-background-radius: 12; -fx-text-fill: white; -fx-padding: 9 14; -fx-font-size: 13px;");
+        getChildren().addAll(ocean, island, next, losses);
     }
 
     // Il mare segue l'orologio della città senza scurire il mostro e il pulsante.
@@ -96,9 +109,21 @@ final class SeaView extends Pane
     // L'evento termina dopo tre salti. La scorciatoia manuale resta disponibile senza scadenza.
     void startEncounter()
     {
-        if (isVisible()) return;
         automatic = true;
-        setActive(true);
+        eaten = 0;
+        missedRevenue = 0;
+        losses.setVisible(false);
+        attackCycle = -1;
+        prey = null;
+        attackPoint = null;
+        biteDone = false;
+        if (isVisible())
+        {
+            jump.reset();
+            seconds = 0;
+            startTime = 0;
+        }
+        else setActive(true);
     }
 
     // Il passaggio da un tick al successivo non interrompe il volo.
@@ -125,6 +150,9 @@ final class SeaView extends Pane
         else
         {
             automatic = false;
+            prey = null;
+            attackPoint = null;
+            losses.setVisible(false);
             timer.stop();
             soundManager.stopSea();
             viewport.restoreFromSea(island);
@@ -152,6 +180,8 @@ final class SeaView extends Pane
         double buttonWidth = Math.min(148, w * 0.48);
         double buttonHeight = Math.min(46, h * 0.14);
         next.resizeRelocate((w - buttonWidth) / 2, h * 0.91 - buttonHeight / 2, buttonWidth, buttonHeight);
+        losses.autosize();
+        losses.relocate((w - losses.getWidth()) / 2, h * 0.04);
         draw(seconds);
     }
 
@@ -194,7 +224,43 @@ final class SeaView extends Pane
         g.strokeRect(coast.getMinX(), coast.getMinY(), coast.getWidth(), coast.getHeight());
         drawReflections(g, coast, time);
         if (lighting != null) lighting.drawSeaPorts(w, h, coast);
-        jump.draw(time, w, h, coast);
+        hunt(time, w, h);
+        jump.draw(time, w, h, coast, attackPoint);
+    }
+
+    // Un morso per salto dell'evento casuale. La scorciatoia manuale resta dimostrativa.
+    private void hunt(double time, double w, double h)
+    {
+        if (!automatic || lighting == null) return;
+        HarborView harbor = lighting.harbor();
+        int cycle = (int) (time / SeaJump.INTERVAL);
+        double phase = time - cycle * SeaJump.INTERVAL;
+        if (attackCycle != cycle)
+        {
+            attackCycle = cycle;
+            prey = null;
+            attackPoint = null;
+            biteDone = false;
+        }
+        if (biteDone) return;
+        if (phase < SeaJump.BITE_TIME)
+        {
+            if (!harbor.canEat(prey) && phase < 0.95)
+                prey = harbor.attackTarget(w, h);
+            if (harbor.canEat(prey)) attackPoint = prey.center();
+            return;
+        }
+        biteDone = true;
+        if (harbor.eat(prey, lighting.seconds()))
+        {
+            eaten++;
+            missedRevenue += prey.order.reward();
+            losses.setText("Portacontainer divorate: " + eaten + "  |  Ricavi potenziali persi: " + missedRevenue + " €");
+            losses.autosize();
+            losses.relocate((w - losses.getWidth()) / 2, h * 0.04);
+            losses.setVisible(true);
+        }
+        prey = null;
     }
 
     // Brevi riflessi caldi al tramonto e freddi durante la notte.

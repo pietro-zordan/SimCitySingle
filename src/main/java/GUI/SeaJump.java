@@ -2,6 +2,7 @@ package GUI;
 
 import audio.SoundManager;
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
@@ -11,6 +12,7 @@ import java.util.Random;
 final class SeaJump
 {
     static final double INTERVAL = 3.35;
+    static final double BITE_TIME = 0.46 + 1.94 * 0.55;
     private static final double TAKEOFF_TIME = 0.55;
     private static final int ROLL_INTERVAL = 15;
     private static final Color FOAM = Color.web("#f5ffff");
@@ -84,7 +86,7 @@ final class SeaJump
 
     // Le distanze sono espresse nelle stesse coordinate del disegno (240 x 140).
     // Ridimensionare la finestra modifica la scala senza ricominciare il salto.
-    void draw(double seconds, double width, double height, Bounds coast)
+    void draw(double seconds, double width, double height, Bounds coast, Point2D prey)
     {
         int current = (int) (seconds / INTERVAL);
         if (cycle != current)
@@ -122,6 +124,17 @@ final class SeaJump
             y = (bottom ? height : channel) - 30 * size;
             travel = 420;
             rise = 112 * heightFactor;
+        }
+
+        // Durante la caccia la traiettoria passa con il muso sopra la nave.
+        if (prey != null)
+        {
+            size = Math.max(0.10, Math.min(0.65, Math.min(width, height) / 1000));
+            travel = 220;
+            rise = 125;
+            direction = prey.getX() < width / 2 ? 1 : -1;
+            x = prey.getX() - direction * size * (0.05 * travel + 75);
+            y = prey.getY() - size * (132 - 4 * (rise + 132) * 0.55 * 0.45);
         }
 
         g.save();

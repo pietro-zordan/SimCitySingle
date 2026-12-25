@@ -766,6 +766,11 @@ public final class Controller
 
     public Port.Cargo cargoAt(int row, int column) { return simulation.cargoAt(row, column); }
 
+    public boolean cancelCargo(int row, int column, PortTrade.Order order)
+    {
+        return simulation.cancelCargo(row, column, order);
+    }
+
     public void leavePort(int row, int column, PortTrade.Order order)
     {
         simulation.leavePort(row, column, order);

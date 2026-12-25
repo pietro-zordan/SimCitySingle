@@ -210,6 +210,50 @@ final class HarborView extends Pane
         if (market != null) market.refresh(ships, time, ready);
     }
 
+    // Il mostro cerca solo portacontainer ancora in acqua, mai quelle già attraccate.
+    Ship attackTarget(double w, double h)
+    {
+        if (market == null || !market.ready()) return null;
+        for (Ship ship : ships)
+        {
+            if (!canEat(ship)) continue;
+            Point2D center = ship.center();
+            if (center.getX() > 0 && center.getX() < w && center.getY() > 0 && center.getY() < h)
+                return ship;
+        }
+        return null;
+    }
+
+    boolean canEat(Ship ship)
+    {
+        return ship != null && ships.contains(ship) && ship.isVisible() && ship.order != null
+                && !ship.moored && !ship.paid && !ship.departed;
+    }
+
+    // Rimuove insieme nave, ordine e scia, promuovendo l'eventuale nave in coda.
+    boolean eat(Ship ship, double time)
+    {
+        if (!canEat(ship) || market == null || !market.ready()) return false;
+        Pier pier = ship.pier;
+        if (pier.first != ship && pier.waiting != ship) return false;
+        if (!market.cancel(pier.row, pier.col, ship.order)) return false;
+        if (pier.first == ship)
+        {
+            pier.first = pier.waiting;
+            pier.waiting = null;
+            if (pier.first != null) pier.first.advance(time);
+        }
+        else
+        {
+            pier.waiting = null;
+        }
+        pier.count--;
+        ships.remove(ship);
+        getChildren().removeAll(ship, ship.trail);
+        market.hide();
+        return true;
+    }
+
     private void restoreShips(Pier pier, double time)
     {
         var cargo = market.cargoAt(pier.row, pier.col);
@@ -329,6 +373,11 @@ final class HarborView extends Pane
                 if (advanceAt >= 0) advanceAt += time - pausedAt;
                 pausedAt = -1;
             }
+        }
+
+        Point2D center()
+        {
+            return new Point2D(getLayoutX() + getWidth() / 2, getLayoutY() + getHeight() / 2);
         }
 
         boolean overHull(Point2D scenePoint)

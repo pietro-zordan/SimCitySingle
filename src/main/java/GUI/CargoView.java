@@ -89,6 +89,11 @@ final class CargoView
         return true;
     }
 
+    boolean cancel(int row, int column, PortTrade.Order order)
+    {
+        return ready() && controller.cancelCargo(row, column, order);
+    }
+
     void depart(int row, int column, PortTrade.Order order)
     {
         controller.leavePort(row, column, order);

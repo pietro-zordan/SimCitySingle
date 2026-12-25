@@ -127,6 +127,44 @@ class PortTradeTest
     }
 
     @Test
+    void eatenShipNeverPaysAndStillConsumesItsArrivalQuota()
+    {
+        var grid = new Grid();
+        grid.restoreConstruction(new Port(), 0, 1);
+        grid.restoreConstruction(new Port(), 0, 5);
+        var game = new Controller(grid, new StandardPolicy(), 100000, 420, 0);
+        game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 200L, FURNITURE, 200L, GROCERIES, 200L), List.of()));
+        var first = game.approachPort(0, 1);
+        var waiting = game.approachPort(0, 1);
+        assertNotNull(game.approachPort(0, 5));
+        assertTrue(game.cancelCargo(0, 1, first));
+        assertFalse(game.deliverCargo(0, 1, first));
+        assertSame(waiting, game.cargoAt(0, 1).first());
+        assertEquals(100000, game.getBudget());
+        assertEquals(200, game.stockOf(CLOTHING));
+        assertNull(game.approachPort(0, 1));
+        assertTrue(game.deliverCargo(0, 1, waiting));
+        assertFalse(game.cancelCargo(0, 1, waiting));
+        assertEquals(100000 + waiting.reward(), game.getBudget());
+    }
+
+    @Test
+    void cancellingWaitingShipPreservesPaidFirstShip()
+    {
+        var port = new Port();
+        var first = new PortTrade.Order(Map.of(CLOTHING, 30));
+        var waiting = new PortTrade.Order(Map.of(CLOTHING, 30));
+        port.enqueue(first);
+        port.enqueue(waiting);
+        port.markPaid();
+        assertTrue(port.cancelUnpaid(waiting));
+        assertSame(first, port.cargo().first());
+        assertTrue(port.cargo().paid());
+        assertNull(port.cargo().waiting());
+        assertFalse(port.cancelUnpaid(first));
+    }
+
+    @Test
     void rewardDependsOnTotalRegardlessOfMix()
     {
         checkPayment(Map.of(CLOTHING, 30), 500);

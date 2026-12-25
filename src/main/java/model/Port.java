@@ -29,6 +29,23 @@ public final class Port extends Construction
             cargo = new Cargo(cargo.waiting, null, false);
     }
 
+    // Una nave divorata prima della vendita libera il proprio posto senza incassare.
+    boolean cancelUnpaid(PortTrade.Order order)
+    {
+        if (order == null) return false;
+        if (order == cargo.first && !cargo.paid)
+        {
+            cargo = new Cargo(cargo.waiting, null, false);
+            return true;
+        }
+        if (order == cargo.waiting)
+        {
+            cargo = new Cargo(cargo.first, null, cargo.paid);
+            return true;
+        }
+        return false;
+    }
+
     public Port()
     {
         super(0, 0, -75_000);

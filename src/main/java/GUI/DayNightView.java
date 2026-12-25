@@ -79,6 +79,7 @@ final class DayNightView
     private long lastWeatherFrame;
     private long lastPulse;
     private double seconds;
+    private boolean atSea;
     private SoundManager soundManager;
 
     private final AnimationTimer timer = new AnimationTimer()
@@ -172,7 +173,7 @@ final class DayNightView
 
     private boolean weatherAllowed()
     {
-        return soundManager != null && controls.isVisible() && !blackout.isVisible();
+        return !atSea && soundManager != null && controls.isVisible() && !blackout.isVisible();
     }
 
     WeatherEffects effects() { return effects; }
@@ -332,7 +333,8 @@ final class DayNightView
     // Colori di sfondo e accenti cambiano insieme. Il testo resta ad alto contrasto.
     private void updatePalette()
     {
-        if (controls != null)
+        // I pannelli nascosti non devono cambiare le misure del viewport durante il salto.
+        if (controls != null && !atSea)
         {
             Color button = Color.web("#f5fbff").interpolate(lighting.accent(), 0.12 + lighting.lights() * 0.22);
             String style = "-city-panel: " + rgb(lighting.panel()) + "; -city-accent: " + rgb(lighting.accent())
@@ -355,14 +357,13 @@ final class DayNightView
     BoatTraffic boats() { return skyline.boats; }
     HarborView harbor() { return skyline.harbor; }
 
-    // Il pontile segue la griglia anche nella scena del mostro, con lo stesso orologio.
-    void drawSeaTraffic(double w, double h, javafx.geometry.Bounds coast, double cell)
+    void attachMonster(Canvas hunt, Canvas flight)
     {
-        skyline.boats.draw(w, h, coast, cell, seconds, lighting.lights(), snow.cover(), rain.clouds());
-        skyline.harbor.draw(w, h, coast, coast, seconds, lighting.lights(), 0);
+        skyline.attachMonster(hunt, flight);
     }
 
-    void restoreTraffic() { skyline.restoreTraffic(); }
+    void setAtSea(boolean active) { atSea = active; }
+
     Rectangle getShade() { return shade; }
     Canvas getLights() { return lights; }
     FireBrigadeView brigade() { return brigade; }

@@ -95,7 +95,7 @@ final class SeaHunt extends Canvas
         }
 
         double size = Math.min(1, Math.min(width / 1250, height / 850));
-        size = Math.min(size, (point.getY() + 8) / 118);
+        size = Math.min(size, (point.getY() + 8) / 92);
         setScaleX(direction * size);
         setScaleY(size);
         relocate(point.getX() - 210 - 60 * direction * size, point.getY() - 150);

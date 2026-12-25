@@ -757,8 +757,12 @@ public final class GameView implements GameObserver
         rootWithToast.getChildren().add(0, background);
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());
-        sea = new SeaView(rootWithToast, mapViewport, nextTurnButton, soundManager);
-        sea.setLighting(dayNight);
+        sea = new SeaView(dayNight, mapViewport, nextTurnButton, soundManager);
+        // I pannelli restano nel layout anche quando sono nascosti. La mappa non si sposta.
+        for (Pane panel : List.of(leftPanel, rightPanel, bottomPanel))
+        {
+            panel.visibleProperty().bind(sea.visibleProperty().not());
+        }
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract));
@@ -822,13 +826,10 @@ public final class GameView implements GameObserver
         else sea.setActive(true);
     }
 
-    // Ripristina la posizione della mappa prima che un evento calcoli le sue coordinate.
+    // La griglia resta sempre nello stesso viewport.
     private void closeSea()
     {
-        if (!sea.isVisible()) return;
         sea.setActive(false);
-        scene.getRoot().applyCss();
-        scene.getRoot().layout();
     }
 
     private void addWeatherShortcut(Scene scene, KeyCode key, DayNightView dayNight, WeatherCycle.Type type)

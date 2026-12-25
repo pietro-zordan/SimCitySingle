@@ -91,6 +91,9 @@ final class SeaJump
         if (cycle != current)
         {
             chooseJump(current);
+            // Se la griglia arriva quasi al bordo, usa un canale laterale più largo.
+            if (side == 0 && coast.getMinY() < 120) side = 2;
+            if (side == 1 && height - coast.getMaxY() < 120) side = 3;
         }
         double x;
         double y;

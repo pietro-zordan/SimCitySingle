@@ -52,9 +52,10 @@ final class SkylineView extends Pane
         getChildren().addAll(water, frame, disc, boats.trail, boats, harbor, passing);
     }
 
-    void restoreTraffic()
+    // Il mostro emerge dietro gli scafi, lasciando intatti il cielo e il pontile.
+    void attachMonster(Canvas hunt, Canvas flight)
     {
-        getChildren().addAll(getChildren().indexOf(passing), java.util.List.of(boats.trail, boats, harbor));
+        getChildren().addAll(getChildren().indexOf(boats.trail), java.util.List.of(hunt, flight));
     }
 
     Canvas flight() { return aircraft; }
@@ -78,7 +79,7 @@ final class SkylineView extends Pane
         this.rain = rain;
         double w = getWidth();
         double h = getHeight();
-        if (viewport == null || w <= 0 || h <= 0 || harbor.getParent() != this) return;
+        if (viewport == null || w <= 0 || h <= 0) return;
         Bounds grid = viewport.fullIsland(this);
         Bounds coast = viewport.visibleIsland(this, grid);
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;

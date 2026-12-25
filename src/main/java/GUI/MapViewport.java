@@ -51,7 +51,6 @@ public final class MapViewport
     private final Label zoomLabel = new Label();
     private final VBox view;
     private final HBox zoomControls;
-    private boolean fitAfterSea;
     private boolean expanded;
     private double zoom = 1.0;
     private Timeline zoomAnimation;
@@ -333,13 +332,6 @@ public final class MapViewport
     // Dopo un'espansione riduce dolcemente lo zoom fino a mostrare l'intera nuova griglia e centra la visuale.
     public void animateToFit()
     {
-        // Caricando una 30x30 durante la scena, lo zoomPane è vuoto fino al rientro.
-        if (mapContent.getParent() != zoomPane)
-        {
-            fitAfterSea = true;
-            return;
-        }
-
         if (!expanded)
         {
             expanded = true;
@@ -433,26 +425,6 @@ public final class MapViewport
     boolean isExpanded()
     {
         return expanded;
-    }
-
-    // Sposta la griglia e gli effetti insieme, mantenendo lo zoom normale al rientro.
-    void moveToSea(StackPane island)
-    {
-        zoomPane.getChildren().remove(mapContent);
-        viewportLayer.getChildren().remove(eventOverlay);
-        island.getChildren().addAll(mapContent, eventOverlay);
-    }
-
-    void restoreFromSea(StackPane island)
-    {
-        island.getChildren().removeAll(mapContent, eventOverlay);
-        zoomPane.getChildren().add(mapContent);
-        viewportLayer.getChildren().add(eventOverlay);
-        if (fitAfterSea)
-        {
-            fitAfterSea = false;
-            Platform.runLater(this::animateToFit);
-        }
     }
 
     // Include sia lo zoom della mappa sia il ridimensionamento dell'interfaccia.

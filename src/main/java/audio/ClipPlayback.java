@@ -1,146 +1,166 @@
 package audio;
 
-import javafx.scene.media.AudioClip;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.SourceDataLine;
+import javax.sound.sampled.UnsupportedAudioFileException;
+import java.io.IOException;
+import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-
-// Le operazioni native di AudioClip non devono mai bloccare il thread grafico.
-final class ClipPlayback
+// Un'unica uscita per musica ed effetti. Nessun comando audio nativo sul thread JavaFX.
+final class ClipPlayback implements AutoCloseable
 {
-    private enum Kind { PLAY, RESTART, STOP }
-    private record Command(Kind kind, Runnable action) { }
-    private final Map<AudioClip, Command> pending = new HashMap<>();
-    private final Set<AudioClip> scheduled = new HashSet<>();
-    private final Map<AudioClip, Long> active = new HashMap<>();
-    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(action ->
-    {
-        Thread thread = new Thread(action, "simcity-audio");
-        thread.setDaemon(true);
-        return thread;
-    });
-    private boolean closed;
+    static final int RATE = 44100;
+    private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 2, true, false);
+    private static final long BLOCK_NANOS = 10_000_000L;
+    private static final long RETRY_NANOS = 1_000_000_000L;
+    private final float[] stereo = new float[2 * RATE / 100]; // 10 ms
+    private final byte[] bytes = new byte[stereo.length * 2];
+    private final List<AudioTrack> tracks = new ArrayList<>();
+    private final Output output;
+    private final Thread worker = new Thread(this::stream, "simcity-audio");
+    private volatile boolean closed;
 
-    ClipPlayback()
+    interface Output
     {
-        worker.scheduleWithFixedDelay(this::refreshStatus, 100, 100, TimeUnit.MILLISECONDS);
+        SourceDataLine create() throws LineUnavailableException;
     }
 
-    void play(AudioClip clip) { request(clip, new Command(Kind.PLAY, clip::play)); }
-    void play(AudioClip clip, double volume) { request(clip, new Command(Kind.PLAY, () -> clip.play(volume))); }
-    void play(AudioClip clip, double volume, double balance, double rate, double pan, int priority)
-    {
-        request(clip, new Command(Kind.PLAY, () -> clip.play(volume, balance, rate, pan, priority)));
-    }
-    void stop(AudioClip clip) { request(clip, new Command(Kind.STOP, null)); }
-    void restart(AudioClip clip) { request(clip, new Command(Kind.RESTART, clip::play)); }
+    ClipPlayback() { this(() -> AudioSystem.getSourceDataLine(FORMAT)); }
 
-    // Al massimo un comando in attesa per suono, anche se arrivano centinaia di clic.
-    private synchronized void request(AudioClip clip, Command command)
+    ClipPlayback(Output output)
     {
-        if (closed) return;
-        pending.put(clip, command);
-        if (scheduled.add(clip)) worker.execute(() -> drain(clip));
+        this.output = output;
+        worker.setDaemon(true);
     }
 
-    // Lo stato letto da JavaFX è una fotografia, non una chiamata al motore audio.
-    synchronized boolean isPlaying(AudioClip clip)
+    // Tutte le tracce vengono registrate prima di avviare il mixer.
+    AudioTrack load(URL url)
     {
-        Command command = pending.get(clip);
-        if (command != null) return command.kind != Kind.STOP;
-        return active.containsKey(clip);
-    }
-
-    private void drain(AudioClip clip)
-    {
-        Command command;
-        synchronized (this)
+        try (var stream = AudioSystem.getAudioInputStream(url))
         {
-            command = pending.remove(clip);
+            AudioFormat format = stream.getFormat();
+            int channels = format.getChannels();
+            if (!AudioFormat.Encoding.PCM_SIGNED.equals(format.getEncoding()) || format.isBigEndian()
+                    || format.getSampleSizeInBits() != 16 || channels < 1 || channels > 2
+                    || format.getFrameSize() != channels * 2 || format.getSampleRate() <= 0)
+            {
+                throw new IllegalArgumentException("Expected 16-bit PCM WAV: " + url);
+            }
+            byte[] data = stream.readAllBytes();
+            if (data.length == 0) throw new IllegalArgumentException("Empty audio: " + url);
+            short[] samples = new short[data.length / 2];
+            ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
+            AudioTrack track = new AudioTrack(samples, channels, format.getSampleRate());
+            tracks.add(track);
+            return track;
         }
+        catch (IOException | UnsupportedAudioFileException error)
+        {
+            throw new IllegalStateException("Cannot load audio: " + url, error);
+        }
+    }
+
+    void start() { worker.start(); }
+
+    private void mix()
+    {
+        Arrays.fill(stereo, 0);
+        for (AudioTrack track : tracks) track.mix(stereo);
+        for (int i = 0; i < stereo.length; i++)
+        {
+            int value = Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(stereo[i])));
+            bytes[i * 2] = (byte) value;
+            bytes[i * 2 + 1] = (byte) (value >> 8);
+        }
+    }
+
+    // Se il dispositivo si scollega, il tempo dei suoni continua a scorrere.
+    // Alla riconnessione non si accumulano gli effetti dei tick passati.
+    private void stream()
+    {
+        SourceDataLine line = null;
+        long next = System.nanoTime();
+        long retry = next;
+        long lastWrite = next;
+        boolean reported = false;
         try
         {
-            if (command == null) return;
-            boolean playing = clip.isPlaying();
-            if (command.kind != Kind.PLAY && playing)
+            while (!closed)
             {
-                clip.stop();
-                playing = false;
+                long now = System.nanoTime();
+                if (now < next)
+                {
+                    LockSupport.parkNanos(next - now);
+                    continue;
+                }
+                try
+                {
+                    if (line == null && now >= retry)
+                    {
+                        line = output.create();
+                        line.open(FORMAT, bytes.length * 6);
+                        line.start();
+                        lastWrite = System.nanoTime();
+                        // Mantiene circa 30 ms di riserva per assorbire i ritardi del sistema.
+                        next = lastWrite - 2 * BLOCK_NANOS;
+                    }
+                    if (line != null && line.available() < bytes.length)
+                    {
+                        if (!line.isOpen() || now - lastWrite > RETRY_NANOS)
+                            throw new LineUnavailableException("Audio output stalled");
+                        LockSupport.parkNanos(2_000_000L);
+                        continue;
+                    }
+                    mix();
+                    if (line != null)
+                    {
+                        if (line.write(bytes, 0, bytes.length) != bytes.length)
+                            throw new LineUnavailableException("Audio output interrupted");
+                        lastWrite = System.nanoTime();
+                        reported = false;
+                    }
+                }
+                catch (LineUnavailableException | RuntimeException error)
+                {
+                    if (!closed && !reported)
+                    {
+                        System.getLogger(ClipPlayback.class.getName()).log(System.Logger.Level.WARNING,
+                                "Audio unavailable, retrying: " + error.getMessage());
+                        reported = true;
+                    }
+                    release(line);
+                    line = null;
+                    retry = System.nanoTime() + RETRY_NANOS;
+                }
+                next = Math.max(next + BLOCK_NANOS, System.nanoTime() - 2 * BLOCK_NANOS);
             }
-            if (command.kind == Kind.STOP)
-            {
-                synchronized (this) { active.remove(clip); }
-                return;
-            }
-
-            // Uno stop richiesto nel frattempo non deve essere seguito da un vecchio play.
-            synchronized (this)
-            {
-                if (closed || pending.containsKey(clip)) return;
-                active.put(clip, System.nanoTime() + 250_000_000L);
-            }
-            if (!playing) command.action.run();
-        }
-        catch (RuntimeException error)
-        {
-            synchronized (this) { active.remove(clip); }
-            System.err.println("Unable to play audio: " + error);
         }
         finally
         {
-            synchronized (this)
-            {
-                if (!closed && pending.containsKey(clip)) worker.execute(() -> drain(clip));
-                else scheduled.remove(clip);
-            }
+            release(line);
         }
     }
 
-    // Verifica soltanto le clip già avviate, a 10 Hz anziché a ogni fotogramma.
-    private void refreshStatus()
+    private static void release(SourceDataLine line)
     {
-        Map<AudioClip, Long> snapshot;
-        synchronized (this) { snapshot = new HashMap<>(active); }
-        long now = System.nanoTime();
-        for (var entry : snapshot.entrySet())
-        {
-            if (now < entry.getValue()) continue;
-            try
-            {
-                if (entry.getKey().isPlaying()) continue;
-            }
-            catch (RuntimeException error)
-            {
-                System.err.println("Unable to read audio status: " + error);
-            }
-            synchronized (this) { active.remove(entry.getKey()); }
-        }
+        if (line == null) return;
+        try { line.close(); }
+        catch (RuntimeException ignored) { /* Il dispositivo potrebbe essere già scollegato. */ }
     }
 
-    synchronized void close()
+    @Override
+    public void close()
     {
-        if (closed) return;
         closed = true;
-        pending.clear();
-        worker.execute(() ->
-        {
-            Set<AudioClip> sounds;
-            synchronized (this)
-            {
-                sounds = new HashSet<>(active.keySet());
-                active.clear();
-            }
-            for (AudioClip sound : sounds)
-            {
-                try { if (sound.isPlaying()) sound.stop(); }
-                catch (RuntimeException error) { System.err.println("Unable to stop audio: " + error); }
-            }
-        });
-        worker.shutdown();
+        LockSupport.unpark(worker);
+        for (AudioTrack track : tracks) track.stop();
     }
 }

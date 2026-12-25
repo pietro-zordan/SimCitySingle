@@ -1,9 +1,5 @@
 package audio;
 
-import javafx.scene.media.AudioClip;
-import javafx.scene.media.Media;
-import javafx.scene.media.MediaPlayer;
-import javafx.util.Duration;
 import java.net.URL;
 import java.util.EnumMap;
 import java.util.Random;
@@ -14,57 +10,57 @@ public class SoundManager
 {
 
     private final ClipPlayback clips = new ClipPlayback();
-    private final AudioClip homeSound;
-    private final AudioClip restartSound;
-    private final AudioClip newGameSound;
-    private final AudioClip achievementsMenuSound;
-    private final EnumMap<Ambience, MediaPlayer> ambience = new EnumMap<>(Ambience.class);
+    private final AudioTrack homeSound;
+    private final AudioTrack restartSound;
+    private final AudioTrack newGameSound;
+    private final AudioTrack achievementsMenuSound;
+    private final EnumMap<Ambience, AudioTrack> ambience = new EnumMap<>(Ambience.class);
     private final DaytimeSounds daytime = new DaytimeSounds(new Random());
-    private final EnumMap<Setting, MediaPlayer> dayPlayers = new EnumMap<>(Setting.class);
-    private final EnumMap<Cue, AudioClip> dayClips = new EnumMap<>(Cue.class);
-    private AudioClip currentCue;
-    private final MediaPlayer snowBells;
+    private final EnumMap<Setting, AudioTrack> dayPlayers = new EnumMap<>(Setting.class);
+    private final EnumMap<Cue, AudioTrack> dayClips = new EnumMap<>(Cue.class);
+    private AudioTrack currentCue;
+    private final AudioTrack snowBells;
     private double snowIntensity;
-    private final AudioClip thunder;
-    private final AudioClip wetTires;
-    private final MediaPlayer rainPlayer;
+    private final AudioTrack thunder;
+    private final AudioTrack wetTires;
+    private final AudioTrack rainPlayer;
     private double rainIntensity;
-    private final MediaPlayer seaTheme;
-    private final MediaPlayer monsterTheme;
-    private final AudioClip seaBreach;
-    private final AudioClip seaPlunge;
+    private final AudioTrack seaTheme;
+    private final AudioTrack monsterTheme;
+    private final AudioTrack seaBreach;
+    private final AudioTrack seaPlunge;
     private boolean atSea;
     private Ambience activeAmbience;
     private double lastSeaTime;
-    private final AudioClip achievementSound;
-    private final AudioClip tickAdvanceSound;
-    private final AudioClip blackoutSound;
-    private final AudioClip ufoPowerdownSound;
-    private final AudioClip ufoHowlSound;
-    private final AudioClip insuranceRebuildSound;
-    private final AudioClip demolitionSound;
-    private final AudioClip placementSound;
-    private final AudioClip gridExpansionSound;
-    private final AudioClip missileSound;
-    private final MediaPlayer fireSiren;
-    private final MediaPlayer fireHose;
-    private final MediaPlayer firePlayer;
-    private final MediaPlayer fireCracklePlayer;
-    private final AudioClip missileGridImpactSound;
-    private final AudioClip missileShieldImpactSound;
-    private final MediaPlayer tsunamiPlayer;
-    private final AudioClip nuclearExplosionSound;
-    private final AudioClip economicBoomSound;
-    private final AudioClip hackerAttackSound;
-    private final AudioClip energyCrisisSound;
-    private final AudioClip mailNotificationSound;
-    private final AudioClip parchmentSound;
-    private final AudioClip mailDockSound;
-    private final AudioClip saveGameSound;
-    private final AudioClip resumeGameSound;
-    private final AudioClip loadGameSound;
-    private final AudioClip earthquakeSound;
-    private final AudioClip defeatSound;
+    private final AudioTrack achievementSound;
+    private final AudioTrack tickAdvanceSound;
+    private final AudioTrack blackoutSound;
+    private final AudioTrack ufoPowerdownSound;
+    private final AudioTrack ufoHowlSound;
+    private final AudioTrack insuranceRebuildSound;
+    private final AudioTrack demolitionSound;
+    private final AudioTrack placementSound;
+    private final AudioTrack gridExpansionSound;
+    private final AudioTrack missileSound;
+    private final AudioTrack fireSiren;
+    private final AudioTrack fireHose;
+    private final AudioTrack firePlayer;
+    private final AudioTrack fireCracklePlayer;
+    private final AudioTrack missileGridImpactSound;
+    private final AudioTrack missileShieldImpactSound;
+    private final AudioTrack tsunamiPlayer;
+    private final AudioTrack nuclearExplosionSound;
+    private final AudioTrack economicBoomSound;
+    private final AudioTrack hackerAttackSound;
+    private final AudioTrack energyCrisisSound;
+    private final AudioTrack mailNotificationSound;
+    private final AudioTrack parchmentSound;
+    private final AudioTrack mailDockSound;
+    private final AudioTrack saveGameSound;
+    private final AudioTrack resumeGameSound;
+    private final AudioTrack loadGameSound;
+    private final AudioTrack earthquakeSound;
+    private final AudioTrack defeatSound;
 
 
     // Carica le risorse audio utilizzate durante la partita.
@@ -88,11 +84,11 @@ public class SoundManager
         thunder = loadClip("thunder.wav");
         wetTires = loadClip("wet_tires.wav");
         rainPlayer = loadLoop("city_rain.wav");
-        snowBells = loadPlayer("snow_bells.wav");
-        seaTheme = loadPlayer("sea_theme.wav");
-        seaTheme.setCycleCount(MediaPlayer.INDEFINITE);
+        snowBells = loadClip("snow_bells.wav");
+        seaTheme = loadClip("sea_theme.wav");
+        seaTheme.setLooping(true);
         seaTheme.setVolume(0.35);
-        monsterTheme = loadPlayer("sea_monster.wav");
+        monsterTheme = loadClip("sea_monster.wav");
         monsterTheme.setVolume(0.45);
         seaBreach = loadClip("sea_breach.wav");
         seaPlunge = loadClip("sea_plunge.wav");
@@ -109,7 +105,7 @@ public class SoundManager
         missileSound = loadClip("missile_flyby.wav");
         missileGridImpactSound = loadClip("missile_grid_impact.wav");
         missileShieldImpactSound = loadClip("missile_shield_impact.wav");
-        tsunamiPlayer = loadPlayer("tsunami_wave.wav");
+        tsunamiPlayer = loadClip("tsunami_wave.wav");
         nuclearExplosionSound = loadClip("nuclear_explosion.wav");
         economicBoomSound = loadClip("economic_boom.wav");
         hackerAttackSound = loadClip("hacker_intrusion.wav");
@@ -125,10 +121,10 @@ public class SoundManager
         defeatSound = loadClip("defeat.wav");
         fireSiren = loadLoop("fire_siren.wav");
         fireHose = loadLoop("fire_hose.wav");
-        firePlayer = loadPlayer("fire_roar.wav");
-        fireCracklePlayer = loadPlayer("fire.wav");
-        firePlayer.setCycleCount(MediaPlayer.INDEFINITE);
-        fireCracklePlayer.setCycleCount(MediaPlayer.INDEFINITE);
+        firePlayer = loadClip("fire_roar.wav");
+        fireCracklePlayer = loadClip("fire.wav");
+        firePlayer.setLooping(true);
+        fireCracklePlayer.setLooping(true);
 
         // Il crackle originale resta come secondo livello,
         // più basso, per rendere l'incendio più vivo.
@@ -145,38 +141,20 @@ public class SoundManager
         resumeGameSound.setVolume(0.75);
         loadGameSound.setVolume(0.78);
         defeatSound.setVolume(0.85);
+        clips.start();
     }
 
-    // Carica un breve effetto sonoro dalle risorse del gioco.
-    private AudioClip loadClip(String fileName)
+    private AudioTrack loadClip(String fileName)
     {
         URL url = getClass().getResource("/music-effects/" + fileName);
-
-        if (url == null)
-        {
-            throw new IllegalStateException("Sound not found: " + fileName);
-        }
-
-        return new AudioClip(url.toExternalForm());
+        if (url == null) throw new IllegalStateException("Sound not found: " + fileName);
+        return clips.load(url);
     }
 
-    // Carica un riproduttore per un effetto sonoro di maggiore durata.
-    private MediaPlayer loadPlayer(String fileName)
+    private AudioTrack loadLoop(String file)
     {
-        URL url = getClass().getResource("/music-effects/" + fileName);
-
-        if (url == null)
-        {
-            throw new IllegalStateException("Sound not found: " + fileName);
-        }
-
-        return new MediaPlayer(new Media(url.toExternalForm()));
-    }
-
-    private MediaPlayer loadLoop(String file)
-    {
-        MediaPlayer player = loadPlayer(file);
-        player.setCycleCount(MediaPlayer.INDEFINITE);
+        AudioTrack player = loadClip(file);
+        player.setLooping(true);
         player.setVolume(0);
         return player;
     }
@@ -184,56 +162,56 @@ public class SoundManager
     // Riproduce il suono dello sblocco di un obiettivo.
     public void playAchievementSound()
     {
-        clips.play(achievementSound);
+        achievementSound.play();
     }
 
     // Riproduce il suono dell'avanzamento del tick senza sovrapporne copie.
     public void playTickAdvanceSound()
     {
-        clips.play(tickAdvanceSound);
+        tickAdvanceSound.restart();
     }
 
     // Riavvia il suono del blackout.
     public void playBlackoutSound()
     {
-        clips.restart(blackoutSound);
+        blackoutSound.restart();
     }
 
     /** Accompagna il graduale spegnimento della schermata dell'avvistamento. */
     public void playUfoPowerdownSound()
     {
-        clips.restart(ufoPowerdownSound);
+        ufoPowerdownSound.restart();
     }
 
     /** Avvia l'ululato dell'UFO insieme al suo movimento sulla griglia. */
     public void playUfoHowlSound()
     {
-        clips.restart(ufoHowlSound);
+        ufoHowlSound.restart();
     }
 
     /** Interrompe i due suoni se la partita termina durante la scena. */
     public void stopUfoEncounterSounds()
     {
-        clips.stop(ufoPowerdownSound);
-        clips.stop(ufoHowlSound);
+        ufoPowerdownSound.stop();
+        ufoHowlSound.stop();
     }
 
     // Riproduce il suono della ricostruzione assicurativa.
     public void playInsuranceRebuildSound()
     {
-        clips.play(insuranceRebuildSound);
+        insuranceRebuildSound.play();
     }
 
     // Riproduce il suono della demolizione.
     public void playDemolitionSound()
     {
-        clips.play(demolitionSound);
+        demolitionSound.play();
     }
 
     // Riproduce il suono del piazzamento.
     public void playPlacementSound()
     {
-        clips.play(placementSound);
+        placementSound.play();
     }
 
     // Riproduce il suono dell'espansione senza sovrapporlo a quello del piazzamento.
@@ -241,20 +219,20 @@ public class SoundManager
     {
         // Evita che il normale suono di piazzamento si sovrapponga
         // al cue speciale dell'espansione.
-        clips.stop(placementSound);
-        clips.play(gridExpansionSound);
+        placementSound.stop();
+        gridExpansionSound.play();
     }
 
     // Riproduce il suono del missile in volo.
     public void playMissileSound()
     {
-        clips.play(missileSound);
+        missileSound.play();
     }
 
     // La sirena sfuma all'arrivo. L'acqua segue i getti disegnati sulla griglia.
     public void setFireBrigade(double siren, boolean water)
     {
-        if ((siren > 0 || water) && (atSea || clips.isPlaying(nuclearExplosionSound)))
+        if ((siren > 0 || water) && (atSea || nuclearExplosionSound.isPlaying()))
         {
             siren = 0;
             water = false;
@@ -264,7 +242,7 @@ public class SoundManager
     }
 
     // Aggiorna il volume senza riavviare la traccia a ogni fotogramma.
-    private void setLoopVolume(MediaPlayer player, double volume)
+    private void setLoopVolume(AudioTrack player, double volume)
     {
         volume = quantizeVolume(volume);
         double previous = player.getVolume();
@@ -280,7 +258,7 @@ public class SoundManager
         return Math.round(volume * 100) / 100.0;
     }
 
-    private static void changeVolume(MediaPlayer player, double volume)
+    private static void changeVolume(AudioTrack player, double volume)
     {
         double rounded = quantizeVolume(volume);
         if (player.getVolume() != rounded) player.setVolume(rounded);
@@ -307,31 +285,26 @@ public class SoundManager
     // Riproduce il suono dell'impatto del missile sulla griglia.
     public void playMissileGridImpactSound()
     {
-        clips.play(missileGridImpactSound);
+        missileGridImpactSound.play();
     }
 
     // Riproduce il suono dell'impatto contro lo scudo.
     public void playMissileShieldImpactSound()
     {
-        clips.play(missileShieldImpactSound);
+        missileShieldImpactSound.play();
     }
 
     // Avvia il suono dello tsunami dall'inizio.
     public void playTsunamiSound()
     {
-        // Riporta esplicitamente il player all'inizio: in questo modo
-        // anche due tsunami ravvicinati fanno partire entrambi il suono.
-        tsunamiPlayer.stop();
-        tsunamiPlayer.seek(Duration.ZERO);
         tsunamiPlayer.setVolume(1.0);
-        tsunamiPlayer.play();
+        tsunamiPlayer.restart();
     }
 
     // Interrompe il suono dello tsunami e riporta il riproduttore all'inizio.
     public void stopTsunamiSound()
     {
         tsunamiPlayer.stop();
-        tsunamiPlayer.seek(Duration.ZERO);
     }
 
     // Riproduce il boato nucleare interrompendo l'eventuale suono dell'impatto.
@@ -339,15 +312,14 @@ public class SoundManager
     {
         // Se la causa è un missile, il boato nucleare deve dominare
         // l'eventuale coda del normale suono di impatto.
-        clips.stop(missileGridImpactSound);
-        clips.stop(blackoutSound);
-        clips.restart(nuclearExplosionSound);
+        missileGridImpactSound.stop();
+        blackoutSound.stop();
+        nuclearExplosionSound.restart();
     }
 
     // Abbassa temporaneamente il volume degli eventi prolungati durante un'esplosione nucleare.
     public void duckLongEventSoundsForNuclearExplosion()
     {
-        // MediaPlayer applica il volume anche alla riproduzione già in corso.
         tsunamiPlayer.setVolume(0.24);
         firePlayer.setVolume(0.24);
         fireCracklePlayer.setVolume(0.14);
@@ -364,75 +336,75 @@ public class SoundManager
     // Riproduce il suono del boom economico.
     public void playEconomicBoomSound()
     {
-        clips.play(economicBoomSound);
+        economicBoomSound.play();
     }
 
     // Riproduce il suono dell'attacco hacker.
     public void playHackerAttackSound()
     {
-        clips.play(hackerAttackSound);
+        hackerAttackSound.play();
     }
 
     // Riproduce il suono della crisi energetica.
     public void playEnergyCrisisSound()
     {
-        clips.play(energyCrisisSound);
+        energyCrisisSound.play();
     }
 
     // Riproduce un breve campanello quando arriva una nuova lettera.
     public void playMailNotificationSound()
     {
-        clips.play(mailNotificationSound);
+        mailNotificationSound.play();
     }
 
     // La pergamena si srotola in un secondo, insieme all'apertura dell'invito.
     public void playParchmentSound()
     {
-        clips.play(parchmentSound, 0.70);
+        parchmentSound.play(0.70);
     }
 
     // Accompagna la casella mentre si richiude nell'angolo.
     public void playMailDockSound()
     {
-        clips.play(mailDockSound);
+        mailDockSound.play();
     }
 
     // Simula lo scatto di una fotocamera quando il salvataggio termina correttamente.
     public void playSaveGameSound()
     {
-        clips.play(saveGameSound);
+        saveGameSound.play();
     }
 
     // Accompagna il ritorno alla partita in corso dal menu.
     public void playResumeGameSound()
     {
-        clips.play(resumeGameSound);
+        resumeGameSound.play();
     }
 
     // Segnala il clic per caricare la partita salvata.
     public void playLoadGameSound()
     {
-        clips.play(loadGameSound);
+        loadGameSound.play();
     }
 
     public void playHomeSound()
     {
-        clips.play(homeSound, 0.60);
+        homeSound.play(0.60);
     }
 
     public void playRestartSound()
     {
-        clips.play(restartSound, 0.72);
+        restartSound.play(0.72);
     }
 
     public void playNewGameSound()
     {
-        clips.play(newGameSound, 0.55);
+        newGameSound.play(0.55);
     }
 
     public void playAchievementsMenuSound()
     {
-        clips.play(achievementsMenuSound, 0.55);
+        achievementsMenuSound.play(0.55);
     }
 
     // L'orologio del cielo continua anche mentre la musica del mare ha la precedenza.
@@ -447,7 +419,7 @@ public class SoundManager
         }
         setSnowIntensity(0);
         setRainIntensity(0);
-        clips.stop(thunder);
+        thunder.stop();
         atSea = true;
         setFireBrigade(0, false);
         silenceAmbience();
@@ -460,19 +432,19 @@ public class SoundManager
         atSea = false;
         seaTheme.stop();
         monsterTheme.stop();
-        clips.stop(seaBreach);
-        clips.stop(seaPlunge);
+        seaBreach.stop();
+        seaPlunge.stop();
         // La traccia corretta riparte dal prossimo aggiornamento dell'orologio.
     }
 
     public void playSeaBreach()
     {
-        clips.play(seaBreach, 0.64);
+        seaBreach.play(0.64);
     }
 
     public void playSeaPlunge(boolean acrobatic)
     {
-        clips.play(seaPlunge, acrobatic ? 0.62 : 0.48);
+        seaPlunge.play(acrobatic ? 0.62 : 0.48);
     }
 
     // I campanelli sfumano con i fiocchi mentre il sottofondo della giornata si attenua.
@@ -497,9 +469,9 @@ public class SoundManager
     // Il tuono arriva dal lato della scarica. Le scariche lontane sono più basse e più deboli.
     public void playThunder(double strength, double balance)
     {
-        if (!atSea && !eventAudible() && !clips.isPlaying(thunder))
+        if (!atSea && !eventAudible() && !thunder.isPlaying())
         {
-            clips.play(thunder, 0.68 * strength, balance, 0.86 + 0.20 * strength, 0, 0);
+            thunder.play(0.68 * strength, balance, 0.86 + 0.20 * strength);
         }
     }
 
@@ -513,8 +485,8 @@ public class SoundManager
         changeVolume(rainPlayer, intensity * 0.26);
         if (intensity == 0)
         {
-            clips.stop(thunder);
-            clips.stop(wetTires);
+            thunder.stop();
+            wetTires.stop();
             rainPlayer.stop();
         }
         else if (rainIntensity == 0)
@@ -527,9 +499,9 @@ public class SoundManager
     // Un passaggio discreto, solo con pioggia e senza coprire altri effetti.
     public void playWetTires(double balance)
     {
-        if (!atSea && rainIntensity > 0.5 && !eventAudible() && !clips.isPlaying(wetTires))
+        if (!atSea && rainIntensity > 0.5 && !eventAudible() && !wetTires.isPlaying())
         {
-            clips.play(wetTires, 0.22 * rainIntensity, balance, 1, 0, 0);
+            wetTires.play(0.22 * rainIntensity, balance, 1);
         }
     }
 
@@ -542,17 +514,17 @@ public class SoundManager
     private boolean eventAudible()
     {
         return fireSiren.getVolume() > 0 || fireHose.getVolume() > 0
-                || firePlayer.getStatus() == MediaPlayer.Status.PLAYING
-                || fireCracklePlayer.getStatus() == MediaPlayer.Status.PLAYING
-                || tsunamiPlayer.getStatus() == MediaPlayer.Status.PLAYING
-                || clips.isPlaying(earthquakeSound) || clips.isPlaying(nuclearExplosionSound)
-                || clips.isPlaying(missileSound) || clips.isPlaying(missileGridImpactSound)
-                || clips.isPlaying(missileShieldImpactSound) || clips.isPlaying(energyCrisisSound)
-                || clips.isPlaying(economicBoomSound) || clips.isPlaying(hackerAttackSound)
-                || clips.isPlaying(blackoutSound) || clips.isPlaying(ufoPowerdownSound) || clips.isPlaying(ufoHowlSound)
-                || clips.isPlaying(insuranceRebuildSound) || clips.isPlaying(gridExpansionSound)
-                || clips.isPlaying(achievementSound) || clips.isPlaying(mailNotificationSound)
-                || clips.isPlaying(parchmentSound) || clips.isPlaying(saveGameSound);
+                || firePlayer.isPlaying()
+                || fireCracklePlayer.isPlaying()
+                || tsunamiPlayer.isPlaying()
+                || earthquakeSound.isPlaying() || nuclearExplosionSound.isPlaying()
+                || missileSound.isPlaying() || missileGridImpactSound.isPlaying()
+                || missileShieldImpactSound.isPlaying() || energyCrisisSound.isPlaying()
+                || economicBoomSound.isPlaying() || hackerAttackSound.isPlaying()
+                || blackoutSound.isPlaying() || ufoPowerdownSound.isPlaying() || ufoHowlSound.isPlaying()
+                || insuranceRebuildSound.isPlaying() || gridExpansionSound.isPlaying()
+                || achievementSound.isPlaying() || mailNotificationSound.isPlaying()
+                || parchmentSound.isPlaying() || saveGameSound.isPlaying();
     }
 
     // Un dettaglio alla volta. Il fondo si abbassa per lasciarlo distinguere.
@@ -569,7 +541,7 @@ public class SoundManager
             stopDayCue();
             daytime.pause(seconds);
         }
-        if (currentCue != null && !clips.isPlaying(currentCue))
+        if (currentCue != null && !currentCue.isPlaying())
         {
             currentCue = null;
         }
@@ -579,7 +551,7 @@ public class SoundManager
             if (cue != null)
             {
                 currentCue = dayClips.get(cue);
-                clips.play(currentCue, cue.volume);
+                currentCue.play(cue.volume);
             }
         }
         double gain = daytime.backgroundGain(seconds);
@@ -590,7 +562,7 @@ public class SoundManager
     {
         if (currentCue != null)
         {
-            clips.stop(currentCue);
+            currentCue.stop();
             currentCue = null;
         }
     }
@@ -618,7 +590,7 @@ public class SoundManager
         }
 
         // Ferma prima la vecchia traccia, anche se il timer ha saltato un fotogramma.
-        MediaPlayer player = ambience.get(selected);
+        AudioTrack player = ambience.get(selected);
         if (selected == Ambience.DAY)
         {
             player = dayPlayers.get(daytime.select(seconds, period));
@@ -642,7 +614,6 @@ public class SoundManager
             double intro = Math.max(0, Math.min(1, (seconds - lastSeaTime) / 0.8));
             double volume = intro * selected.volume * gain * (1 - 0.8 * Math.max(snowIntensity, rainIntensity));
             changeVolume(player, volume);
-            // play() è asincrono: richiedilo una sola volta per cambio di fase.
             if (changed)
             {
                 player.play();
@@ -655,7 +626,7 @@ public class SoundManager
         stopDayCue();
         if (activeAmbience != null)
         {
-            MediaPlayer player = ambience.get(activeAmbience);
+            AudioTrack player = ambience.get(activeAmbience);
             player.setVolume(0);
             player.stop();
         }
@@ -667,7 +638,7 @@ public class SoundManager
         setFireBrigade(0, false);
         setSnowIntensity(0);
         setRainIntensity(0);
-        clips.stop(thunder);
+        thunder.stop();
         lastSeaTime = 0;
         daytime.reset();
         silenceAmbience();
@@ -675,74 +646,61 @@ public class SoundManager
 
     public void disposeAmbience()
     {
-        clips.stop(thunder);
-        firePlayer.dispose();
-        fireCracklePlayer.dispose();
-        tsunamiPlayer.dispose();
-        fireSiren.dispose();
-        fireHose.dispose();
-        rainPlayer.dispose();
-        snowBells.dispose();
-        seaTheme.dispose();
-        monsterTheme.dispose();
-        stopDayCue();
-        ambience.remove(Ambience.DAY);
-        dayPlayers.values().forEach(MediaPlayer::dispose);
-        ambience.values().forEach(MediaPlayer::dispose);
         clips.close();
     }
 
     // Interrompe gli effetti sonori della partita.
     public void stopGameplaySounds()
     {
-        clips.stop(achievementSound);
-        clips.stop(tickAdvanceSound);
-        clips.stop(blackoutSound);
+        if (atSea) stopSea();
+        achievementSound.stop();
+        tickAdvanceSound.stop();
+        blackoutSound.stop();
         stopUfoEncounterSounds();
-        clips.stop(insuranceRebuildSound);
-        clips.stop(demolitionSound);
-        clips.stop(placementSound);
-        clips.stop(gridExpansionSound);
-        clips.stop(missileSound);
+        insuranceRebuildSound.stop();
+        demolitionSound.stop();
+        placementSound.stop();
+        gridExpansionSound.stop();
+        missileSound.stop();
         stopFireSound();
-        clips.stop(missileGridImpactSound);
-        clips.stop(missileShieldImpactSound);
+        missileGridImpactSound.stop();
+        missileShieldImpactSound.stop();
         tsunamiPlayer.stop();
-        clips.stop(nuclearExplosionSound);
-        clips.stop(economicBoomSound);
-        clips.stop(hackerAttackSound);
-        clips.stop(energyCrisisSound);
-        clips.stop(mailNotificationSound);
-        clips.stop(parchmentSound);
-        clips.stop(mailDockSound);
-        clips.stop(saveGameSound);
-        clips.stop(resumeGameSound);
-        clips.stop(loadGameSound);
+        nuclearExplosionSound.stop();
+        economicBoomSound.stop();
+        hackerAttackSound.stop();
+        energyCrisisSound.stop();
+        mailNotificationSound.stop();
+        parchmentSound.stop();
+        mailDockSound.stop();
+        saveGameSound.stop();
+        resumeGameSound.stop();
+        loadGameSound.stop();
         stopEarthquakeSound();
     }
 
     // Riavvia il suono del terremoto.
     public void playEarthquakeSound()
     {
-        clips.restart(earthquakeSound);
+        earthquakeSound.restart();
     }
 
     // Interrompe il suono del terremoto.
     public void stopEarthquakeSound()
     {
-        clips.stop(earthquakeSound);
+        earthquakeSound.stop();
     }
 
     // Accompagna la comparsa della schermata di sconfitta.
     public void playDefeatSound()
     {
-        clips.play(defeatSound);
+        defeatSound.play();
     }
 
     // Ferma la coda del suono se il giocatore esce o ricomincia subito.
     public void stopDefeatSound()
     {
-        clips.stop(defeatSound);
+        defeatSound.stop();
     }
 
     // Controlla che l'indirizzo della risorsa audio sia valido.

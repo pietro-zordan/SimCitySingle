@@ -101,12 +101,17 @@ final class DayNightView
                 cityLife.setVisible(weatherAllowed() && lights.isVisible());
                 if (cityLife.isVisible())
                 {
-                    brigade.draw(seconds);
+                    var rescue = brigade.draw(seconds);
+                    soundManager.setFireBrigade(rescue.siren(), rescue.water());
                     double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover());
                     if (Double.isFinite(balance))
                     {
                         soundManager.playWetTires(balance);
                     }
+                }
+                else if (soundManager != null)
+                {
+                    soundManager.setFireBrigade(0, false);
                 }
                 if (snow.flakes() > 0)
                 {

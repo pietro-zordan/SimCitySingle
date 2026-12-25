@@ -85,4 +85,32 @@ class FireEngineTest
         engine.update(game, null, false, 1.6);
         assertEquals(onWayHome, engine.distance(1.6));
     }
+
+    @Test
+    void sirenAndHoseFollowTheAnimationAndStaySilentWhileWaitingAndReturning()
+    {
+        var game = city();
+        var brigade = new FireBrigadeView();
+        brigade.reset(619, 619, 31);
+        brigade.onArrival(p -> game.extinguish(p.row(), p.column()));
+        brigade.dispatch(game, 0);
+
+        // Cinque celle di viaggio, poi 0,65 secondi per preparare le manichette.
+        assertEquals(new FireBrigadeView.Sound(1, false), brigade.draw(1));
+        assertEquals(FireBrigadeView.SILENT, brigade.draw(2.3));
+        assertEquals(new FireBrigadeView.Sound(0, true), brigade.draw(3));
+        assertEquals(FireBrigadeView.SILENT, brigade.draw(6));
+        brigade.dispatch(game, 6);
+        assertEquals(FireBrigadeView.SILENT, brigade.draw(90));
+
+        game.updateOfOneTick();
+        brigade.dispatch(game, 90);
+        assertEquals(new FireBrigadeView.Sound(0, true), brigade.draw(92));
+        assertEquals(FireBrigadeView.SILENT, brigade.draw(95));
+        brigade.dispatch(game, 95);
+        assertEquals(FireBrigadeView.SILENT, brigade.draw(96));
+        assertTrue(brigade.isVisible());
+        assertEquals(FireBrigadeView.SILENT, brigade.draw(100));
+        assertFalse(brigade.isVisible());
+    }
 }

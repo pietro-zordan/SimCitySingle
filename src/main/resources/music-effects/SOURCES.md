@@ -156,3 +156,9 @@ from PCM16 WAV copies at 44.1 kHz to avoid a dependency on an MP3 decoder.
 `thunder.wav` is a single original thunderclap generated with OpenAI Sound,
 filtered below 32 Hz and exported as 22.05 kHz mono PCM16. Playback follows
 the distance and direction of each visible strike.
+
+## Fire brigade
+
+`fire_siren.wav` and `fire_hose.wav` are original effects generated with OpenAI
+Sound. Both are edited as 2.5-second loops in 22.05 kHz mono PCM16. The two-tone
+siren fades as the engine arrives. The spray follows the visible water jets.

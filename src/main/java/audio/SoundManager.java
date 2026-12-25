@@ -44,6 +44,8 @@ public class SoundManager
     private final AudioClip placementSound;
     private final AudioClip gridExpansionSound;
     private final AudioClip missileSound;
+    private final MediaPlayer fireSiren;
+    private final MediaPlayer fireHose;
     private final MediaPlayer firePlayer;
     private final MediaPlayer fireCracklePlayer;
     private final AudioClip missileGridImpactSound;
@@ -116,6 +118,8 @@ public class SoundManager
         resumeGameSound = loadClip("resume_game.wav");
         loadGameSound = loadClip("load_game.wav");
         defeatSound = loadClip("defeat.wav");
+        fireSiren = loadLoop("fire_siren.wav");
+        fireHose = loadLoop("fire_hose.wav");
         firePlayer = loadPlayer("fire_roar.wav");
         fireCracklePlayer = loadPlayer("fire.wav");
         firePlayer.setCycleCount(MediaPlayer.INDEFINITE);
@@ -252,6 +256,28 @@ public class SoundManager
         missileSound.play();
     }
 
+    // La sirena sfuma all'arrivo. L'acqua segue i getti disegnati sulla griglia.
+    public void setFireBrigade(double siren, boolean water)
+    {
+        if ((siren > 0 || water) && (atSea || nuclearExplosionSound.isPlaying()))
+        {
+            siren = 0;
+            water = false;
+        }
+        setLoopVolume(fireSiren, 0.21 * siren);
+        setLoopVolume(fireHose, water ? 0.32 : 0);
+    }
+
+    // Aggiorna il volume senza riavviare la traccia a ogni fotogramma.
+    private void setLoopVolume(MediaPlayer player, double volume)
+    {
+        double previous = player.getVolume();
+        if (previous == volume) return;
+        player.setVolume(volume);
+        if (volume == 0) player.stop();
+        else if (previous == 0) player.play();
+    }
+
     // Avvia i due effetti sonori dell'incendio.
     public void playFireSound()
     {
@@ -265,6 +291,7 @@ public class SoundManager
     // Interrompe entrambi gli effetti sonori dell'incendio.
     public void stopFireSound()
     {
+        setFireBrigade(0, false);
         firePlayer.stop();
         fireCracklePlayer.stop();
     }
@@ -411,6 +438,7 @@ public class SoundManager
         setRainIntensity(0);
         thunder.stop();
         atSea = true;
+        setFireBrigade(0, false);
         silenceAmbience();
         seaTheme.play();
     }
@@ -501,7 +529,8 @@ public class SoundManager
     // Controlla gli effetti effettivamente in riproduzione, anche se il tick è già cambiato.
     private boolean eventAudible()
     {
-        return firePlayer.getStatus() == MediaPlayer.Status.PLAYING
+        return fireSiren.getVolume() > 0 || fireHose.getVolume() > 0
+                || firePlayer.getStatus() == MediaPlayer.Status.PLAYING
                 || fireCracklePlayer.getStatus() == MediaPlayer.Status.PLAYING
                 || tsunamiPlayer.getStatus() == MediaPlayer.Status.PLAYING
                 || earthquakeSound.isPlaying() || nuclearExplosionSound.isPlaying()
@@ -623,6 +652,7 @@ public class SoundManager
 
     public void stopAmbience()
     {
+        setFireBrigade(0, false);
         setSnowIntensity(0);
         setRainIntensity(0);
         thunder.stop();
@@ -634,6 +664,8 @@ public class SoundManager
     public void disposeAmbience()
     {
         thunder.stop();
+        fireSiren.dispose();
+        fireHose.dispose();
         rainPlayer.dispose();
         snowBells.dispose();
         seaTheme.dispose();

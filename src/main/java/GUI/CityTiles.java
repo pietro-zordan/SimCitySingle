@@ -216,8 +216,7 @@ final class CityTiles
     {
         g.setFill(Color.web("#e2f5ff"));
         g.fillOval(6, 3, 7, 5);
-        g.fillOval(10, 1, 8, 5);
-        g.fillOval(15, 2, 6, 3);
+        g.fillOval(9, 1, 7, 5);
 
         g.setFill(SHADE);
         g.beginPath();
@@ -232,30 +231,32 @@ final class CityTiles
         box(g, Color.web("#ee593a"), 5, 11, 9, 2);
 
         g.setFill(METAL);
-        g.fillRoundRect(16, 8, 12, 17, 12, 12);
+        g.fillRoundRect(17, 14, 11, 12, 11, 11);
         g.setFill(WALL);
-        g.fillOval(17, 9, 9, 10);
-        box(g, INK, 15, 15, 13, 10);
-        box(g, SHADE, 24, 18, 3, 4);
+        g.fillOval(18, 15, 8, 8);
+        box(g, INK, 16, 20, 12, 5);
+        box(g, SHADE, 19, 21, 3, 2);
+        box(g, SHADE, 24, 21, 3, 2);
         box(g, MIDNIGHT, 2, 24, 26, 3);
         radiationSign(g, AMBER);
     }
 
+    // Lo spazio in alto a destra resta libero sia dal vapore sia dalla cupola.
     private static void radiationSign(GraphicsContext g, Color face)
     {
         g.setFill(MIDNIGHT);
-        g.fillOval(7, 11, 16, 16);
+        g.fillOval(17, 1, 12, 12);
         g.setFill(face);
-        g.fillOval(8, 12, 14, 14);
+        g.fillOval(17.75, 1.75, 10.5, 10.5);
         g.setFill(MIDNIGHT);
         for (int angle = 0; angle < 360; angle += 120)
         {
-            g.fillArc(9, 13, 12, 12, angle, 60, ArcType.ROUND);
+            g.fillArc(18.5, 2.5, 9, 9, angle, 60, ArcType.ROUND);
         }
         g.setFill(face);
-        g.fillOval(12.5, 16.5, 5, 5);
+        g.fillOval(21, 5, 4, 4);
         g.setFill(MIDNIGHT);
-        g.fillOval(13.5, 17.5, 3, 3);
+        g.fillOval(22, 6, 2, 2);
     }
 
     private static void recyclingBin(GraphicsContext g)
@@ -420,7 +421,8 @@ final class CityTiles
             case INDUSTRIAL -> windows(g, glow, 7, 19, 6, 3, 1);
             case NUCLEAR_PLANT -> {
                 radiationSign(g, GOLD);
-                box(g, LIGHT, 24, 18, 3, 4);
+                box(g, LIGHT, 19, 21, 3, 2);
+                box(g, LIGHT, 24, 21, 3, 2);
             }
             case BANK -> box(g, glow, 6, 22, 18, 2);
             case ROAD -> {

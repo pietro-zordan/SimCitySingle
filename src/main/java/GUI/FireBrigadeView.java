@@ -122,9 +122,14 @@ final class FireBrigadeView extends Canvas
                 .add(linear(route, corner + 0.3).multiply(t * t));
     }
 
-    void draw(double time)
+    record Sound(double siren, boolean water) { }
+    static final Sound SILENT = new Sound(0, false);
+
+    Sound draw(double time)
     {
-        if (missions.isEmpty()) return;
+        if (missions.isEmpty()) return SILENT;
+        double siren = 0;
+        boolean water = false;
         for (Mission m : missions.values()) clear(m);
         missions.values().removeIf(m -> m.engine.returning && m.engine.parked(time) >= 0);
         setVisible(!missions.isEmpty());
@@ -138,6 +143,15 @@ final class FireBrigadeView extends Canvas
             m.previous = pos;
             double parked = engine.parked(time);
             if (engine.spraying && parked >= PUT_OUT && finish.test(engine.target)) engine.spraying = false;
+
+            // Un solo suono per tipo, anche se intervengono più caserme.
+            boolean jet = engine.spraying && parked > SPRAY_START;
+            water |= jet;
+            if (engine.spraying && parked < 0)
+            {
+                double level = Math.min(1, Math.min((time - engine.departure) / 0.1, -parked / 0.22));
+                siren = Math.max(siren, level);
+            }
             g.save();
             g.translate(pos.getX(), pos.getY());
             double opacity = Math.min(1, (time - engine.departure) * 5);
@@ -148,9 +162,10 @@ final class FireBrigadeView extends Canvas
             truck(g, time);
             g.restore();
             if (!engine.returning && parked > 0)
-                firefighters(center(engine.target).subtract(pos), parked, engine.spraying);
+                firefighters(center(engine.target).subtract(pos), parked, jet);
             g.restore();
         }
+        return new Sound(siren, water);
     }
 
     private static void truck(GraphicsContext g, double t)
@@ -215,9 +230,9 @@ final class FireBrigadeView extends Canvas
             g.quadraticCurveTo(across.getX() * sign * 16, across.getY() * sign * 16, p.getX(), p.getY());
             g.stroke();
             Point2D nozzle = firefighter(p, target, walk, t);
-            if (spraying && t > SPRAY_START) spray(nozzle, target, sign, t);
+            if (spraying) spray(nozzle, target, sign, t);
         }
-        if (spraying && t > SPRAY_START)
+        if (spraying)
         {
             for (int i = 0; i < 9; i++)
             {

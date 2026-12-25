@@ -157,6 +157,8 @@ final class CityLife extends Canvas
             double t = (time * (steam ? 0.42 : 0.32) + b.seed * 0.13 + (double) i / puffs) % 1;
             double radius = (steam ? 2.4 : 1.5) + t * 3;
             double x = b.x + (steam ? 9 : 21) + wind * t + Math.sin(b.seed + t * 8) * t;
+            // Il vapore della torre lascia scoperto il simbolo radioattivo anche con il vento.
+            if (steam) x = Math.min(x, b.x + 16 - radius);
             double y = b.y + 5 - t * (steam ? 15 : 12);
             g.setFill(steam ? STEAM : SMOKE);
             g.setGlobalAlpha((1 - t) * (steam ? 0.86 : 0.65));

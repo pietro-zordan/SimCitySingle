@@ -290,7 +290,7 @@ public class Main
         addShortcut(shortcuts, 3, "Pioggia", "⌘ + ⇧ + P");
         addShortcut(shortcuts, 4, "Temporale con fulmini e tuoni", "⌘ + ⇧ + T");
         addShortcut(shortcuts, 5, "Nebbia", "⌘ + ⇧ + F");
-        addShortcut(shortcuts, 6, "Fulmine singolo su una cella casuale", "⌘ + ⇧ + L");
+        addShortcut(shortcuts, 6, "Incendia un edificio a caso con un fulmine", "⌘ + ⇧ + L");
 
         addSection(shortcuts, 7, "Mappa espansa");
         addShortcut(shortcuts, 8, "Zoom avanti e indietro", "+ / − o rotellina");

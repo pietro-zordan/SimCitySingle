@@ -109,6 +109,28 @@ class FireStationTest
     }
 
     @Test
+    void manualLightningTargetsOnlyBurnableBuildings()
+    {
+        var grid = street();
+        var plant = new NuclearPlant();
+        plant.setFireProtected(true);
+        grid.restoreConstruction(plant, 2, 2);
+        grid.restoreConstruction(new Park(), 2, 3);
+        grid.restoreConstruction(new Grass(), 2, 4);
+        grid.restoreConstruction(new Residential(), 2, 5);
+        var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
+        for (int row = 0; row < 20; row++)
+        {
+            for (int col = 0; col < 20; col++)
+            {
+                assertEquals(row == 2 && col == 5, game.isLightningTarget(row, col));
+            }
+        }
+        assertTrue(game.igniteFromLightning(2, 5));
+        assertTrue(game.getCellState(2, 5).onFire());
+    }
+
+    @Test
     void lightningRespectsProtectionAndSavedInterventions()
     {
         var grid = street();

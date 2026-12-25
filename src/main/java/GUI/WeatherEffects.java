@@ -86,8 +86,8 @@ final class WeatherEffects extends Pane
             if (strike == null) return;
             if (strike != rendered || getWidth() != w || getHeight() != h)
             {
-                // Il ridimensionamento non deve provocare un secondo incendio.
-                if (rendered != strike && strike.canIgnite())
+                // Il comando manuale ha già acceso il bersaglio. Solo il temporale tira la probabilità.
+                if (this == lightning && rendered != strike && strike.canIgnite())
                 {
                     hit.accept(localToScene(strike.x() * w, strike.y() * h));
                 }

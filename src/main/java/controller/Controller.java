@@ -2,6 +2,7 @@ package controller;
 
 // import Events.EnemyInvasion;
 import Events.EventType;
+import Events.Fire;
 import model.*;
 import policies.Policy;
 import policies.PolicyFactory;
@@ -731,6 +732,11 @@ public final class Controller
     public String getCurrentPolicyName()
     {
         return city.getCurrentPolicy().getName();
+    }
+
+    public boolean isLightningTarget(int row, int column)
+    {
+        return grid.isInside(row, column) && Fire.isLightningTarget(grid.getCell(row, column));
     }
 
     public boolean igniteFromLightning(int row, int column)

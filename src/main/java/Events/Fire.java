@@ -114,18 +114,22 @@ public class Fire extends Event{
     }
 
     // I fulmini non possono incendiare acqua, asfalto, prati o parchi.
-    public boolean igniteBuilding(Cell cell)
+    public static boolean isLightningTarget(Cell cell)
     {
         if (!isBurnable(cell)) return false;
-        switch (cell.getConstruction().getType())
+        return switch (cell.getConstruction().getType())
         {
-            case GRASS, PARK -> { return false; }
-            default -> {
-                cellsToBurnNextTick.add(cell);
-                involvedCells.add(cell);
-                return true;
-            }
-        }
+            case GRASS, PARK -> false;
+            default -> true;
+        };
+    }
+
+    public boolean igniteBuilding(Cell cell)
+    {
+        if (!isLightningTarget(cell)) return false;
+        cellsToBurnNextTick.add(cell);
+        involvedCells.add(cell);
+        return true;
     }
 
     public List<List<Position>> routes()
@@ -184,7 +188,7 @@ public class Fire extends Event{
     }
 
     // Una centrale nucleare con protezione avanzata non può essere coinvolta dall'incendio.
-    private boolean isBurnable(Cell cell) {
+    private static boolean isBurnable(Cell cell) {
         if (cell == null || cell.isEmpty() || cell.getConstruction() instanceof Road) {
             return false;
         }

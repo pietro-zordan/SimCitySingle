@@ -750,10 +750,12 @@ public final class GameView implements GameObserver
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.L, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), () ->
         {
-            if (!canInteract() || sea.isVisible()) return;
+            if (!canInteract() || sea.isVisible() || !dayNight.canStrike()) return;
             var visible = background.localToScene(mapViewport.visibleIsland(background));
-            var target = gridView.randomVisibleCell(visible);
+            var target = gridView.igniteRandomVisibleBuilding(visible);
             if (target != null) dayNight.strikeAt(target);
+            else if (controller.getActiveEventType() != null) showToast("Attendi la fine dell'evento in corso.");
+            else showToast("Nessun edificio visibile può essere incendiato in questo momento.");
         });
         addWeatherShortcut(gameScene, KeyCode.N, dayNight, WeatherCycle.Type.SNOW);
         addWeatherShortcut(gameScene, KeyCode.P, dayNight, WeatherCycle.Type.RAIN);

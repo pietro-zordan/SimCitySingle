@@ -155,10 +155,16 @@ final class DayNightView
 
     WeatherEffects effects() { return effects; }
 
+    boolean canStrike()
+    {
+        return weatherAllowed() && controls.getWidth() > 0 && controls.getHeight() > 0
+                && weather.manualFlash(seconds) == null;
+    }
+
     // Disegna subito il lampo, prima che un nuovo tick possa spostare la griglia.
     void strikeAt(Point2D scenePoint)
     {
-        if (!weatherAllowed() || controls.getWidth() <= 0 || controls.getHeight() <= 0) return;
+        if (!canStrike()) return;
         Point2D local = controls.sceneToLocal(scenePoint);
         weather.strikeAt(seconds, local.getX() / controls.getWidth(), local.getY() / controls.getHeight());
         effects.draw(controls, seconds, weather, lighting.lights());

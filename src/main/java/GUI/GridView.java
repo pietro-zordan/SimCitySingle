@@ -223,11 +223,11 @@ public final class GridView
         return cellAt(event.getSceneX(), event.getSceneY());
     }
 
-    // Ogni centro visibile ha la stessa probabilità, anche dopo zoom e scorrimento.
-    Point2D randomVisibleCell(Bounds sceneBounds)
+    // Sceglie tra gli edifici visibili e verifica che il modello abbia avviato il fuoco prima del lampo.
+    Point2D igniteRandomVisibleBuilding(Bounds sceneBounds)
     {
         Bounds area = buildingsCanvas.sceneToLocal(sceneBounds);
-        List<Point2D> centers = new ArrayList<>();
+        List<CellPosition> targets = new ArrayList<>();
         for (int row = 0; row < controller.getNumberOfRows(); row++)
         {
             double y = cellY(row) + CELL_SIZE / 2.0;
@@ -235,12 +235,17 @@ public final class GridView
             for (int column = 0; column < controller.getNumberOfColumns(); column++)
             {
                 double x = cellX(column) + CELL_SIZE / 2.0;
-                if (area.contains(x, y)) centers.add(new Point2D(x, y));
+                if (area.contains(x, y) && controller.isLightningTarget(row, column))
+                {
+                    targets.add(new CellPosition(row, column));
+                }
             }
         }
-        if (centers.isEmpty()) return null;
-        int index = java.util.concurrent.ThreadLocalRandom.current().nextInt(centers.size());
-        return buildingsCanvas.localToScene(centers.get(index));
+        if (targets.isEmpty()) return null;
+        int index = java.util.concurrent.ThreadLocalRandom.current().nextInt(targets.size());
+        CellPosition hit = targets.get(index);
+        if (!controller.igniteFromLightning(hit.row(), hit.column())) return null;
+        return getCellCenterInScene(hit.row(), hit.column());
     }
 
     void lightningAt(Point2D scenePoint)

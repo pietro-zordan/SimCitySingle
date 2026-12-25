@@ -1,15 +1,18 @@
 package GUI;
 
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
 
+import model.PortTrade.Order;
+import java.util.ArrayList;
 import java.util.TreeMap;
 
-// I pontili sono fissi sulla costa. Un solo piccolo canvas mobile segue la nave in servizio.
+// Ogni molo ha un posto di attracco e un posto in coda. Gli scafi si muovono fra due disegni del mare.
 final class HarborView extends Pane
 {
     enum Side { NORTH, EAST, SOUTH, WEST }
@@ -46,25 +49,22 @@ final class HarborView extends Pane
     private static final Color[] CONTAINERS = {RED, Color.web("#ffd16b"), Color.web("#40b7ac")};
     private static final double VISIT = 28;
     private final TreeMap<Integer, Pier> piers = new TreeMap<>();
-    private BoatWake trail = new BoatWake();
-    private BoatWake fading = new BoatWake();
+    private final ArrayList<Ship> ships = new ArrayList<>();
+    private final ArrayList<BoatWake> fading = new ArrayList<>();
     private double seaWidth, seaHeight;
-    private final Canvas ship = new Canvas();
-    private Pier destination;
+    private double width, height, step;
     private int previous = -1;
     private int visit;
-    private int vessel;
-    private double started;
-    private double width, height, step;
+    private double nextArrival;
+    private CargoView market;
 
     HarborView()
     {
         setManaged(false);
         setMouseTransparent(true);
-        ship.setManaged(false);
-        ship.setVisible(false);
-        getChildren().addAll(fading, trail, ship);
     }
+
+    void connect(CargoView market) { this.market = market; }
 
     boolean hasPorts() { return !piers.isEmpty(); }
 
@@ -74,13 +74,12 @@ final class HarborView extends Pane
         this.height = height;
         this.step = step;
         piers.clear();
-        destination = null;
+        ships.clear();
+        fading.clear();
+        getChildren().clear();
         previous = -1;
-        visit = 0;
-        ship.setVisible(false);
-        trail.reset();
-        fading.reset();
-        getChildren().setAll(fading, trail, ship);
+        nextArrival = 0;
+        if (market != null) market.hide();
     }
 
     void updateCell(int row, int col, boolean port)
@@ -98,17 +97,14 @@ final class HarborView extends Pane
             Pier removed = piers.remove(id);
             if (removed == null) return;
             getChildren().remove(removed);
-            if (destination == removed)
+            ships.removeIf(ship ->
             {
-                destination = null;
-                trail.reset();
-                ship.setVisible(false);
-            }
-            if (piers.isEmpty())
-            {
-                visit = 0;
-                fading.reset();
-            }
+                if (ship.pier != removed) return false;
+                getChildren().removeAll(ship, ship.trail);
+                return true;
+            });
+            if (market != null) market.hide();
+            if (piers.isEmpty()) reset(width, height, step);
         }
     }
 
@@ -135,52 +131,190 @@ final class HarborView extends Pane
     void draw(double w, double h, Bounds grid, Bounds view, double time, double lights, double snow)
     {
         if (piers.isEmpty()) return;
-        if (w != seaWidth || h != seaHeight)
-        {
-            trail.reset();
-            fading.reset();
-        }
-        fading.fade(time);
+        boolean resized = w != seaWidth || h != seaHeight;
         seaWidth = w;
         seaHeight = h;
+        boolean ready = market == null || market.ready();
         for (Pier pier : piers.values())
         {
             Berth dock = berth(pier.row, pier.col, width, height, step, grid, view, h);
             pier.dock = dock;
             pier.setVisible(dock != null && dock.unit > 0);
-            if (pier.isVisible()) pier.paint(lights, snow);
+            if (!pier.isVisible()) continue;
+            pier.paint(lights, snow);
+            if (ready && !pier.loaded && market != null) restoreShips(pier, time);
         }
-        if (destination == null || !destination.isVisible() || time - started >= VISIT)
+
+        // L'ultima traccia si dissolve indipendentemente dalla nave successiva.
+        for (int i = fading.size() - 1; i >= 0; i--)
         {
-            if (destination != null && time - started >= VISIT)
+            var wake = fading.get(i);
+            if (resized) wake.reset();
+            else wake.fade(time);
+            if (!wake.isVisible()) getChildren().remove(fading.remove(i));
+        }
+
+        if (ready)
+        {
+            advanceVisits(time);
+            if (time >= nextArrival) schedule(time);
+        }
+        for (Ship ship : ships)
+        {
+            ship.setVisible(ship.pier.isVisible());
+            if (resized || !ship.isVisible()) ship.trail.reset();
+            if (!ship.isVisible()) continue;
+            Motion pose = ship.pose(w, h, time);
+            ship.moored = pose.moored;
+            if (ready && pose.moored && ship.order != null && !ship.paid)
             {
-                visit++;
-                // La scia in uscita si esaurisce mentre la nuova nave entra dall'altro lato.
-                BoatWake next = fading;
-                fading = trail;
-                fading.fade(time);
-                trail = next;
+                ship.paid = market.deliver(ship.pier.row, ship.pier.col, ship.order);
+                if (ship.paid) ship.paidAt = time;
             }
-            destination = null;
-            trail.reset();
-            ship.setVisible(false);
-            // Alterna gli scali visibili senza spostare la nave se si aggiunge un altro porto.
+            drawShip(ship, ship.pier.dock, pose, time, lights);
+        }
+        if (market != null) market.refresh(ships, time, ready);
+    }
+
+    private void restoreShips(Pier pier, double time)
+    {
+        var cargo = market.cargoAt(pier.row, pier.col);
+        if (cargo == null) return;
+        pier.loaded = true;
+        if (cargo.first() == null) return;
+        Ship first = launch(pier, time - 10, cargo.first(), 0);
+        first.paid = cargo.paid();
+        if (cargo.waiting() != null) launch(pier, time - 10, cargo.waiting(), 0);
+        nextArrival = time + 5;
+    }
+
+    // Distribuisce gli arrivi sui moli liberi prima di mettere una nave in coda.
+    private void schedule(double time)
+    {
+        int cursor = previous;
+        for (int pass = 0; pass < 2; pass++)
+        {
             for (int i = 0; i < piers.size(); i++)
             {
-                Integer id = piers.higherKey(previous);
-                previous = id == null ? piers.firstKey() : id;
-                if (!piers.get(previous).isVisible()) continue;
-                destination = piers.get(previous);
-                // Anche con un numero pari di scali, ogni porto riceve sia merci che diportisti.
-                vessel = visit + (piers.size() % 2 == 0 ? visit / piers.size() : 0);
-                started = time;
-                break;
+                Integer id = piers.higherKey(cursor);
+                cursor = id == null ? piers.firstKey() : id;
+                Pier pier = piers.get(cursor);
+                if (!pier.isVisible() || pier.count != pass) continue;
+                if (pass == 1 && (pier.first == null || pier.first.order == null)) continue;
+                Order order = market == null ? null : market.approach(pier.row, pier.col);
+                if (order == null && pass == 1) continue;
+                // Esaurita la quota merci, una barca da diporto può visitare un molo libero.
+                int type = order != null ? 0 : 1 + 2 * (visit++ % 3);
+                launch(pier, time, order, type);
+                previous = cursor;
+                nextArrival = time + (market == null ? VISIT : 5);
+                return;
             }
         }
-        if (destination == null) return;
-        Berth dock = destination.dock;
-        Motion motion = motion(dock, w, h, time - started);
-        drawShip(dock, motion, time, lights);
+        nextArrival = time + 0.5;
+    }
+
+    private Ship launch(Pier pier, double time, Order order, int type)
+    {
+        Ship ship = new Ship(pier, order, type, time);
+        if (pier.first == null) pier.first = ship;
+        else
+        {
+            pier.waiting = ship;
+            ship.queued = true;
+        }
+        pier.count++;
+        ships.add(ship);
+        getChildren().addAll(ship.trail, ship);
+        return ship;
+    }
+
+    private void advanceVisits(double time)
+    {
+        var iterator = ships.iterator();
+        while (iterator.hasNext())
+        {
+            Ship ship = iterator.next();
+            Pier pier = ship.pier;
+            if (ship.advanceAt >= 0)
+            {
+                if (time < ship.advanceAt + 3) continue;
+                ship.started = ship.advanceAt + 3 - 10;
+                ship.advanceAt = -1;
+            }
+            double age = time - ship.started;
+            if (ship.queued || age <= 18) continue;
+            if (!ship.departed)
+            {
+                ship.departed = true;
+                if (ship.order != null) market.depart(pier.row, pier.col, ship.order);
+                pier.first = pier.waiting;
+                pier.waiting = null;
+                if (pier.first != null) pier.first.advance(time);
+            }
+            if (age >= VISIT)
+            {
+                iterator.remove();
+                pier.count--;
+                getChildren().remove(ship);
+                fading.add(ship.trail);
+            }
+        }
+    }
+
+    static final class Ship extends Canvas
+    {
+        private final Pier pier;
+        final Order order;
+        final int type;
+        final BoatWake trail = new BoatWake();
+        double started;
+        private double advanceAt = -1;
+        boolean queued, departed, paid, moored;
+        double paidAt = Double.NEGATIVE_INFINITY;
+
+        Ship(Pier pier, Order order, int type, double time)
+        {
+            this.pier = pier;
+            this.order = order;
+            this.type = type;
+            started = time;
+            setManaged(false);
+        }
+
+        boolean overHull(Point2D scenePoint)
+        {
+            Point2D local = sceneToLocal(scenePoint);
+            double size = getWidth();
+            return Math.abs(local.getX() - size / 2) <= size * 0.25 + 2
+                    && Math.abs(local.getY() - size / 2) <= size * 0.10 + 3;
+        }
+
+        String status()
+        {
+            if (departed) return "In partenza";
+            if (queued) return "In coda";
+            if (moored) return "Al molo";
+            return "In arrivo";
+        }
+
+        // La seconda nave completa l'avvicinamento prima di occupare il posto libero.
+        void advance(double time)
+        {
+            queued = false;
+            advanceAt = Math.max(time, started + 10);
+        }
+
+        Motion pose(double w, double h, double time)
+        {
+            Berth dock = pier.dock;
+            if (!queued && advanceAt < 0) return motion(dock, w, h, time - started);
+            Motion approach = motion(dock, w, h, Math.min(10, time - started));
+            double t = queued ? 0 : Math.max(0, Math.min(1, (time - advanceAt) / 3));
+            double gap = 1.85 * dock.unit * (1 - t * t * (3 - 2 * t));
+            return new Motion(approach.along - gap, approach.offshore, approach.angle,
+                    Math.max(approach.wake, t * (1 - t)), false);
+        }
     }
 
     // L'ultimo tratto è parallelo al molo. La velocità scende a zero e la scia si esaurisce.
@@ -202,6 +336,9 @@ final class HarborView extends Pane
     {
         final int row, col;
         Berth dock;
+        boolean loaded;
+        Ship first, waiting;
+        int count;
         int lastLight = -1, lastSnow = -1;
         double lastUnit;
 
@@ -267,12 +404,13 @@ final class HarborView extends Pane
 
     void moveShip(double time)
     {
-        if (destination == null || !ship.isVisible()) return;
-        Berth dock = destination.dock;
-        positionShip(dock, motion(dock, seaWidth, seaHeight, time - started));
+        for (Ship ship : ships)
+        {
+            if (ship.isVisible()) positionShip(ship, ship.pier.dock, ship.pose(seaWidth, seaHeight, time));
+        }
     }
 
-    private void positionShip(Berth dock, Motion motion)
+    private void positionShip(Ship ship, Berth dock, Motion motion)
     {
         double angle = Math.toRadians(dock.heading());
         double x = dock.x + motion.along * Math.cos(angle) + motion.offshore * Math.sin(angle);
@@ -281,18 +419,18 @@ final class HarborView extends Pane
     }
 
     // Lo scafo si orienta lungo la traiettoria, con cime tese solo durante la sosta.
-    private void drawShip(Berth dock, Motion motion, double time, double lights)
+    private void drawShip(Ship ship, Berth dock, Motion motion, double time, double lights)
     {
         double scale = dock.unit / 30;
         double size = Math.ceil(94 * scale);
         ship.setWidth(size);
         ship.setHeight(size);
-        positionShip(dock, motion);
+        positionShip(ship, dock, motion);
         double heading = Math.toRadians(dock.heading());
         double sternX = ship.getLayoutX() + size / 2 - 16 * scale * Math.cos(heading);
         double sternY = ship.getLayoutY() + size / 2 - 16 * scale * Math.sin(heading);
         boolean vertical = dock.side == Side.EAST || dock.side == Side.WEST;
-        trail.update(time, sternX, sternY, vertical, scale * 0.74, motion.wake);
+        ship.trail.update(time, sternX, sternY, vertical, scale * 0.74, motion.wake);
         ship.setRotate(dock.heading());
         ship.setVisible(true);
         GraphicsContext g = ship.getGraphicsContext2D();
@@ -323,6 +461,7 @@ final class HarborView extends Pane
             double offset = (i % 2 == 0 ? -1 : 1) * (3 + age * 8);
             g.strokeLine(-12 - 18 * age, offset, -16 - 18 * age, offset * 1.12);
         }
+        int vessel = ship.type;
         if (vessel % 2 == 0) cargo(g, lights);
         else
         {

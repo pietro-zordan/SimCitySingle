@@ -58,6 +58,11 @@ final class SkylineView extends Pane
         getChildren().addAll(getChildren().indexOf(boats.trail), java.util.List.of(hunt, flight));
     }
 
+    void setAtSea(boolean active)
+    {
+        water.setAtSea(active);
+    }
+
     Canvas flight() { return aircraft; }
 
     void follow(MapViewport viewport)

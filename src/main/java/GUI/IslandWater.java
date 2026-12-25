@@ -23,6 +23,15 @@ final class IslandWater extends Pane
     private static final Color FOAM = Color.web("#e1ffff");
     private static final Color[] BANDS = {Color.web("#1388c7"), Color.web("#19aedd"),
             Color.web("#26d0e2"), Color.web("#8ef4ec")};
+    // Colori campionati dalla vista marina, dal largo alla schiuma.
+    private static final Color SEA_FOAM = Color.web("#d5fbff");
+    private static final Color[] SEA_BANDS = {Color.web("#008cca"), Color.web("#00afe1"),
+            Color.web("#01d1e4"), Color.web("#63f3eb")};
+    private static final LinearGradient SEA_DEPTH = new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.web("#64a7ce")), new Stop(0.30, Color.web("#1f88bf")),
+            new Stop(0.40, Color.web("#007cbb")), new Stop(0.58, Color.web("#006bb5")),
+            new Stop(1, Color.web("#004c7e")));
+    private boolean atSea;
     private final Canvas bed = new Canvas();
     private final Path surf = new Path();
     private final Path[] waves = {new Path(), new Path(), new Path()};
@@ -48,10 +57,17 @@ final class IslandWater extends Pane
         for (var node : getChildren()) node.setManaged(false);
     }
 
+    void setAtSea(boolean active)
+    {
+        if (atSea == active) return;
+        atSea = active;
+        coast = null;
+    }
+
     void update(double width, double height, Bounds island, DayNightView.Lighting light, double time, double snow)
     {
         boolean resized = width != bed.getWidth() || height != bed.getHeight() || !island.equals(coast);
-        if (resized || paletteChanged(light))
+        if (resized || (!atSea && paletteChanged(light)))
         {
             palette = light;
             coast = island;
@@ -88,7 +104,7 @@ final class IslandWater extends Pane
     private void rebuild(double w, double h, boolean resized)
     {
         GraphicsContext g = bed.getGraphicsContext2D();
-        g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+        g.setFill(atSea ? SEA_DEPTH : new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.web("#228ac2")), new Stop(0.58, DEEP), new Stop(1, DEEP.darker())));
         g.fillRect(0, 0, w, h);
         double unit = Math.min(30, Math.min(coast.getWidth(), coast.getHeight()) / 24);
@@ -98,6 +114,17 @@ final class IslandWater extends Pane
         }
         outline(g, unit, 26, BANDS.length, resized);
         texture(g, w, h, resized);
+
+        // Il velo della città desaturerebbe la costa. Sole e luna sono su un livello separato.
+        if (atSea)
+        {
+            surf.setStroke(SEA_FOAM);
+            for (int i = 0; i < waves.length; i++)
+            {
+                waves[i].setStroke(i == 1 ? SEA_BANDS[2] : SEA_FOAM);
+            }
+            return;
+        }
 
         Color sky = palette.horizon();
         double night = palette.lights();
@@ -154,7 +181,8 @@ final class IslandWater extends Pane
         }
         if (updateSurf) surf.getElements().add(new ClosePath());
         g.closePath();
-        g.setFill(foam ? FOAM : BANDS[band]);
+        if (atSea) g.setFill(foam ? SEA_FOAM : SEA_BANDS[band]);
+        else g.setFill(foam ? FOAM : BANDS[band]);
         g.fill();
     }
 
@@ -165,7 +193,9 @@ final class IslandWater extends Pane
             for (Path path : waves) path.getElements().clear();
         }
         Random random = new Random(317);
-        int count = (int) Math.min(1450, w * h / 1550);
+        int spacing = atSea ? 1320 : 1550;
+        int interval = atSea ? 5 : 6;
+        int count = (int) Math.min(1450, w * h / spacing);
         g.setLineCap(StrokeLineCap.ROUND);
         for (int i = 0; i < count; i++)
         {
@@ -173,10 +203,10 @@ final class IslandWater extends Pane
             double y = h * random.nextDouble();
             if (coast.contains(x, y)) continue;
             double size = 0.72 + random.nextDouble() * 0.54;
-            if (i % 6 == 0)
+            if (i % interval == 0)
             {
                 if (!resized) continue;
-                Path path = waves[(i / 6) % waves.length];
+                Path path = waves[(i / interval) % waves.length];
                 path.getElements().addAll(new MoveTo(x - 11 * size, y),
                         new QuadCurveTo(x - 5 * size, y + 5, x, y - 1),
                         new QuadCurveTo(x + 5 * size, y + 5, x + 11 * size, y));
@@ -187,9 +217,16 @@ final class IslandWater extends Pane
                 g.fillOval(x, y, 3 * size, 3 * size);
                 g.fillOval(x + 5, y - 2, 1.7, 1.7);
             }
+            else if (atSea && i % 13 == 0)
+            {
+                g.setStroke(SEA_FOAM);
+                g.setLineWidth(1.7);
+                g.strokeLine(x - 3 * size, y, x + 3 * size, y);
+                g.strokeLine(x, y - 6 * size, x, y + 6 * size);
+            }
             else
             {
-                g.setStroke(BANDS[i % 2]);
+                g.setStroke(atSea ? SEA_BANDS[i % 2] : BANDS[i % 2]);
                 g.setLineWidth(2);
                 g.strokeLine(x - 7 * size, y, x + 7 * size, y);
             }

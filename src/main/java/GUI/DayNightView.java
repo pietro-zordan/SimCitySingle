@@ -362,7 +362,12 @@ final class DayNightView
         skyline.attachMonster(hunt, flight);
     }
 
-    void setAtSea(boolean active) { atSea = active; }
+    void setAtSea(boolean active)
+    {
+        atSea = active;
+        skyline.setAtSea(active);
+        redrawSky();
+    }
 
     Rectangle getShade() { return shade; }
     Canvas getLights() { return lights; }

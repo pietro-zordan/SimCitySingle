@@ -65,7 +65,6 @@ class ClipPlaybackTest
         var line = mock(SourceDataLine.class);
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(line.available()).thenReturn(8192);
         when(line.write(any(), anyInt(), anyInt())).thenAnswer(call ->
         {
             started.countDown();
@@ -95,8 +94,7 @@ class ClipPlaybackTest
     {
         var broken = mock(SourceDataLine.class);
         var working = mock(SourceDataLine.class);
-        when(broken.available()).thenThrow(new IllegalStateException("disconnected"));
-        when(working.available()).thenReturn(8192);
+        when(broken.write(any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("disconnected"));
         when(working.write(any(), anyInt(), anyInt())).thenAnswer(call -> call.getArgument(2));
         var device = mock(ClipPlayback.Output.class);
         when(device.create()).thenReturn(broken, working);
@@ -108,6 +106,76 @@ class ClipPlaybackTest
             verify(working, timeout(3500).atLeastOnce()).write(any(), anyInt(), anyInt());
             verify(broken).close();
             assertFalse(sound.isPlaying());
+        }
+    }
+
+    @Test
+    void stuckNativeWriteDoesNotFreezeOtherSoundsOrReplayOldClicks() throws Exception
+    {
+        var blocked = mock(SourceDataLine.class);
+        var working = mock(SourceDataLine.class);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var heard = new CountDownLatch(1);
+        when(blocked.write(any(), anyInt(), anyInt())).thenAnswer(call ->
+        {
+            started.countDown();
+            // Simula un driver che ignora anche la richiesta di interruzione.
+            while (release.getCount() > 0)
+            {
+                try { release.await(); }
+                catch (InterruptedException ignored) { }
+            }
+            return call.getArgument(2);
+        });
+        when(working.write(any(), anyInt(), anyInt())).thenAnswer(call ->
+        {
+            for (byte sample : (byte[]) call.getArgument(0))
+            {
+                if (sample != 0)
+                {
+                    heard.countDown();
+                    break;
+                }
+            }
+            return call.getArgument(2);
+        });
+        var device = mock(ClipPlayback.Output.class);
+        when(device.create()).thenReturn(blocked, working);
+        try (var audio = new ClipPlayback(device))
+        {
+            var music = audio.load(getClass().getResource("/music-effects/sea_monster.wav"));
+            var click = audio.load(getClass().getResource("/music-effects/menu_home.wav"));
+            music.play();
+            audio.start();
+            assertTrue(started.await(2, TimeUnit.SECONDS));
+            for (int i = 0; i < 200; i++) click.restart();
+            assertTrue(heard.await(3, TimeUnit.SECONDS));
+            assertFalse(click.isPlaying());
+            assertTrue(music.isPlaying());
+            verify(blocked, timeout(1000)).close();
+        }
+        finally
+        {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void reconnectsIfWritesSucceedButThePlayheadStops() throws Exception
+    {
+        var silent = mock(SourceDataLine.class);
+        var replacement = mock(SourceDataLine.class);
+        when(silent.write(any(), anyInt(), anyInt())).thenAnswer(call -> call.getArgument(2));
+        when(silent.getLongFramePosition()).thenReturn(441L);
+        when(replacement.write(any(), anyInt(), anyInt())).thenAnswer(call -> call.getArgument(2));
+        var device = mock(ClipPlayback.Output.class);
+        when(device.create()).thenReturn(silent, replacement);
+        try (var audio = new ClipPlayback(device))
+        {
+            audio.start();
+            verify(replacement, timeout(3000).atLeastOnce()).write(any(), anyInt(), anyInt());
+            verify(silent, timeout(1000)).close();
         }
     }
 }

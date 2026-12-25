@@ -18,7 +18,6 @@ import java.util.concurrent.locks.LockSupport;
 final class ClipPlayback implements AutoCloseable
 {
     static final int RATE = 44100;
-    private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 2, true, false);
     private static final long BLOCK_NANOS = 10_000_000L;
     private static final long RETRY_NANOS = 1_000_000_000L;
     private final float[] stereo = new float[2 * RATE / 100]; // 10 ms
@@ -33,7 +32,7 @@ final class ClipPlayback implements AutoCloseable
         SourceDataLine create() throws LineUnavailableException;
     }
 
-    ClipPlayback() { this(() -> AudioSystem.getSourceDataLine(FORMAT)); }
+    ClipPlayback() { this(() -> AudioSystem.getSourceDataLine(AudioOutput.FORMAT)); }
 
     ClipPlayback(Output output)
     {
@@ -82,14 +81,13 @@ final class ClipPlayback implements AutoCloseable
         }
     }
 
-    // Se il dispositivo si scollega, il tempo dei suoni continua a scorrere.
-    // Alla riconnessione non si accumulano gli effetti dei tick passati.
+    // Il tempo delle tracce avanza anche quando la linea è bloccata o scollegata.
     private void stream()
     {
-        SourceDataLine line = null;
+        AudioOutput active = null;
+        List<AudioOutput> retiring = new ArrayList<>(2);
         long next = System.nanoTime();
         long retry = next;
-        long lastWrite = next;
         boolean reported = false;
         try
         {
@@ -101,59 +99,47 @@ final class ClipPlayback implements AutoCloseable
                     LockSupport.parkNanos(next - now);
                     continue;
                 }
-                try
+
+                retiring.removeIf(line -> !line.isAlive());
+                if (active != null)
                 {
-                    if (line == null && now >= retry)
+                    String problem = active.problem(now);
+                    if (problem != null)
                     {
-                        line = output.create();
-                        line.open(FORMAT, bytes.length * 6);
-                        line.start();
-                        lastWrite = System.nanoTime();
-                        // Mantiene circa 30 ms di riserva per assorbire i ritardi del sistema.
-                        next = lastWrite - 2 * BLOCK_NANOS;
+                        if (!reported)
+                        {
+                            System.getLogger(ClipPlayback.class.getName()).log(System.Logger.Level.WARNING,
+                                    "Audio unavailable, retrying: " + problem);
+                            reported = true;
+                        }
+                        retry = active.timedOut() ? now : now + RETRY_NANOS;
+                        active.retire();
+                        retiring.add(active);
+                        active = null;
                     }
-                    if (line != null && line.available() < bytes.length)
+                    else if (reported && active.hasPlayed())
                     {
-                        if (!line.isOpen() || now - lastWrite > RETRY_NANOS)
-                            throw new LineUnavailableException("Audio output stalled");
-                        LockSupport.parkNanos(2_000_000L);
-                        continue;
-                    }
-                    mix();
-                    if (line != null)
-                    {
-                        if (line.write(bytes, 0, bytes.length) != bytes.length)
-                            throw new LineUnavailableException("Audio output interrupted");
-                        lastWrite = System.nanoTime();
+                        System.getLogger(ClipPlayback.class.getName()).log(System.Logger.Level.INFO,
+                                "Audio playback resumed");
                         reported = false;
                     }
                 }
-                catch (LineUnavailableException | RuntimeException error)
+
+                // Con due chiamate native ancora sospese si aspetta il rilascio
+                // di almeno una, senza creare altri thread né accodare suoni.
+                if (active == null && retiring.size() < 2 && now >= retry)
                 {
-                    if (!closed && !reported)
-                    {
-                        System.getLogger(ClipPlayback.class.getName()).log(System.Logger.Level.WARNING,
-                                "Audio unavailable, retrying: " + error.getMessage());
-                        reported = true;
-                    }
-                    release(line);
-                    line = null;
-                    retry = System.nanoTime() + RETRY_NANOS;
+                    active = new AudioOutput(output, bytes.length);
                 }
+                mix();
+                if (active != null) active.offer(bytes);
                 next = Math.max(next + BLOCK_NANOS, System.nanoTime() - 2 * BLOCK_NANOS);
             }
         }
         finally
         {
-            release(line);
+            if (active != null) active.retire();
         }
-    }
-
-    private static void release(SourceDataLine line)
-    {
-        if (line == null) return;
-        try { line.close(); }
-        catch (RuntimeException ignored) { /* Il dispositivo potrebbe essere già scollegato. */ }
     }
 
     @Override

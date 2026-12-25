@@ -49,6 +49,7 @@ public class Simulation{
     private boolean blackoutOccurredThisTick;
 
     private final CrimeManager crimeManager;
+    private final PortTrade trade = new PortTrade();
     private int removedCriminalActivities;
     private int removedTerroristicGroups;
 
@@ -98,6 +99,42 @@ public class Simulation{
         this.terrorManager = new TerrorManager(city, grid);
         this.crimeManager = new CrimeManager(city, grid);
     }
+
+    public long stockOf(Product product) { return trade.stockOf(product); }
+
+    private Port availablePort(int row, int column)
+    {
+        if (isGameOver() || !grid.isInside(row, column) || isCellOnFire(row, column)) return null;
+        if (grid.getCell(row, column).getConstruction() instanceof Port port) return port;
+        return null;
+    }
+
+    public Port.Cargo cargoAt(int row, int column)
+    {
+        Port port = availablePort(row, column);
+        return port == null ? null : port.cargo();
+    }
+
+    public PortTrade.Order approachPort(int row, int column)
+    {
+        Port port = availablePort(row, column);
+        return port == null ? null : trade.approach(port, currentTick);
+    }
+
+    public boolean deliverCargo(int row, int column, PortTrade.Order order)
+    {
+        Port port = availablePort(row, column);
+        return port != null && trade.deliver(port, order, city);
+    }
+
+    public void leavePort(int row, int column, PortTrade.Order order)
+    {
+        Port port = availablePort(row, column);
+        if (port != null) port.depart(order);
+    }
+
+    public PortTrade.State saveTrade() { return trade.save(); }
+    public void restoreTrade(PortTrade.State state) { trade.restore(state); }
 
     public EventState saveEventState()
     {
@@ -447,6 +484,10 @@ public class Simulation{
         PerformanceMonitor.end("Tick: preparazione", phaseStarted);
         phaseStarted = PerformanceMonitor.start();
         city.updateOfOneTick();
+        for (Construction construction : grid.getConstructions())
+        {
+            if (construction instanceof Commercial shop) trade.produce(shop);
+        }
         PerformanceMonitor.end("Tick: citta", phaseStarted);
         phaseStarted = PerformanceMonitor.start();
 

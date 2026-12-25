@@ -41,6 +41,8 @@ import javafx.scene.paint.ImagePattern;
 import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 import model.ConstructionType;
+import model.Product;
+import model.Commercial;
 // import model.ExplosionInfo;
 
 // Rappresenta la griglia con due Canvas: uno per gli edifici, uno per gli effetti temporanei.
@@ -408,7 +410,15 @@ public final class GridView
             }
             else if (state.type() == ConstructionType.PORT)
             {
-                message = "Porto";
+                StringBuilder goods = new StringBuilder("Magazzino della città");
+                for (Product product : Product.values())
+                    goods.append("\n").append(ShopTiles.name(product)).append("  ").append(controller.stockOf(product));
+                message = goods.toString();
+            }
+            else if (state.product() != null)
+            {
+                message = ShopTiles.name(state.product()) + "  ·  +" + Commercial.UNITS_PER_TICK
+                        + " per tick\nIn magazzino  " + controller.stockOf(state.product());
             }
             else if (state.type() == ConstructionType.GRASS)
             {
@@ -616,7 +626,7 @@ public final class GridView
                 int previousRows = controller.getNumberOfRows();
                 int previousColumns = controller.getNumberOfColumns();
 
-                controller.placeConstruction(selectedType, row, column);
+                var placed = controller.placeConstruction(selectedType, row, column);
                 showDetail(CityDetails.Kind.DUST, row, column);
 
                 boolean gridExpanded = controller.getNumberOfRows() != previousRows
@@ -638,7 +648,10 @@ public final class GridView
                 else
                 {
                     placementSound.run();
-                    infoLabel.setText("Creato/a un/a " + selectedType + " (riga " + row + ", colonna " + column + ")");
+                    if (placed.product() != null)
+                        infoLabel.setText(ShopTiles.name(placed.product()) + "  ·  +" + Commercial.UNITS_PER_TICK + " per tick");
+                    else
+                        infoLabel.setText("Creato/a un/a " + selectedType + " (riga " + row + ", colonna " + column + ")");
                 }
             }
             catch (IllegalStateException | IllegalArgumentException exception)
@@ -907,6 +920,10 @@ public final class GridView
             {
                 CityTiles.road(gc, row, col, north, east, south, west, coast);
             }
+            else if (state.product() != null)
+            {
+                ShopTiles.draw(gc, state.product());
+            }
             else if (state.displayType() == ConstructionType.PARK)
             {
                 CityTiles.park(gc, dayNight.parkDryness.get());
@@ -955,11 +972,18 @@ public final class GridView
         }
         else if (!empty)
         {
-            if (!state.powered())
+            if (state.product() != null && (!state.powered() || state.boosted()))
+            {
+                gc.setFill(Color.web("#14334e"));
+                gc.fillOval(20, 0, 10, 10);
+                drawSymbol(gc, state.powered() ? "⬆" : "⚡", Font.font("System", 9),
+                        state.powered() ? Color.LIMEGREEN : Color.GOLD, 25, 5);
+            }
+            else if (!state.powered())
             {
                 drawSymbol(gc, "⚡", POWER_FONT, Color.RED, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
             }
-            if (state.boosted())
+            if (state.boosted() && state.product() == null)
             {
                 drawSymbol(gc, "⬆", BOOST_FONT, Color.LIMEGREEN, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
             }

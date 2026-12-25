@@ -34,6 +34,7 @@ public class Progress
     private Events.EventState eventState;
     private City.HappinessState happinessState;
     private model.TerrorManager.State terrorState;
+    private model.PortTrade.State trade;
     private List<model.EnergyManager.PlantState> energyState;
     // Le vecchie partite prive del campo restano in attesa della scelta.
     private FreemasonryChoice freemasonryChoice;
@@ -165,6 +166,7 @@ public class Progress
         progress.eventState = simulation.saveEventState();
         progress.happinessState = city.saveHappinessState();
         progress.terrorState = simulation.saveTerrorState();
+        progress.trade = simulation.saveTrade();
         progress.energyState = grid.saveEnergyState();
 
         return progress;
@@ -301,6 +303,7 @@ public class Progress
                 restoredPolicy, budget, currentTick, lastPolicyChangeTick, tsunamiInsuranceActive, achievementManager);
 
         controller.restoreBankruptcyState(criticalTicks);
+        controller.restoreTrade(trade);
         controller.restoreHappinessAndTerrorState(happinessState, terrorState);
 
         if (demolitionTicks != null)

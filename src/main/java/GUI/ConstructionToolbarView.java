@@ -177,6 +177,11 @@ public final class ConstructionToolbarView
         {
             button.setTooltip(new javafx.scene.control.Tooltip("Sul bordo della mappa, accanto a una strada."));
         }
+        if (type == ConstructionType.COMMERCIAL)
+        {
+            button.setTooltip(new javafx.scene.control.Tooltip(
+                    "Negozio casuale di vestiti, alimentari o arredamento.\nProduce 10 pezzi per tick."));
+        }
         buttons.put(type, button);
 
         Canvas icon = new Canvas(20, 20);

@@ -14,11 +14,22 @@ public class Commercial extends EconomicBuilding
     private static final int NUM_EMPLOYEE = 30;
     private static final int MAINTENANCE_COST = 30;
 
-    // Crea un edificio commerciale con consumi e costo prestabiliti.
+    public static final int UNITS_PER_TICK = 10;
+    private final Product product;
+
+    // Il sorteggio avviene una volta sola per negozio.
     public Commercial()
     {
-        super(POWER_CONSUMPTION, PLACEMENT_PRICE);
+        this(Product.random());
     }
+
+    public Commercial(Product product)
+    {
+        super(POWER_CONSUMPTION, PLACEMENT_PRICE);
+        this.product = java.util.Objects.requireNonNull(product);
+    }
+
+    public Product getProduct() { return product; }
 
     // Restituisce l'inquinamento prodotto se l'edificio è alimentato.
     @Override

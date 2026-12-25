@@ -67,7 +67,7 @@ final class SnowCover extends Canvas
                         new double[]{13, 2, 13, 12, 9, 11, 11}, 7);
                 g.fillOval(5, 10, 5, 4);
             }
-            case COMMERCIAL -> cap(5, 3, 20, 5);
+            case COMMERCIAL -> cap(4, 0, 22, 3);
             case PARK -> {
                 cap(3, 7, 11, 6);
                 cap(14, 3, 11, 6);

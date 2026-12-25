@@ -30,10 +30,10 @@ public final class Controller
      * Informazioni sufficienti alla GUI per disegnare una cella,
      * senza permetterle di modificare direttamente model.Cell o model.Grid.
      */
-    private static final CellState EMPTY_CELL_STATE = new CellState(true, null, false, false, false, null);
+    private static final CellState EMPTY_CELL_STATE = new CellState(true, null, false, false, false, null, null);
 
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
-                            boolean boosted, ConstructionType displayType)
+                            boolean boosted, ConstructionType displayType, Product product)
     {
     }
 
@@ -424,7 +424,8 @@ public final class Controller
             boosted = simulation.getActiveEventType() == EventType.ECONOMIC_BOOM;
         }
 
-        return new CellState(false, construction.getType(), onFire, powered, boosted, displayType);
+        Product product = construction instanceof Commercial shop ? shop.getProduct() : null;
+        return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product);
     }
 
     // Verifica se la costruzione presente nella cella richiede energia.
@@ -746,6 +747,29 @@ public final class Controller
             default -> true;
         };
     }
+
+    public long stockOf(Product product) { return simulation.stockOf(product); }
+
+    public PortTrade.Order approachPort(int row, int column)
+    {
+        return simulation.approachPort(row, column);
+    }
+
+    public boolean deliverCargo(int row, int column, PortTrade.Order order)
+    {
+        if (!simulation.deliverCargo(row, column, order)) return false;
+        notifyObservers();
+        return true;
+    }
+
+    public Port.Cargo cargoAt(int row, int column) { return simulation.cargoAt(row, column); }
+
+    public void leavePort(int row, int column, PortTrade.Order order)
+    {
+        simulation.leavePort(row, column, order);
+    }
+
+    public void restoreTrade(PortTrade.State state) { simulation.restoreTrade(state); }
 
     public void setRaining(boolean raining)
     {

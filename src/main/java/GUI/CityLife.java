@@ -125,29 +125,23 @@ final class CityLife extends Canvas
     {
         if (lights <= 0) return;
         boolean shop = b.type == ConstructionType.COMMERCIAL;
-        int count = shop ? 6 : 2;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < 2; i++)
         {
             double glow = lights * windowLight(b.seed, i, time);
             if (glow == 0) continue;
             g.setGlobalAlpha(glow);
-            g.setFill((b.seed + i) % 3 == 0 ? PALE : WARM);
-            double x = shop ? 9 + 6 * (i % 2) : 8 + 10 * i;
-            double y = shop ? 10 + 5 * (i / 2) : 17;
-            g.fillRect(b.x + x, b.y + y, 4, 3);
-        }
-        if (shop)
-        {
-            double shine = lights * (0.84 + 0.14 * Math.sin(time + b.seed));
-            g.setFill(b.seed % 2 == 0 ? CORAL : MINT);
-            g.setGlobalAlpha(shine * 0.32);
-            g.fillRoundRect(b.x + 19, b.y + 8, 8, 15, 5, 5);
-            g.setGlobalAlpha(shine);
-            g.fillRoundRect(b.x + 21, b.y + 10, 4, 11, 2, 2);
-            g.setFill(PALE);
-            for (int i = 0; i < 3; i++)
+            if (shop)
             {
-                g.fillRect(b.x + 22, b.y + 12 + i * 3, 2, 1);
+                // Luci della vetrina sotto il simbolo del prodotto.
+                g.setFill(b.seed % 2 == 0 ? CORAL : MINT);
+                g.fillRoundRect(b.x + 5 + i * 11, b.y + 26, 9, 3, 3, 3);
+                g.setFill(PALE);
+                g.fillRect(b.x + 6 + i * 11, b.y + 27, 7, 1);
+            }
+            else
+            {
+                g.setFill((b.seed + i) % 3 == 0 ? PALE : WARM);
+                g.fillRect(b.x + 8 + 10 * i, b.y + 17, 4, 3);
             }
         }
     }

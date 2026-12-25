@@ -1,5 +1,8 @@
 package progress;
 
+import model.Commercial;
+import model.Product;
+import model.Port;
 import model.Construction;
 import model.ConstructionFactory;
 import model.ConstructionType;
@@ -28,6 +31,8 @@ public class ConstructionProgress {
     private Integer militaryLastRemovalTick;
     private int criminalActivityCreationTick;
     private ConstructionType disguise;
+    private Product product;
+    private Port.Cargo cargo;
 
     // Crea i dati di salvataggio della costruzione con i valori predefiniti delle protezioni.
     public ConstructionProgress(ConstructionType type, int row, int column, int population,
@@ -97,6 +102,12 @@ public class ConstructionProgress {
                 construction.getPopulationGrowthRate(), construction.getPopulationDecreaseRate(),
                 construction.getEconomyGrowthRate(), construction.getMoneyProduction(),
                 construction.isTsunamiInsured(), fireProtected, terroristicGroupLifetimeTicks);
+
+        if (construction instanceof Port port) progress.cargo = port.cargo();
+        if (construction instanceof Commercial shop)
+        {
+            progress.product = shop.getProduct();
+        }
 
         if (construction instanceof PoliceStation)
         {
@@ -193,12 +204,16 @@ public class ConstructionProgress {
             throw new IllegalStateException("The saved construction type cannot be null");
         }
 
-        Construction construction = ConstructionFactory.create(type);
+        // Ai negozi dei vecchi salvataggi viene assegnata una specializzazione al primo caricamento.
+        if (type == ConstructionType.COMMERCIAL && product == null) product = Product.random();
+        Construction construction = type == ConstructionType.COMMERCIAL
+                ? new Commercial(product) : ConstructionFactory.create(type);
 
         construction.restoreState(population, populationGrowthRate,
                 populationDecreaseRate, economyGrowthRate, moneyProduction);
 
         construction.setTsunamiInsured(tsunamiInsured);
+        if (construction instanceof Port port) port.restoreCargo(cargo);
 
         if (construction instanceof NuclearPlant)
         {

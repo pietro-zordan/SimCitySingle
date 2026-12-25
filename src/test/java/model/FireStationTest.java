@@ -109,4 +109,44 @@ class FireStationTest
         assertEquals(game.fireRoutes(), loaded.fireRoutes());
         assertTrue(loaded.extinguish(4, 6));
     }
+
+    @Test
+    void queuedEmbersSurviveSavingAndAppearOnlyOnNextTick()
+    {
+        var grid = street();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        grid.restoreConstruction(new Residential(), 4, 6);
+        var city = new City(grid, new StandardPolicy());
+        var fire = new Fire(city, grid);
+        var cell = grid.getCell(4, 6);
+        fire.restoreFire(List.of(), List.of(cell));
+        fire.restoreSpread(2, List.of(cell));
+        var gson = new Gson();
+        var persisted = gson.fromJson(gson.toJson(EventState.capture(fire, 2, grid)), EventState.class);
+        var loaded = (Fire) persisted.restore(city, grid, new MissileDefense());
+        assertFalse(loaded.isCellOnFire(4, 6));
+        assertEquals(30, loaded.spreadPercent());
+        assertFalse(loaded.isFinished(2));
+        loaded.updateOfOneTick();
+        assertTrue(loaded.isCellOnFire(4, 6));
+        assertEquals(20, loaded.spreadPercent());
+    }
+
+    @Test
+    void demolitionCancelsDispatchAndPreventsBurningAReplacement()
+    {
+        var grid = street();
+        grid.restoreConstruction(new PowerPlant(), 2, 4);
+        grid.restoreConstruction(new ConstructionCompany(), 2, 5);
+        grid.rebuildConnectionsAfterLoad();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        grid.restoreConstruction(new Residential(), 4, 6);
+        var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
+        assertTrue(game.igniteFromLightning(4, 6));
+        game.removeConstructionByPlayer(4, 6);
+        game.placeConstruction(ConstructionType.RESIDENTIAL, 4, 6);
+        assertFalse(game.getCellState(4, 6).onFire());
+        assertTrue(game.fireRoutes().isEmpty());
+        assertFalse(game.extinguish(4, 6));
+    }
 }

@@ -51,6 +51,7 @@ final class DayNightView
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
     private final CityLife cityLife = new CityLife();
+    private final FireBrigadeView brigade = new FireBrigadeView();
     private final SkylineView skyline = new SkylineView();
     private final WeatherCycle weather = new WeatherCycle(new java.util.Random());
     private final WeatherEffects effects = new WeatherEffects();
@@ -99,6 +100,7 @@ final class DayNightView
                 cityLife.setVisible(weatherAllowed() && lights.isVisible());
                 if (cityLife.isVisible())
                 {
+                    brigade.draw(seconds);
                     double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover());
                     if (Double.isFinite(balance))
                     {
@@ -311,6 +313,13 @@ final class DayNightView
     Lighting getLighting() { return lighting; }
     Rectangle getShade() { return shade; }
     Canvas getLights() { return lights; }
+    FireBrigadeView brigade() { return brigade; }
+
+    void dispatch(Controller controller)
+    {
+        brigade.dispatch(controller.fireRoutes(), seconds);
+    }
+
     CityLife getCityLife() { return cityLife; }
 
     void start(SoundManager soundManager)
@@ -342,6 +351,7 @@ final class DayNightView
     {
         skyline.frame.reset(width, height, step);
         cityLife.reset(width, height, step);
+        brigade.reset(width, height, step);
         mapRain.resetGrid(width, height);
         snowCover.setWidth(width);
         snowCover.setHeight(height);

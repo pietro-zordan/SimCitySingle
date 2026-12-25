@@ -77,7 +77,7 @@ public final class GridView
     private final DayNightView dayNight = new DayNightView();
     private final StackPane canvasLayer = new StackPane(buildingsCanvas,
             dayNight.getSnowCover(), dayNight.getShade(), dayNight.getLights(),
-            dayNight.getCityLife(), dayNight.getMapFlakes(), dayNight.getMapRain(), effectsCanvas);
+            dayNight.getCityLife(), dayNight.brigade(), dayNight.getMapFlakes(), dayNight.getMapRain(), effectsCanvas);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
     private boolean[][] tsunamiCells;
@@ -219,7 +219,18 @@ public final class GridView
     // Converte le coordinate del mouse in una cella, ignorando lo spazio fra le celle.
     private CellPosition cellAt(MouseEvent event)
     {
-        Point2D point = buildingsCanvas.sceneToLocal(event.getSceneX(), event.getSceneY());
+        return cellAt(event.getSceneX(), event.getSceneY());
+    }
+
+    void lightningAt(Point2D scenePoint)
+    {
+        CellPosition hit = cellAt(scenePoint.getX(), scenePoint.getY());
+        if (hit != null) controller.igniteFromLightning(hit.row(), hit.column());
+    }
+
+    private CellPosition cellAt(double sceneX, double sceneY)
+    {
+        Point2D point = buildingsCanvas.sceneToLocal(sceneX, sceneY);
         if (point.getX() < 0 || point.getY() < 0)
         {
             return null;
@@ -598,6 +609,7 @@ public final class GridView
 
         long started = util.PerformanceMonitor.start();
         dayNight.getCityLife().setPopulation(controller.getPopulation());
+        dayNight.dispatch(controller);
         boolean crisisNowActive = controller.getActiveEventType() == EventType.ENERGY_CRISIS;
         boolean crisisModeChanged = !hasRenderedFrame || crisisNowActive != lastRenderedCrisisState;
         crisisVisibleSparks.clear();

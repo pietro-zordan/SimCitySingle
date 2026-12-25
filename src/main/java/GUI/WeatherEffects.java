@@ -21,6 +21,9 @@ final class WeatherEffects extends Pane
     private final Canvas lightning = new Canvas();
     private WeatherCycle.Strike rendered;
     private int shade = -1;
+    private java.util.function.Consumer<Point2D> hit = point -> { };
+
+    void onStrike(java.util.function.Consumer<Point2D> handler) { hit = handler; }
 
     WeatherEffects()
     {
@@ -71,6 +74,11 @@ final class WeatherEffects extends Pane
         if (strike == null) return;
         if (strike != rendered || lightning.getWidth() != w || lightning.getHeight() != h)
         {
+            // Il tiro avviene una sola volta, anche se la finestra cambia dimensione durante il lampo.
+            if (rendered != strike && strike.canIgnite())
+            {
+                hit.accept(localToScene(strike.x() * w, strike.y() * h));
+            }
             rendered = strike;
             lightning.setWidth(w);
             lightning.setHeight(h);

@@ -719,6 +719,15 @@ public final class GameView implements GameObserver
         DayNightView dayNight = gridView.getDayNight();
         SkylineView background = dayNight.attach(rootWithToast, ufoEncounterView.getView());
         background.follow(mapViewport);
+        dayNight.effects().onStrike(point ->
+        {
+            if (canHandleFire() && mapViewport.visibleIsland(background).contains(background.sceneToLocal(point)))
+            {
+                gridView.lightningAt(point);
+            }
+        });
+        dayNight.brigade().onArrival(target ->
+                canHandleFire() && controller.extinguish(target.row(), target.column()));
         // Il volo passa davanti alla mappa e dietro ai pannelli. Non entra nel layout.
         centralContent.getChildren().addAll(background.flight(), dayNight.effects());
         leftPanel.setViewOrder(-1);
@@ -734,6 +743,13 @@ public final class GameView implements GameObserver
         addWeatherShortcut(gameScene, KeyCode.T, dayNight, WeatherCycle.Type.STORM);
         addWeatherShortcut(gameScene, KeyCode.F, dayNight, WeatherCycle.Type.FOG);
         return gameScene;
+    }
+
+    // Gli effetti non possono modificare il modello mentre il thread del tick lo aggiorna.
+    private boolean canHandleFire()
+    {
+        return !closed && !tickInProgress && !gameRoot.isDisabled() && !blockingAnimation()
+                && !controller.isGameOver() && !controller.isFreemasonryInvitationPending();
     }
 
     private void addWeatherShortcut(Scene scene, KeyCode key, DayNightView dayNight, WeatherCycle.Type type)

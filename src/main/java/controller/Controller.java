@@ -288,6 +288,7 @@ public final class Controller
         }
 
         grid.removeConstruction(row, column);
+        simulation.forgetFireAt(row, column);
 
         achievementChecker.onConstructionRemovedByPlayer(state.type());
 

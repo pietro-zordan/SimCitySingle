@@ -8,6 +8,7 @@ final class WeatherCycle
     enum Type { CLEAR, RAIN, STORM, SNOW, FOG }
     record Strike(long seed, double time, double x, double y, double distance)
     {
+        boolean canIgnite() { return Math.floorMod(seed, 4) == 0; }
         double thunderTime() { return time + distance / 343; }
         double strength() { return 1.0 - (distance - 300) / 1600; }
     }

@@ -125,8 +125,16 @@ final class SeaJump
             rise = 112 * heightFactor;
         }
 
+        // Il volo e gli spruzzi usano un rettangolo locale, senza cancellare tutto il mare.
+        double half = Math.ceil((travel / 2 + 150) * size);
+        double top = Math.ceil((rise + 138) * size);
+        var layer = g.getCanvas();
+        layer.setWidth(2 * half);
+        layer.setHeight(top + Math.ceil(56 * size));
+        layer.relocate(x - half, y - top);
+        g.clearRect(0, 0, layer.getWidth(), layer.getHeight());
         g.save();
-        g.translate(x, y);
+        g.translate(half, top);
         g.scale(direction * size, size);
         animate(seconds - cycle * INTERVAL, travel, rise);
         g.restore();

@@ -59,4 +59,22 @@ class SeaJumpTest
         verify(audio).playSeaPlunge(true);
         verifyNoMoreInteractions(audio);
     }
+
+    @Test
+    void jumpUsesALocalCanvasThatFollowsTheWindowSize()
+    {
+        Canvas layer = new Canvas();
+        var jump = new SeaJump(layer.getGraphicsContext2D(), mock(SoundManager.class));
+        jump.draw(1.2, 1400, 900, new BoundingBox(421, 144, 558, 558));
+        double width = layer.getWidth();
+        double height = layer.getHeight();
+        assertTrue(width > 0 && width < 700);
+        assertTrue(height > 0 && height < 450);
+        jump.draw(1.3, 1400, 900, new BoundingBox(421, 144, 558, 558));
+        assertEquals(width, layer.getWidth());
+        assertEquals(height, layer.getHeight());
+        jump.draw(1.3, 700, 450, new BoundingBox(210.5, 72, 279, 279));
+        assertEquals(width / 2, layer.getWidth(), 1);
+        assertEquals(height / 2, layer.getHeight(), 1);
+    }
 }

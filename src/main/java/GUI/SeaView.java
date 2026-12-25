@@ -30,6 +30,9 @@ final class SeaView extends Pane
     private final MapViewport viewport;
     private final StackPane island = new StackPane();
     private final Canvas ocean = new Canvas();
+    private final Canvas flight = new Canvas();
+    private Bounds lastCoast;
+    private double lastWater = -1;
     private final Button next = new Button("Next Tick");
     private final SeaJump jump;
     private final SoundManager soundManager;
@@ -60,8 +63,8 @@ final class SeaView extends Pane
                 setActive(false);
                 return;
             }
-            // Un canvas a pieno schermo non deve ridisegnarsi a 60/120 Hz.
-            if (lastFrame == 0 || now - lastFrame >= 30_000_000L)
+            // Su schermi ad alta frequenza non accodare fotogrammi identici.
+            if (lastFrame == 0 || now - lastFrame >= 15_000_000L)
             {
                 lastFrame = now;
                 draw(seconds);
@@ -75,7 +78,9 @@ final class SeaView extends Pane
         this.viewport = viewport;
         this.soundManager = soundManager;
         hunt = new SeaHunt(soundManager, this::recordLoss);
-        jump = new SeaJump(ocean.getGraphicsContext2D(), soundManager);
+        flight.setManaged(false);
+        flight.setMouseTransparent(true);
+        jump = new SeaJump(flight.getGraphicsContext2D(), soundManager);
         setVisible(false);
         setManaged(false);
         setMinSize(0, 0);
@@ -94,7 +99,7 @@ final class SeaView extends Pane
         losses.setMouseTransparent(true);
         losses.setVisible(false);
         losses.setStyle("-fx-background-color: #083453; -fx-background-radius: 12; -fx-text-fill: white; -fx-padding: 9 14; -fx-font-size: 13px;");
-        getChildren().addAll(ocean, hunt, island, next, losses);
+        getChildren().addAll(ocean, hunt, flight, island, next, losses);
     }
 
     // Il mare segue l'orologio della città senza scurire il mostro e il pulsante.
@@ -139,6 +144,7 @@ final class SeaView extends Pane
         setVisible(active);
         if (active)
         {
+            lastCoast = null;
             viewport.moveToSea(island);
             if (lighting != null)
             {
@@ -170,8 +176,12 @@ final class SeaView extends Pane
     {
         double w = getWidth();
         double h = getHeight();
-        ocean.setWidth(w);
-        ocean.setHeight(h);
+        if (w != ocean.getWidth() || h != ocean.getHeight())
+        {
+            ocean.setWidth(w);
+            ocean.setHeight(h);
+            lastCoast = null;
+        }
         double size = Math.floor(Math.min(720, Math.min(w * 0.56, h * 0.62)));
         double original = island.prefWidth(-1);
         if (original <= 0 || size <= 0)
@@ -184,8 +194,6 @@ final class SeaView extends Pane
         double buttonWidth = Math.min(148, w * 0.48);
         double buttonHeight = Math.min(46, h * 0.14);
         next.resizeRelocate((w - buttonWidth) / 2, h * 0.91 - buttonHeight / 2, buttonWidth, buttonHeight);
-        losses.autosize();
-        losses.relocate((w - losses.getWidth()) / 2, h * 0.04);
         draw(seconds);
     }
 
@@ -198,6 +206,44 @@ final class SeaView extends Pane
         {
             return;
         }
+        // Solo l'acqua occupa l'intera finestra. Le onde si muovono di pochi pixel al secondo.
+        boolean redrawWater = time < lastWater || time - lastWater >= 0.12 || !coast.equals(lastCoast);
+        if (redrawWater)
+        {
+            drawWater(w, h, coast, time);
+            lastWater = time;
+            lastCoast = coast;
+        }
+        if (lighting != null)
+        {
+            if (redrawWater) lighting.drawSeaTraffic(w, h, coast, viewport.cellSizeOnScreen());
+            else
+            {
+                lighting.boats().move(lighting.seconds());
+                lighting.harbor().moveShip(lighting.seconds());
+            }
+            boolean hunting = automatic && hunt.draw(time, lighting, w, h, coast);
+            flight.setVisible(!hunting);
+            if (hunting)
+            {
+                if (losses.isVisible()) placeLosses(hunt);
+                return;
+            }
+        }
+        jump.draw(time, w, h, coast);
+        if (losses.isVisible()) placeLosses(flight);
+    }
+
+    // Il riepilogo resta nell'angolo opposto al salto, fuori dalla traiettoria del mostro.
+    private void placeLosses(Canvas monster)
+    {
+        double center = monster.getLayoutX() + monster.getWidth() / 2;
+        double x = center >= getWidth() / 2 ? 12 : getWidth() - losses.getWidth() - 12;
+        losses.relocate(Math.max(0, x), 12);
+    }
+
+    private void drawWater(double w, double h, Bounds coast, double time)
+    {
         GraphicsContext g = ocean.getGraphicsContext2D();
         g.setLineCap(StrokeLineCap.ROUND);
         if (lighting == null)
@@ -227,12 +273,6 @@ final class SeaView extends Pane
         g.setLineWidth(7);
         g.strokeRect(coast.getMinX(), coast.getMinY(), coast.getWidth(), coast.getHeight());
         drawReflections(g, coast, time);
-        if (lighting != null)
-        {
-            lighting.drawSeaTraffic(w, h, coast, viewport.cellSizeOnScreen());
-            if (automatic && hunt.draw(time, lighting, w, h, coast)) return;
-        }
-        jump.draw(time, w, h, coast);
     }
 
     // Mostra il mancato incasso senza sottrarre denaro dal bilancio della città.
@@ -241,9 +281,9 @@ final class SeaView extends Pane
         eaten++;
         missedRevenue += reward;
         losses.setText("Portacontainer divorate  " + eaten + "   ·   Ricavi potenziali persi  " + missedRevenue + " €");
-        losses.autosize();
-        losses.relocate((getWidth() - losses.getWidth()) / 2, getHeight() * 0.04);
         losses.setVisible(true);
+        losses.applyCss();
+        losses.autosize();
     }
 
     // Brevi riflessi caldi al tramonto e freddi durante la notte.

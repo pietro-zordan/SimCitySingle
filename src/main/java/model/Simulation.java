@@ -468,6 +468,7 @@ public class Simulation{
             insuranceManager.startTsunamiReconstruction();
         }
 
+        boolean fireAtStart = activeEvent instanceof Fire;
         boolean quietPeriod = isUfoQuietPeriod(currentTick + 1);
 
         if (quietPeriod && isEventActive())
@@ -574,8 +575,8 @@ public class Simulation{
         tryToPlaceMasonicLodge();
 
         blackoutOccurredThisTick = hasNewBlackout(poweredBeforeTick);
-        // Un solo sorteggio a turno, indipendente dalla scelta dell'evento cittadino.
-        seaMonsterThisTick = !quietPeriod && rollSeaMonster(random);
+        // L'ultimo turno dell'incendio può chiudere l'evento mentre i pompieri sono ancora fuori.
+        seaMonsterThisTick = !quietPeriod && !fireAtStart && rollSeaMonster(random);
         PerformanceMonitor.end("Tick: altri sistemi", phaseStarted);
 
         // Il valore restituito attiva l'avviso nella GUI. Il riciclaggio compare in silenzio.
@@ -623,7 +624,7 @@ public class Simulation{
 
     boolean rollSeaMonster(Random random)
     {
-        return !seaMonsterDisabled && random.nextInt(35) == 0;
+        return !seaMonsterDisabled && !(activeEvent instanceof Fire) && random.nextInt(35) == 0;
     }
 
     public boolean seaMonsterThisTick() { return seaMonsterThisTick; }
@@ -814,13 +815,10 @@ public class Simulation{
                 && tick >= UFO_QUIET_START_TICK && tick <= UFO_QUIET_END_TICK;
     }
 
-    // La pioggia chiude tutto l'incendio, comprese le braci previste per il turno successivo.
-    public boolean setRaining(boolean raining)
+    // La pioggia impedisce nuovi inneschi. Per ora fiamme e braci già presenti restano attive.
+    public void setRaining(boolean raining)
     {
         this.raining = raining;
-        if (!raining || !(activeEvent instanceof Fire)) return false;
-        endFire();
-        return true;
     }
 
     // Il fulmine non consuma un turno e non sostituisce un altro evento.

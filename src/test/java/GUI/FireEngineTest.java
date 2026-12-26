@@ -35,7 +35,7 @@ class FireEngineTest
     }
 
     @Test
-    void rainStopsTheHoseAndSendsTheTruckHomeWithoutWaitingForATick()
+    void rainDoesNotInterruptTheHoseOrSendTheTruckHome()
     {
         var game = city();
         var brigade = new FireBrigadeView();
@@ -44,35 +44,28 @@ class FireEngineTest
         assertTrue(brigade.draw(3).water());
 
         game.setRaining(true);
-        assertNull(game.getActiveEventType());
-        assertFalse(game.hasFlames());
-        assertTrue(game.fireRoutes().isEmpty());
+        assertEquals(EventType.FIRE, game.getActiveEventType());
+        assertTrue(game.hasFlames());
+        assertEquals(1, game.fireRoutes().size());
+        brigade.dispatch(game, 3);
+        assertTrue(brigade.draw(3.1).water());
+        assertTrue(game.extinguish(4, 6));
         assertFalse(game.getCellState(4, 6).empty());
         assertEquals(120, game.getCurrentTick());
-        brigade.dispatch(game, 3);
-        assertEquals(FireBrigadeView.SILENT, brigade.draw(3.1));
-        assertTrue(brigade.isVisible());
-        brigade.draw(10);
-        assertFalse(brigade.isVisible());
-
-        assertFalse(game.igniteFromLightning(4, 7));
-        game.setRaining(false);
-        assertTrue(game.igniteFromLightning(4, 7));
     }
 
     @Test
-    void rainAlsoStopsSpreadWhenOnlyEmbersAreLeft()
+    void rainDoesNotRemoveEmbersBeforeTheNextTick()
     {
         var game = city();
         assertTrue(game.extinguish(4, 6));
         assertFalse(game.hasFlames());
-        assertEquals(EventType.FIRE, game.getActiveEventType());
         game.setRaining(true);
-        assertNull(game.getActiveEventType());
-        game.setRaining(false);
+        assertEquals(EventType.FIRE, game.getActiveEventType());
         var restored = game.createProgress().restoreController();
-        assertNull(restored.getActiveEventType());
-        assertFalse(restored.getCellState(4, 7).empty());
+        restored.setRaining(true);
+        restored.updateOfOneTick();
+        assertTrue(restored.getCellState(4, 7).onFire());
     }
 
     @Test

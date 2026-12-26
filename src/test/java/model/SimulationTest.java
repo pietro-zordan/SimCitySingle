@@ -69,6 +69,18 @@ class SimulationTest {
     }
 
     @Test
+    void firePreventsEvenAWinningMonsterDraw()
+    {
+        var fire = mock(Fire.class);
+        when(fire.canBeChosen(0)).thenReturn(true);
+        when(fire.canStart()).thenReturn(true);
+        simulation.startEvent(fire);
+        var random = mock(java.util.Random.class);
+        assertFalse(simulation.rollSeaMonster(random));
+        verifyNoInteractions(random);
+    }
+
+    @Test
     void rainBlocksRandomFiresButLeavesOtherEventsAlone()
     {
         var fire = mock(Fire.class);

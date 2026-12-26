@@ -442,7 +442,7 @@ public final class GameView implements GameObserver
                 closeSea();
             }
             ufoEncounterView.playIfNeeded();
-            if (controller.seaMonsterThisTick() && canInteract() && !eventNeedsMap())
+            if (controller.seaMonsterThisTick() && canInteract() && !eventNeedsMap() && !fireResponseActive())
             {
                 sea.startEncounter();
             }
@@ -847,6 +847,12 @@ public final class GameView implements GameObserver
         showToast(disabled ? "Mostro marino disattivato" : "Mostro marino riattivato");
     }
 
+    // Copre anche il rientro dei mezzi, che continua dopo l'ultima fiamma.
+    private boolean fireResponseActive()
+    {
+        return controller.getActiveEventType() == EventType.FIRE || gridView.getDayNight().brigade().isVisible();
+    }
+
     // La scorciatoia manuale apre e chiude la scena del mostro.
     private void toggleSea()
     {
@@ -857,6 +863,7 @@ public final class GameView implements GameObserver
             return;
         }
         if (sea.isVisible()) closeSea();
+        else if (fireResponseActive()) showToast("Attendi il rientro dei vigili del fuoco");
         else sea.setActive(true);
     }
 

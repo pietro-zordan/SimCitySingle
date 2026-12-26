@@ -787,7 +787,7 @@ public final class Controller
 
     public void setRaining(boolean raining)
     {
-        if (simulation.setRaining(raining)) notifyObservers();
+        simulation.setRaining(raining);
     }
 
     public boolean igniteFromLightning(int row, int column)

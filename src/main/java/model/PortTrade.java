@@ -56,6 +56,7 @@ public final class PortTrade
 
     void produce(Commercial shop)
     {
+        if (!shop.isPowered()) return;
         stock.merge(shop.getProduct(), (long) Commercial.UNITS_PER_TICK, Long::sum);
     }
 

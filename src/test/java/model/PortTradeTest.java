@@ -20,10 +20,38 @@ class PortTradeTest
         return gson.fromJson(gson.toJson(game.createProgress()), Progress.class).restoreController();
     }
 
+    private Commercial poweredShop(Product product)
+    {
+        var shop = new Commercial(product);
+        shop.connectToPowerPlant(new PowerPlant());
+        return shop;
+    }
+
     @Test
-    void shopsProduceEveryTickAndKeepTheirSpecializationAndStock()
+    void shopsPauseProductionDuringBlackoutsAndResumeWithoutBacklog()
     {
         var grid = new Grid();
+        var plant = new PowerPlant();
+        grid.restoreConstruction(plant, 2, 2);
+        grid.restoreConstruction(new Commercial(GROCERIES), 2, 3);
+        grid.restoreConstruction(new Commercial(CLOTHING), 9, 9);
+        var game = new Controller(grid, new StandardPolicy(), 100000, 0, 0);
+        game.updateOfOneTick();
+        assertEquals(10, game.stockOf(GROCERIES));
+        plant.suspend();
+        game.updateOfOneTick();
+        assertEquals(10, game.stockOf(GROCERIES));
+        plant.resume();
+        game.updateOfOneTick();
+        assertEquals(20, game.stockOf(GROCERIES));
+        assertEquals(0, game.stockOf(CLOTHING));
+    }
+
+    @Test
+    void poweredShopsKeepTheirSpecializationAndStock()
+    {
+        var grid = new Grid();
+        grid.restoreConstruction(new PowerPlant(), 2, 2);
         grid.restoreConstruction(new Commercial(CLOTHING), 4, 1);
         grid.restoreConstruction(new Commercial(CLOTHING), 4, 2);
         grid.restoreConstruction(new Commercial(FURNITURE), 4, 3);
@@ -48,14 +76,14 @@ class PortTradeTest
         var next = new PortTrade.Order(Map.of(CLOTHING, 30));
         dock.enqueue(first);
         dock.enqueue(next);
-        for (int i = 0; i < 2; i++) trade.produce(new Commercial(CLOTHING));
-        for (int i = 0; i < 2; i++) trade.produce(new Commercial(FURNITURE));
+        for (int i = 0; i < 2; i++) trade.produce(poweredShop(CLOTHING));
+        for (int i = 0; i < 2; i++) trade.produce(poweredShop(FURNITURE));
         assertFalse(trade.deliver(dock, first, city));
         assertFalse(trade.deliver(dock, next, city));
         assertEquals(20, trade.stockOf(CLOTHING));
         assertEquals(20, trade.stockOf(FURNITURE));
         assertEquals(1500, city.getBudget());
-        trade.produce(new Commercial(FURNITURE));
+        trade.produce(poweredShop(FURNITURE));
         assertTrue(trade.deliver(dock, first, city));
         assertFalse(trade.deliver(dock, first, city));
         assertEquals(0, trade.stockOf(CLOTHING));
@@ -184,7 +212,7 @@ class PortTradeTest
         dock.enqueue(order);
         items.forEach((product, quantity) ->
         {
-            for (int i = 0; i < quantity; i += 10) trade.produce(new Commercial(product));
+            for (int i = 0; i < quantity; i += 10) trade.produce(poweredShop(product));
         });
         assertEquals(items, order.items());
         assertTrue(trade.deliver(dock, order, city));

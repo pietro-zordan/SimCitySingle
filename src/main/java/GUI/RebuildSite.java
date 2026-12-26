@@ -25,7 +25,7 @@ final class RebuildSite
 
     private final StreetTraffic traffic;
     private final List<Edge> fence = new ArrayList<>();
-    private final List<Cell> ground = new ArrayList<>();
+    private final Set<Cell> area = new HashSet<>();
     private final List<Cell> cranes = new ArrayList<>();
     private final List<Lift> lifts = new ArrayList<>();
     private final List<Truck> trucks = new ArrayList<>();
@@ -42,7 +42,7 @@ final class RebuildSite
     {
         waiting = List.of();
         fence.clear();
-        ground.clear();
+        area.clear();
         cranes.clear();
         lifts.clear();
         trucks.clear();
@@ -68,7 +68,6 @@ final class RebuildSite
             CellState state = states[lot.row()][lot.column()];
             if (!next.contains(lot) && !state.empty() && !state.onFire())
             {
-                ground.remove(lot);
                 cranes.remove(lot);
                 lifts.add(new Lift(lot, state, now));
                 dispatch(lot, now);
@@ -78,16 +77,13 @@ final class RebuildSite
         if (!active()) { clear(); return; }
         // L'ultima posa mantiene il recinto anche dopo il rilascio delle celle nel modello.
         if (waiting.isEmpty()) return;
-        ground.clear();
-        Set<Cell> area = new HashSet<>();
+        area.clear();
         for (int r = 0; r < states.length; r++)
         {
             for (int c = 0; c < states[r].length; c++)
             {
                 if (!game.isReconstructionArea(r, c)) continue;
-                Cell cell = new Cell(r, c);
-                area.add(cell);
-                if (states[r][c].empty()) ground.add(cell);
+                area.add(new Cell(r, c));
             }
         }
         fence.clear();
@@ -95,13 +91,37 @@ final class RebuildSite
             for (Direction side : Direction.values())
                 if (!area.contains(cell.next(side))) fence.add(new Edge(cell, side));
 
-        // Distribuisce le gru su piazzole libere, mai su una strada o su una casa ricostruita.
+        // Distribuisce le gru su tutta la fascia. A parità di spazio preferisce la seconda
+        // fila, così il braccio ha spazio per muoversi lontano dal bordo della mappa.
         cranes.clear();
-        for (Cell lot : waiting)
+        while (cranes.size() < 4)
         {
-            if (cranes.size() >= 4) break;
-            if (cranes.stream().noneMatch(c -> distance(c, lot) < 6)) cranes.add(lot);
+            Cell best = null;
+            int bestScore = -1;
+            for (Cell lot : waiting)
+            {
+                int gap = 100;
+                for (Cell crane : cranes) gap = Math.min(gap, distance(crane, lot));
+                if (gap < 6) continue;
+                int score = Math.min(12, gap);
+                if (lot.row() > 0 && lot.row() < states.length - 1) score += 3;
+                if (lot.column() > 0 && lot.column() < states[0].length - 1) score += 2;
+                if (score > bestScore)
+                {
+                    best = lot;
+                    bestScore = score;
+                }
+            }
+            if (best == null) break;
+            cranes.add(best);
         }
+    }
+
+    // Il montante resta all'interno del recinto anche sulla costa sinistra e destra.
+    private int mastSide(Cell lot)
+    {
+        if (!area.contains(lot.next(Direction.WEST))) return 1;
+        return -1;
     }
 
     private static int distance(Cell a, Cell b)
@@ -192,27 +212,21 @@ final class RebuildSite
         if (waiting.isEmpty())
             fade = Math.min(1, (LIFT_SECONDS - now + lifts.get(lifts.size() - 1).start) * 3);
         g.setGlobalAlpha(fade * (1 - 0.32 * night));
-        for (Cell lot : ground) RebuildArt.soil(g, x(lot), y(lot));
         for (Cell lot : waiting) RebuildArt.foundation(g, x(lot), y(lot));
         for (Lift lift : lifts)
         {
-            double t = now - lift.start;
-            if (t < 2.12)
-            {
-                RebuildArt.soil(g, x(lift.cell), y(lift.cell));
-                RebuildArt.foundation(g, x(lift.cell), y(lift.cell));
-            }
+            if (now - lift.start < 2.12) RebuildArt.foundation(g, x(lift.cell), y(lift.cell));
         }
-        for (Edge edge : fence) RebuildArt.fence(g, x(edge.cell), y(edge.cell), edge.side, now);
+        for (Edge edge : fence) RebuildArt.fence(g, x(edge.cell), y(edge.cell), edge.side);
         for (Lift lift : lifts)
         {
             double t = now - lift.start;
-            RebuildArt.place(g, x(lift.cell), y(lift.cell), t, lift.building);
+            RebuildArt.place(g, x(lift.cell), y(lift.cell), t, lift.building, mastSide(lift.cell));
         }
         for (Cell lot : cranes)
         {
             if (awayFromLifts(lot))
-                RebuildArt.idle(g, x(lot), y(lot), now);
+                RebuildArt.idle(g, x(lot), y(lot), now, mastSide(lot));
         }
         g.setGlobalAlpha(fade);
         for (Truck truck : trucks) drive(g, truck, now - truck.start);

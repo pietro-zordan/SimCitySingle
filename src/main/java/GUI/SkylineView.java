@@ -21,6 +21,8 @@ final class SkylineView extends Pane
     private static final Color INK = Color.web("#07152f");
     private static final Color SUN = Color.web("#fff3ad");
     private static final Color MOON = Color.web("#e7faff");
+    private static final Color[] RAINBOW = {Color.web("#ff6967"), Color.web("#ffac48"), Color.web("#fff475"),
+            Color.web("#62f59b"), Color.web("#5acaff"), Color.web("#9470ff"), Color.web("#e797ff")};
     final HarborView harbor = new HarborView();
     final CoastFrame frame = new CoastFrame();
     private final IslandWater water = new IslandWater();
@@ -93,7 +95,7 @@ final class SkylineView extends Pane
         drawSky(w, h);
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
-        drawPassages(w, h);
+        drawPassages(w, h, coast);
     }
 
     void moveBoats(double time)
@@ -219,7 +221,7 @@ final class SkylineView extends Pane
     }
 
     // Si aggiorna soltanto la fascia interessata dal passaggio. A riposo il livello resta nascosto.
-    private void drawPassages(double w, double h)
+    private void drawPassages(double w, double h, Bounds coast)
     {
         WaterfrontLife.Scene scene = life.sceneAt(time);
         boolean flying = scene == WaterfrontLife.Scene.PLANE;
@@ -248,7 +250,7 @@ final class SkylineView extends Pane
         g.clearRect(0, 0, w, height);
         g.save();
         if (rain.clouds() > 0) rainClouds(lighting, w, h, time, rain.clouds());
-        if (rain.rainbow() > 0 && lighting.sun() > 0) rainbow(w, h, rain.rainbow() * lighting.sun());
+        if (rain.rainbow() > 0 && lighting.sun() > 0) rainbow(coast, rain.rainbow() * lighting.sun());
         if (scene != null) life.draw(g, w, h, time, snow, rain);
         g.restore();
     }
@@ -279,22 +281,37 @@ final class SkylineView extends Pane
         g.restore();
     }
 
-    // L'arcobaleno compare sul mare solo se torna la luce del sole.
-    private void rainbow(double w, double h, double strength)
+    record Rainbow(double center, double base, double radiusX, double radiusY, double band) { }
+
+    // Usa solo il cielo sopra le celle visibili, anche con la mappa ingrandita e decentrata.
+    static Rainbow rainbowAbove(Bounds coast, double canvasHeight)
     {
-        double radius = Math.min(w * 0.25, h * 0.40);
-        double band = radius * 0.018;
+        double space = Math.max(0, Math.min(canvasHeight, coast.getMinY()));
+        double radiusX = Math.min(coast.getWidth() * 0.46, space * 2);
+        double radiusY = Math.min(space * 0.82, radiusX * 0.72);
+        double band = radiusY * 0.046;
+        return new Rainbow(coast.getCenterX(), space * 0.91, radiusX, radiusY, band);
+    }
+
+    private void rainbow(Bounds coast, double strength)
+    {
+        Rainbow arc = rainbowAbove(coast, passing.getHeight());
+        if (arc.band() < 0.5) return;
         g.save();
-        g.setGlobalAlpha(0.33 * strength);
-        g.setLineWidth(band + 0.5);
-        for (String color : new String[]{"#ff7169", "#ffba62", "#fff38a", "#76f3bf", "#7edfff", "#a18aff"})
+        g.setGlobalAlpha(0.65 * strength);
+        g.setLineWidth(arc.band() + 0.5);
+        double rx = arc.radiusX();
+        double ry = arc.radiusY();
+        for (Color color : RAINBOW)
         {
-            g.setStroke(Color.web(color));
-            g.strokeArc(w * 0.74 - radius, h * 0.55 - radius, radius * 2, radius * 2,
-                    0, 180, javafx.scene.shape.ArcType.OPEN);
-            radius -= band;
+            // Le estremità svaniscono poco sopra il bordo dell'isola.
+            g.setStroke(new LinearGradient(0, arc.base() - ry, 0, arc.base(), false, CycleMethod.NO_CYCLE,
+                    new Stop(0.48, color), new Stop(1, Color.TRANSPARENT)));
+            g.strokeArc(arc.center() - rx, arc.base() - ry, 2 * rx, 2 * ry, 0, 180,
+                    javafx.scene.shape.ArcType.OPEN);
+            rx -= arc.band();
+            ry -= arc.band();
         }
         g.restore();
     }
-
 }

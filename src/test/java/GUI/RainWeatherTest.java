@@ -1,11 +1,29 @@
 package GUI;
 
+import javafx.geometry.BoundingBox;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RainWeatherTest
 {
+    @Test
+    void rainbowStaysAboveTheVisibleMapAndInsideTheSkyCanvas()
+    {
+        for (var map : new BoundingBox[]{new BoundingBox(456, 144, 565, 565),
+                new BoundingBox(82, 62, 407, 407), new BoundingBox(280, 390, 320, 320)})
+        {
+            var arc = SkylineView.rainbowAbove(map, 360);
+            double margin = (arc.band() + 0.5) / 2;
+            assertTrue(arc.band() > 0.5);
+            assertEquals(map.getCenterX(), arc.center());
+            assertTrue(arc.center() - arc.radiusX() - margin >= map.getMinX());
+            assertTrue(arc.center() + arc.radiusX() + margin <= map.getMaxX());
+            assertTrue(arc.base() - arc.radiusY() - margin >= 0);
+            assertTrue(arc.base() + margin < Math.min(map.getMinY(), 360));
+        }
+    }
+
     @Test
     void rainStartsOnlyOnRequestAndRoadsDryLast()
     {

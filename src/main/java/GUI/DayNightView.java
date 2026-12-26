@@ -116,14 +116,17 @@ final class DayNightView
             {
                 lastWeatherFrame = now;
                 effects.draw(controls, seconds, weather, lighting.lights());
-                cityLife.setVisible(weatherAllowed() && lights.isVisible());
-                if (cityLife.isVisible())
+                boolean trafficVisible = weatherAllowed() && lights.isVisible();
+                boolean siteVisible = cityLife.site.active() && soundManager != null && controls.isVisible();
+                cityLife.setVisible(trafficVisible || siteVisible);
+                // La linea della scossa ridisegna anche i lotti vuoti. Tieni i lavori sopra di essa.
+                cityLife.setViewOrder(siteVisible && !lights.isVisible() ? -1 : 0);
+                if (trafficVisible)
                 {
                     var rescue = brigade.draw(seconds);
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
                     cityLife.traffic.allowChase(!brigade.isVisible());
                     double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get());
-                    cityLife.site.playSounds(soundManager, seconds, cityLife.getWidth());
                     PoliceChase chase = cityLife.traffic.chase();
                     if (chase != null && chase.patrol.pursuing)
                         soundManager.setPoliceChase(chase.patrol.opacity,
@@ -136,10 +139,13 @@ final class DayNightView
                 }
                 else if (soundManager != null)
                 {
+                    if (siteVisible) cityLife.drawSiteOnly(seconds, lighting.lights());
                     cityLife.traffic.allowChase(false);
                     soundManager.setPoliceChase(0, 0);
                     soundManager.setFireBrigade(0, false);
                 }
+                if (siteVisible && !atSea && !blackout.isVisible())
+                    cityLife.site.playSounds(soundManager, seconds, cityLife.getWidth());
                 if (snow.flakes() > 0)
                 {
                     skyFlakes.draw(seconds, snow.flakes());

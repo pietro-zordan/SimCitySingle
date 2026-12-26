@@ -147,4 +147,16 @@ class RebuildSiteTest
         assertFalse(site.active());
         assertTrue(traffic.deliveries.isEmpty());
     }
+
+    @Test
+    void aSecondWaveDoesNotRestartSetupOrPauseTheTrucks()
+    {
+        hitPort(true, true);
+        site.afterWave(1, false);
+        game.updateOfOneTick();
+        sync(1.1);
+        var audio = mock(SoundManager.class);
+        site.playSounds(audio, 3.25, 619);
+        verify(audio).playBuildingLanding(anyDouble());
+    }
 }

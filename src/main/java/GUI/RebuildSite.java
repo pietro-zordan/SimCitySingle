@@ -61,6 +61,8 @@ final class RebuildSite
     // Solo dopo un'onda appena vista. Caricando un salvataggio il cantiere è già allestito.
     void afterWave(double now, boolean horizontal)
     {
+        // Una seconda onda può aggiungere lotti senza smontare il cantiere esistente.
+        if (active()) return;
         this.horizontal = horizontal;
         setupStart = now + 1.25;
         nextDelivery = setupStart + 0.65;

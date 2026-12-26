@@ -201,7 +201,10 @@ final class HarborView extends Pane
             if (!wake.isVisible()) getChildren().remove(fading.remove(i));
         }
 
-        for (Ship ship : ships) ship.pause(!ready || !ship.pier.isVisible(), time);
+        // Il blocco degli scambi non arresta la navigazione. Congela soltanto la sosta
+        // al molo, così al termine dell'evento resta tempo per eseguire la consegna.
+        for (Ship ship : ships)
+            ship.pause(!ship.pier.isVisible() || (!ready && ship.moored && !ship.departed), time);
         if (ready)
         {
             advanceVisits(time);
@@ -369,7 +372,7 @@ final class HarborView extends Pane
         return (int) Math.round(Math.max(dx, dy));
     }
 
-    // Registra i bersagli prima che il missile o un'altra esplosione rimuova il molo.
+    // Memorizza anche gli scafi che rimarranno senza pontile prima dell'arrivo dell'onda.
     void prepareBlast(ExplosionInfo blast)
     {
         if (!blast.isNuclear() || island == null) return;
@@ -379,15 +382,23 @@ final class HarborView extends Pane
             int ring = blastRing(blast, ship.center(), island, width, step);
             if (ring <= blast.getRadius())
                 exposed.computeIfAbsent(ship, key -> new HashMap<>()).put(blast, ring);
+            else if (exposed.containsKey(ship))
+            {
+                var targets = exposed.get(ship);
+                targets.remove(blast);
+                if (targets.isEmpty()) exposed.remove(ship);
+            }
         }
     }
 
     void blastRing(ExplosionInfo blast, int ring, double time)
     {
+        // Durante il volo del missile uno scafo può entrare o uscire dal raggio.
+        prepareBlast(blast);
         if (exposed.isEmpty()) return;
         for (Ship ship : new ArrayList<>(exposed.keySet()))
         {
-            if (exposed.get(ship).getOrDefault(blast, -1) == ring) sink(ship, time, null);
+            if (exposed.get(ship).getOrDefault(blast, Integer.MAX_VALUE) <= ring) sink(ship, time, null);
         }
     }
 

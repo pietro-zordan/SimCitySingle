@@ -213,4 +213,66 @@ class HarborViewTest
         verify(market).deliver(0, 7, second);
         assertNull(harbor.passingShip(18.1, SeaHunt.BITE));
     }
+
+    @Test
+    void blockedTradesDoNotStopApproachingOrDepartingShips()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        var order = new PortTrade.Order(Map.of(Product.CLOTHING, 30));
+        when(market.ready()).thenReturn(true);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));
+        when(market.approach(0, 7)).thenReturn(order).thenReturn(null);
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        harbor.draw(1400, 900, grid, grid, 0, 0, 0);
+        harbor.draw(1400, 900, grid, grid, 4, 0, 0);
+        var ship = harbor.getChildren().stream().filter(HarborView.Ship.class::isInstance)
+                .map(HarborView.Ship.class::cast).findFirst().orElseThrow();
+        double before = ship.center().getX();
+        when(market.ready()).thenReturn(false);
+        harbor.draw(1400, 900, grid, grid, 4.1, 0, 0);
+        harbor.moveShip(5);
+        assertTrue(ship.center().getX() > before + 20);
+        for (double t : new double[]{6, 9.9, 10.1, 11, 25})
+            harbor.draw(1400, 900, grid, grid, t, 0, 0);
+        assertTrue(ship.moored);
+        verify(market, never()).deliver(anyInt(), anyInt(), any());
+        verify(market, never()).depart(anyInt(), anyInt(), any());
+        when(market.ready()).thenReturn(true);
+        harbor.draw(1400, 900, grid, grid, 26, 0, 0);
+        harbor.draw(1400, 900, grid, grid, 27, 0, 0);
+        verify(market).deliver(0, 7, order);
+        harbor.draw(1400, 900, grid, grid, 34, 0, 0);
+        verify(market).depart(0, 7, order);
+        double departure = ship.center().getX();
+        when(market.ready()).thenReturn(false);
+        harbor.draw(1400, 900, grid, grid, 34.1, 0, 0);
+        harbor.moveShip(36);
+        assertTrue(ship.center().getX() > departure + 20);
+    }
+
+    @Test
+    void blastFollowsTheShipInsteadOfHittingItsOldPosition()
+    {
+        var harbor = new HarborView();
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        harbor.draw(1400, 900, grid, grid, 0, 0, 0);
+        harbor.draw(1400, 900, grid, grid, 4, 0, 0);
+        var ship = harbor.getChildren().stream().filter(HarborView.Ship.class::isInstance)
+                .map(HarborView.Ship.class::cast).findFirst().orElseThrow();
+        var blast = new ExplosionInfo(1, 0, 4, true);
+        assertTrue(HarborView.blastRing(blast, ship.center(), grid, 619, 31) <= 4);
+        harbor.prepareBlast(blast);
+        harbor.moveShip(8);
+        assertTrue(HarborView.blastRing(blast, ship.center(), grid, 619, 31) > 4);
+        try (var impacts = mockStatic(ShipImpact.class))
+        {
+            for (int ring = 0; ring <= 4; ring++) harbor.blastRing(blast, ring, 8);
+            impacts.verifyNoInteractions();
+            assertTrue(harbor.getChildren().contains(ship));
+        }
+    }
 }

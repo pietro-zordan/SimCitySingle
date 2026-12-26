@@ -74,6 +74,16 @@ final class CityLife extends Canvas
         }
     }
 
+    // Mantiene gru e camion sullo stesso Canvas mentre il traffico è sospeso.
+    void drawSiteOnly(double time, double lights)
+    {
+        previous = time;
+        site.advance(time);
+        if (painted) g.clearRect(0, 0, getWidth(), getHeight());
+        painted = site.active();
+        if (painted) site.draw(g, time, lights);
+    }
+
     // Restituisce la posizione stereo di un singolo passaggio sul bagnato, se presente.
     double draw(double time, double lights, RainWeather.Frame rain, double snow, double dry)
     {

@@ -23,8 +23,15 @@ public final class FireStation extends Construction
     // Ricerca in ampiezza dall'incendio. La prima caserma trovata è la più vicina per strada.
     public static List<Position> route(Grid grid, Cell target, Set<Cell> burning)
     {
-        if (grid.getFireStationCount() == 0) return List.of();
-        return search(grid, target, burning, (cell, current) ->
+        var paths = routes(grid, target, burning, 1);
+        return paths.isEmpty() ? List.of() : paths.get(0);
+    }
+
+    // Raccoglie le alternative in ordine di distanza, senza attraversare una caserma.
+    public static List<List<Position>> routes(Grid grid, Cell target, Set<Cell> burning, int limit)
+    {
+        if (grid.getFireStationCount() == 0 || limit <= 0) return List.of();
+        return search(grid, target, burning, limit, (cell, current) ->
                 current != target && cell.getConstruction() instanceof FireStation);
     }
 
@@ -34,12 +41,14 @@ public final class FireStation extends Construction
         Cell start = grid.getCell(from.row(), from.column());
         Cell end = grid.getCell(to.row(), to.column());
         if (start == end) return List.of(from);
-        return search(grid, end, Set.of(), (cell, current) -> cell == start);
+        var paths = search(grid, end, Set.of(), 1, (cell, current) -> cell == start);
+        return paths.isEmpty() ? List.of() : paths.get(0);
     }
 
-    private static List<Position> search(Grid grid, Cell target, Set<Cell> burning,
+    private static List<List<Position>> search(Grid grid, Cell target, Set<Cell> burning, int limit,
                                          BiPredicate<Cell, Cell> origin)
     {
+        var paths = new ArrayList<List<Position>>();
         Cell[][] towardFire = new Cell[grid.getNumberOfRows()][grid.getNumberOfColumns()];
         var queue = new ArrayDeque<Cell>();
         queue.add(target);
@@ -61,7 +70,10 @@ public final class FireStation extends Construction
                     {
                         route.add(new Position(c.getRow(), c.getColumn()));
                     }
-                    return List.copyOf(route);
+                    paths.add(List.copyOf(route));
+                    if (paths.size() >= limit) return paths;
+                    towardFire[row][column] = current;
+                    continue;
                 }
                 if (next.getConstruction() instanceof Road)
                 {
@@ -70,6 +82,6 @@ public final class FireStation extends Construction
                 }
             }
         }
-        return List.of();
+        return paths;
     }
 }

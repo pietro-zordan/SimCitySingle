@@ -37,6 +37,7 @@ final class FireBrigadeView extends Canvas
         final FireEngine engine;
         Point2D previous;
         double angle;
+        boolean sharedStop;
 
         Mission(List<Position> route, double time)
         {
@@ -86,6 +87,17 @@ final class FireBrigadeView extends Canvas
             mission.engine.update(controller, orders.remove(station), fireActive, time);
         }
         orders.forEach((station, route) -> missions.put(station, new Mission(route, time)));
+
+        // Se due edifici affacciano sulla stessa strada, ciascun camion accosta dal suo lato.
+        var stops = new LinkedHashMap<Position, Mission>();
+        for (Mission mission : missions.values())
+        {
+            var path = mission.engine.path;
+            mission.sharedStop = false;
+            if (mission.engine.returning) continue;
+            Mission other = stops.put(path.get(path.size() - 1), mission);
+            if (other != null) other.sharedStop = mission.sharedStop = true;
+        }
         setVisible(!missions.isEmpty());
     }
 
@@ -140,8 +152,13 @@ final class FireBrigadeView extends Canvas
             Point2D pos = position(engine.path, distance);
             Point2D forward = position(engine.path, distance + 0.02).subtract(position(engine.path, distance - 0.02));
             if (forward.magnitude() > 0) m.angle = Math.toDegrees(Math.atan2(forward.getY(), forward.getX()));
-            m.previous = pos;
             double parked = engine.parked(time);
+            if (m.sharedStop && parked > 0)
+            {
+                Point2D side = center(engine.target).subtract(pos).normalize();
+                pos = pos.add(side.multiply(8 * Math.min(1, parked / SPRAY_START)));
+            }
+            m.previous = pos;
             if (engine.spraying && parked >= PUT_OUT && finish.test(engine.target)) engine.spraying = false;
 
             // Un solo suono per tipo, anche se intervengono più caserme.

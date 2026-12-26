@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Random;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 
 /* Gestisce l'evento incendio.
@@ -30,6 +32,9 @@ public class Fire extends Event{
 
     // Include anche le celle che hanno resistito, per non ripetere il tiro da più lati.
     private final Set<Cell> involvedCells = new HashSet<>();
+
+    // Conserva l'abbinamento fra edificio e caserma quando un'altra squadra finisce prima.
+    private final Map<Cell, Position> assigned = new LinkedHashMap<>();
 
     // Inizializza l'incendio e il valore necessario per il suo avvio casuale.
     public Fire(City city, Grid grid) {
@@ -134,14 +139,63 @@ public class Fire extends Event{
 
     public List<List<Position>> routes()
     {
-        var result = new ArrayList<List<Position>>();
+        var choices = new LinkedHashMap<Cell, List<List<Position>>>();
+        var orders = new LinkedHashMap<Position, List<Position>>();
         for (Cell target : cellsToBurnNextTick)
         {
             if (!isBurnable(target)) continue;
-            var route = FireStation.route(grid, target, cellsToBurnNextTick);
-            if (!route.isEmpty()) result.add(route);
+            var routes = FireStation.routes(grid, target, cellsToBurnNextTick, grid.getFireStationCount());
+            choices.put(target, routes);
+            for (var route : routes)
+            {
+                if (route.get(0).equals(assigned.get(target))) orders.put(route.get(0), route);
+            }
         }
-        return result;
+
+        var waiting = new LinkedHashSet<>(choices.keySet());
+        for (var route : orders.values()) waiting.remove(destination(route));
+        for (Cell target : waiting)
+        {
+            if (orders.size() == grid.getFireStationCount()) break;
+            dispatch(target, choices, orders, new HashSet<>());
+        }
+        assigned.clear();
+        for (var route : orders.values()) assigned.put(destination(route), route.get(0));
+        return List.copyOf(orders.values());
+    }
+
+    // Prima cerca un mezzo libero. Se tutte le caserme sono occupate, verifica se una
+    // delle fiamme già servite può essere raggiunta anche da un'altra caserma.
+    private boolean dispatch(Cell target, Map<Cell, List<List<Position>>> choices,
+                             Map<Position, List<Position>> orders, Set<Position> visited)
+    {
+        for (var route : choices.get(target))
+        {
+            Position station = route.get(0);
+            if (!orders.containsKey(station))
+            {
+                orders.put(station, route);
+                return true;
+            }
+        }
+        for (var route : choices.get(target))
+        {
+            Position station = route.get(0);
+            if (!visited.add(station)) continue;
+            Cell previous = destination(orders.get(station));
+            if (dispatch(previous, choices, orders, visited))
+            {
+                orders.put(station, route);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Cell destination(List<Position> route)
+    {
+        Position end = route.get(route.size() - 1);
+        return grid.getCell(end.row(), end.column());
     }
 
     // Si salva la costruzione raggiunta. Le scintille possono aver già acceso i vicini.
@@ -215,6 +269,7 @@ public class Fire extends Event{
     public void restoreFire(List<Cell> pending, List<Cell> involved)
     {
         cellsToBurnNextTick.clear();
+        assigned.clear();
         involvedCells.clear();
         queued.clear();
         generation = 0;

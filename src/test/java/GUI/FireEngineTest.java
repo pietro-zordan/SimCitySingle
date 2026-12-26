@@ -35,6 +35,31 @@ class FireEngineTest
     }
 
     @Test
+    void twoStationsPutOutTwoFlamesWithoutAnotherTick()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        grid.restoreConstruction(new FireStation(), 2, 7);
+        for (int col = 2; col <= 7; col++) grid.restoreConstruction(new Road(), 3, col);
+        grid.restoreConstruction(new Residential(), 4, 6);
+        grid.restoreConstruction(new Residential(), 4, 7);
+        var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
+        game.restoreEventState(new EventState(EventType.FIRE, 1, null, 0, 0, false, 0,
+                List.of(first, second), List.of(first, second), List.of()));
+        var brigade = new FireBrigadeView();
+        brigade.reset(619, 619, 31);
+        brigade.onArrival(p -> game.extinguish(p.row(), p.column()));
+        brigade.dispatch(game, 0);
+        assertTrue(brigade.draw(3.2).water());
+        brigade.draw(9);
+        assertFalse(game.hasFlames());
+        assertEquals(120, game.getCurrentTick());
+        brigade.dispatch(game, 9);
+        brigade.draw(20);
+        assertFalse(brigade.isVisible());
+    }
+
+    @Test
     void rainDoesNotInterruptTheHoseOrSendTheTruckHome()
     {
         var game = city();

@@ -23,6 +23,48 @@ class FireStationTest
     }
 
     @Test
+    void trucksKeepTheirOwnTargetWhenTheNearestStationIsShared()
+    {
+        Grid grid = street();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        grid.restoreConstruction(new FireStation(), 2, 7);
+        grid.restoreConstruction(new Residential(), 4, 3);
+        grid.restoreConstruction(new Residential(), 4, 4);
+        var fire = new Fire(new City(grid, new StandardPolicy()), grid);
+        fire.igniteBuilding(grid.getCell(4, 3));
+        fire.igniteBuilding(grid.getCell(4, 4));
+        var routes = fire.routes();
+        assertEquals(2, routes.size());
+        assertEquals(new Position(2, 2), routes.get(0).get(0));
+        assertEquals(new Position(2, 7), routes.get(1).get(0));
+        assertEquals(routes, fire.routes());
+        assertTrue(fire.extinguish(grid.getCell(4, 3)));
+        assertEquals(List.of(routes.get(1)), fire.routes());
+    }
+
+    @Test
+    void aBuildingWithOnlyOneAccessGetsTheStationItNeeds()
+    {
+        Grid grid = new Grid();
+        // La caserma centrale serve due strade separate. Solo la strada a destra ha un'alternativa.
+        grid.restoreConstruction(new FireStation(), 3, 3);
+        grid.restoreConstruction(new Road(), 3, 2);
+        grid.restoreConstruction(new Road(), 3, 4);
+        grid.restoreConstruction(new Road(), 3, 5);
+        grid.restoreConstruction(new FireStation(), 3, 6);
+        grid.restoreConstruction(new Residential(), 4, 4);
+        grid.restoreConstruction(new Residential(), 4, 2);
+        var fire = new Fire(new City(grid, new StandardPolicy()), grid);
+        fire.igniteBuilding(grid.getCell(4, 4));
+        fire.igniteBuilding(grid.getCell(4, 2));
+        var routes = fire.routes();
+        assertEquals(2, routes.size());
+        assertTrue(routes.contains(List.of(new Position(3, 3), new Position(3, 2), new Position(4, 2))));
+        grid.removeConstruction(3, 6);
+        assertEquals(1, fire.routes().size());
+    }
+
+    @Test
     void costsExactly1500AndUnlocksAt120()
     {
         var early = new Controller(street(), new StandardPolicy(), 2000, 119, 0);

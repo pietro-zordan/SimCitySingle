@@ -14,7 +14,8 @@ public class Commercial extends EconomicBuilding
     private static final int NUM_EMPLOYEE = 30;
     private static final int MAINTENANCE_COST = 30;
 
-    public static final int UNITS_PER_TICK = 10;
+    public static final int TICKS_PER_UNIT = 2;
+    private int productionTicks;
     private final Product product;
 
     // Il sorteggio avviene una volta sola per negozio.
@@ -30,6 +31,23 @@ public class Commercial extends EconomicBuilding
     }
 
     public Product getProduct() { return product; }
+
+    // Conta solo i tick effettivamente alimentati. Un blackout sospende il lavoro in corso.
+    boolean produceUnit()
+    {
+        if (!isPowered()) return false;
+        productionTicks++;
+        if (productionTicks < TICKS_PER_UNIT) return false;
+        productionTicks = 0;
+        return true;
+    }
+
+    public int getProductionTicks() { return productionTicks; }
+
+    public void restoreProductionTicks(int ticks)
+    {
+        productionTicks = Math.max(0, Math.min(ticks, TICKS_PER_UNIT - 1));
+    }
 
     // Restituisce l'inquinamento prodotto se l'edificio è alimentato.
     @Override

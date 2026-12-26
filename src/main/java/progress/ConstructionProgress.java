@@ -32,6 +32,7 @@ public class ConstructionProgress {
     private int criminalActivityCreationTick;
     private ConstructionType disguise;
     private Product product;
+    private int productionTicks;
     private Port.Cargo cargo;
     private int stadiumWork;
 
@@ -109,6 +110,7 @@ public class ConstructionProgress {
         if (construction instanceof Commercial shop)
         {
             progress.product = shop.getProduct();
+            progress.productionTicks = shop.getProductionTicks();
         }
 
         if (construction instanceof PoliceStation)
@@ -217,6 +219,7 @@ public class ConstructionProgress {
         construction.setTsunamiInsured(tsunamiInsured);
         if (construction instanceof model.Stadium stadium) stadium.restoreWork(stadiumWork);
         if (construction instanceof Port port) port.restoreCargo(cargo);
+        if (construction instanceof Commercial shop) shop.restoreProductionTicks(productionTicks);
 
         if (construction instanceof NuclearPlant)
         {

@@ -3,6 +3,7 @@ package GUI;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import model.Product;
+import model.Commercial;
 
 // Le stesse icone identificano i negozi e la merce richiesta al porto.
 final class ShopTiles
@@ -12,6 +13,8 @@ final class ShopTiles
     private static final Color GOLD = Color.web("#ffcd68");
 
     private ShopTiles() { }
+
+    static final String PRODUCTION = "1 pezzo ogni " + Commercial.TICKS_PER_UNIT + " tick con corrente";
 
     static String name(Product product)
     {

@@ -5754,9 +5754,9 @@
   "pendingTsunamiReconstructions": [],
   "trade": {
     "stock": {
-      "CLOTHING": 200,
-      "GROCERIES": 200,
-      "FURNITURE": 200
+      "CLOTHING": 100,
+      "GROCERIES": 100,
+      "FURNITURE": 100
     },
     "arrivals": []
   }

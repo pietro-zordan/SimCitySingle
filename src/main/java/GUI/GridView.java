@@ -42,7 +42,7 @@ import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 import model.ConstructionType;
 import model.Product;
-import model.Commercial;
+import model.PortTrade;
 // import model.ExplosionInfo;
 
 // Rappresenta la griglia con due Canvas: uno per gli edifici, uno per gli effetti temporanei.
@@ -416,15 +416,19 @@ public final class GridView
             }
             else if (state.type() == ConstructionType.PORT)
             {
-                StringBuilder goods = new StringBuilder("Magazzino della città");
+                StringBuilder goods = new StringBuilder("Magazzino della città · limite ").append(PortTrade.CAPACITY_PER_PRODUCT).append(" per tipo");
                 for (Product product : Product.values())
                     goods.append("\n").append(ShopTiles.name(product)).append("  ").append(controller.stockOf(product));
                 message = goods.toString();
             }
             else if (state.product() != null)
             {
-                message = ShopTiles.name(state.product()) + "  ·  +" + Commercial.UNITS_PER_TICK
-                        + " per tick\nIn magazzino  " + controller.stockOf(state.product());
+                long stock = controller.stockOf(state.product());
+                String status = ShopTiles.PRODUCTION;
+                if (!state.powered()) status = "Produzione sospesa · manca corrente";
+                else if (stock >= PortTrade.CAPACITY_PER_PRODUCT) status = "Magazzino pieno";
+                message = ShopTiles.name(state.product()) + "  ·  " + status
+                        + "\nIn magazzino  " + stock + "  ·  limite " + PortTrade.CAPACITY_PER_PRODUCT;
             }
             else if (state.type() == ConstructionType.GRASS)
             {
@@ -657,7 +661,7 @@ public final class GridView
                     placementSound.run();
                     if (placed.stadium() != null) infoLabel.setText("Cantiere dello stadio · apertura fra 5 tick");
                     else if (placed.product() != null)
-                        infoLabel.setText(ShopTiles.name(placed.product()) + "  ·  +" + Commercial.UNITS_PER_TICK + " per tick");
+                        infoLabel.setText(ShopTiles.name(placed.product()) + "  ·  " + ShopTiles.PRODUCTION);
                     else
                         infoLabel.setText("Creato/a un/a " + selectedType + " (riga " + row + ", colonna " + column + ")");
                 }

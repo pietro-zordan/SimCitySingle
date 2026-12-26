@@ -23,6 +23,7 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.ArcType;
 import model.ConstructionType;
+import model.Port;
 
 public final class ConstructionToolbarView
 {
@@ -180,12 +181,13 @@ public final class ConstructionToolbarView
         }
         if (type == ConstructionType.PORT)
         {
-            button.setTooltip(new javafx.scene.control.Tooltip("Sul bordo della mappa, accanto a una strada."));
+            button.setTooltip(new javafx.scene.control.Tooltip("Sul bordo della mappa, accanto a una strada.\n"
+                    + "Manutenzione " + Port.MAINTENANCE_COST + " €/tick"));
         }
         if (type == ConstructionType.COMMERCIAL)
         {
             button.setTooltip(new javafx.scene.control.Tooltip(
-                    "Negozio casuale di vestiti, alimentari o arredamento.\nProduce 10 pezzi per tick."));
+                    "Negozio casuale di vestiti, alimentari o arredamento.\n" + ShopTiles.PRODUCTION));
         }
         buttons.put(type, button);
 

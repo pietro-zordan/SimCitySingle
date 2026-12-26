@@ -3,6 +3,8 @@ package model;
 // Il porto incassa solo dalle consegne alle portacontainer.
 public final class Port extends Construction
 {
+    public static final int MAINTENANCE_COST = 50;
+
     // I due posti seguono il molo anche quando la griglia si espande.
     public record Cargo(PortTrade.Order first, PortTrade.Order waiting, boolean paid) { }
     private Cargo cargo = new Cargo(null, null, false);
@@ -66,5 +68,5 @@ public final class Port extends Construction
         return row == 0 || column == 0 || row == rows - 1 || column == columns - 1;
     }
 
-    @Override public int getMaintenanceCost() { return 400; }
+    @Override public int getMaintenanceCost() { return MAINTENANCE_COST; }
 }

@@ -12,6 +12,7 @@ public final class PortTrade
 {
     private static final Map<Integer, Integer> REWARDS = Map.of(30, 500, 50, 800, 100, 1000);
     private static final List<Integer> TOTALS = REWARDS.keySet().stream().sorted().toList();
+    public static final int CAPACITY_PER_PRODUCT = 150;
     private static final int MAX_ARRIVALS = 3;
     private static final int WINDOW = 12;
 
@@ -56,8 +57,10 @@ public final class PortTrade
 
     void produce(Commercial shop)
     {
-        if (!shop.isPowered()) return;
-        stock.merge(shop.getProduct(), (long) Commercial.UNITS_PER_TICK, Long::sum);
+        Product product = shop.getProduct();
+        // I vecchi salvataggi possono superare il limite. Le scorte restano vendibili.
+        if (stockOf(product) >= CAPACITY_PER_PRODUCT) return;
+        if (shop.produceUnit()) stock.merge(product, 1L, Long::sum);
     }
 
     // La finestra comprende il tick corrente e gli undici precedenti. Conta anche le navi in coda.

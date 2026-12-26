@@ -121,10 +121,13 @@ final class DayNightView
                 {
                     var rescue = brigade.draw(seconds);
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
+                    cityLife.traffic.allowChase(!brigade.isVisible());
                     double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get());
-                    double patrol = cityLife.traffic.sirenBalance();
-                    if (Double.isFinite(patrol) && !brigade.isVisible())
-                        soundManager.playPoliceSiren(patrol);
+                    PoliceChase chase = cityLife.traffic.chase();
+                    if (chase != null && chase.patrol.pursuing)
+                        soundManager.setPoliceChase(chase.patrol.opacity,
+                                (chase.patrol.position.getX() / cityLife.getWidth() - 0.5) * 1.2);
+                    else soundManager.setPoliceChase(0, 0);
                     if (Double.isFinite(balance))
                     {
                         soundManager.playWetTires(balance);
@@ -132,6 +135,8 @@ final class DayNightView
                 }
                 else if (soundManager != null)
                 {
+                    cityLife.traffic.allowChase(false);
+                    soundManager.setPoliceChase(0, 0);
                     soundManager.setFireBrigade(0, false);
                 }
                 if (snow.flakes() > 0)

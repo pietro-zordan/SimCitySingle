@@ -121,6 +121,7 @@ public class SoundManager
         loadGameSound = loadClip("load_game.wav");
         defeatSound = loadClip("defeat.wav");
         policeSiren = loadClip("police_siren.wav");
+        policeSiren.setLooping(true);
         fireSiren = loadLoop("fire_siren.wav");
         fireHose = loadLoop("fire_hose.wav");
         firePlayer = loadClip("fire_roar.wav");
@@ -232,11 +233,17 @@ public class SoundManager
         missileSound.play();
     }
 
-    // La pattuglia fa un singolo passaggio stereo. Le emergenze hanno la precedenza.
-    public void playPoliceSiren(double balance)
+    // Una sola traccia per l'intero inseguimento, interrotta appena la volante scompare.
+    public void setPoliceChase(double intensity, double balance)
     {
-        if (!atSea && !eventAudible() && !thunder.isPlaying())
-            policeSiren.play(0.19, balance, 1);
+        if (intensity <= 0 || atSea || fireSiren.getVolume() > 0 || fireHose.getVolume() > 0
+                || firePlayer.isPlaying() || nuclearExplosionSound.isPlaying() || missileSound.isPlaying())
+        {
+            if (policeSiren.isPlaying()) policeSiren.stop();
+            return;
+        }
+        changeVolume(policeSiren, intensity);
+        if (!policeSiren.isPlaying()) policeSiren.play(0.19, balance, 1);
     }
 
     // La sirena sfuma all'arrivo. L'acqua segue i getti disegnati sulla griglia.

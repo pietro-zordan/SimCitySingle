@@ -39,7 +39,7 @@ final class StreetSprites
         Point2D direction = v.lane.tangent(v.progress);
         g.save();
         g.translate(point.getX(), point.getY());
-        g.rotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())));
+        g.rotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())) + v.skidAngle);
         g.setGlobalAlpha(v.opacity);
         if (v.bike)
         {
@@ -53,7 +53,7 @@ final class StreetSprites
             {
                 case BUS -> bus(g);
                 case SPORT -> sport(g, SPORT[v.id % SPORT.length]);
-                case POLICE -> patrol(g, time, time - v.sirenStart < 3.4);
+                case POLICE -> patrol(g, time, v.pursuing);
                 default -> car(g, PAINT[v.id % PAINT.length]);
             }
         }
@@ -201,7 +201,7 @@ final class StreetSprites
         g.fillRect(-4, -1.65, 0.6, 3.3);
     }
 
-    // Livrea bianco-azzurra e due lampeggianti alternati, più rapidi durante la sirena.
+    // La barra sul tetto resta spenta nel traffico ordinario.
     private static void patrol(GraphicsContext g, double time, boolean responding)
     {
         g.setFill(INK);
@@ -227,8 +227,9 @@ final class StreetSprites
             g.setFill(BLUE);
             g.fillRect(-1.25, side * 2.05 - 1.35, 1.8, 2.7);
         }
-        double y = (int) (time * (responding ? 8 : 3)) % 2 == 0 ? 2.3 : -2.3;
-        double radius = responding ? 7 : 4;
+        if (!responding) return;
+        double y = (int) (time * 8) % 2 == 0 ? 2.3 : -2.3;
+        double radius = 8;
         g.setFill(FLASH);
         g.fillOval(-0.4 - radius, y - radius, radius * 2, radius * 2);
     }

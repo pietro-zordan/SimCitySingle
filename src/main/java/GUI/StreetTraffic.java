@@ -132,7 +132,8 @@ final class StreetTraffic
         boolean lastBlock;
         boolean arrived;
         private double speed;
-        double sirenStart = Double.NEGATIVE_INFINITY;
+        boolean pursuing;
+        double skidAngle;
         Lane lane;
         Point2D position;
         double beyond;
@@ -171,8 +172,9 @@ final class StreetTraffic
     private static final Kind[] FLEET = { Kind.CAR, Kind.SPORT, Kind.BUS, Kind.POLICE, Kind.CAR,
             Kind.CAR, Kind.SPORT, Kind.CAR, Kind.CAR };
     private int departures;
-    private double nextSiren;
-    private double sirenBalance = Double.NaN;
+    private double nextChase = Double.NaN;
+    private PoliceChase chase;
+    private boolean chaseAllowed = true;
     private Cell blastCenter;
     private int blastRadius;
 
@@ -194,7 +196,8 @@ final class StreetTraffic
         connected.clear();
         vehicles.clear();
         departures = 0;
-        sirenBalance = Double.NaN;
+        chase = null;
+        nextChase = Double.NaN;
         spawnDelay = 0;
     }
 
@@ -219,6 +222,14 @@ final class StreetTraffic
                 if (vehicle.opacity > 0 && vehicle.beyond == 0) hit.add(vehicle);
             }
         }
+        if (chase != null)
+        {
+            boolean driverHit = distanceFromBlast(chase.driver) == radius;
+            boolean patrolHit = distanceFromBlast(chase.patrol) == radius;
+            if (driverHit && chase.driver.opacity > 0) hit.add(chase.driver);
+            if (patrolHit && chase.patrol.opacity > 0) hit.add(chase.patrol);
+            if (driverHit || patrolHit) chase = null;
+        }
         return hit;
     }
 
@@ -238,6 +249,7 @@ final class StreetTraffic
         else
         {
             changed |= roads.remove(cell);
+            if (chase != null && chase.uses(cell)) chase = null;
         }
     }
 
@@ -318,6 +330,7 @@ final class StreetTraffic
             Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.cell;
             if (gate == null && attempt < 10 && !trips.hasAddress(cell)
                     && (localTrip || exits(cell).size() != 1)) continue;
+            if (chase != null && chase.uses(cell)) continue;
             boolean free = true;
             for (Vehicle other : vehicles)
             {
@@ -361,11 +374,13 @@ final class StreetTraffic
         Lane lane = vehicle.lane;
         double remaining = next.distance(lane.d);
         Cell target = lane.target;
+        if (chase != null && !vehicle.lastBlock && remaining < 15 && chase.uses(target)) return true;
         boolean giveWay = false;
         boolean passing = false;
         for (Vehicle other : vehicles)
         {
-            if (other == vehicle) continue;
+            // La coda di un mezzo già uscito dalla mappa non occupa più l'incrocio.
+            if (other == vehicle || other.beyond >= other.kind.halfLength) continue;
             Lane peer = other.lane;
             // Ci si ferma prima dell'incrocio se un altro mezzo lo sta attraversando.
             // Una vettura in uscita sulla corsia opposta lascia libero il passaggio.
@@ -397,6 +412,9 @@ final class StreetTraffic
     {
         double remaining = v.position.distance(v.lane.d);
         double theirs = other.position.distance(other.lane.d);
+        // Dopo il passaggio della volante, chi è già in attesa riparte prima dei nuovi arrivi.
+        if (remaining >= 15 && theirs >= 15 && Math.abs(v.waiting - other.waiting) > 1)
+            return other.waiting > v.waiting;
         return theirs < remaining || theirs == remaining && other.id < v.id;
     }
 
@@ -457,12 +475,41 @@ final class StreetTraffic
         return Math.min(cars, 1 + roadCount / 6);
     }
 
-    // Un solo impulso all'inizio del passaggio, anche se la pattuglia rimane in strada.
-    double sirenBalance() { return sirenBalance; }
+    PoliceChase chase() { return chase; }
+
+    void allowChase(boolean allowed)
+    {
+        chaseAllowed = allowed;
+        if (!allowed) cancelChase();
+    }
+
+    private void cancelChase()
+    {
+        chase = null;
+        nextChase = Double.NaN;
+    }
+
+    // Il tempo è quello delle animazioni. I tick e il numero di fotogrammi non cambiano la frequenza.
+    private void updateChase(double dt, double seconds, int population)
+    {
+        if (!chaseAllowed || population <= 0 || connected.size() < PoliceChase.MIN_ROADS)
+        {
+            cancelChase();
+            return;
+        }
+        if (chase != null)
+        {
+            if (!chase.advance(dt)) chase = null;
+            return;
+        }
+        if (Double.isNaN(nextChase)) nextChase = seconds + random.nextDouble(35, 75);
+        if (seconds < nextChase || blastCenter != null) return;
+        chase = PoliceChase.find(connected, vehicles, step, random);
+        nextChase = seconds + (chase == null ? random.nextDouble(8, 16) : random.nextDouble(55, 110));
+    }
 
     List<Vehicle> advance(double dt, double seconds, int population, double night, double weather)
     {
-        sirenBalance = Double.NaN;
         if (changed)
         {
             // Una strada appena distrutta può interrompere la corsia nell'anello successivo.
@@ -481,6 +528,7 @@ final class StreetTraffic
             }
             changed = false;
         }
+        updateChase(dt, seconds, population);
         if (connected.isEmpty())
         {
             spawnDelay = 0;
@@ -523,13 +571,6 @@ final class StreetTraffic
                 current.opacity = Math.min(1, current.opacity + dt * 2);
                 move(current, dt, 1 - weather * 0.22);
                 if (current.beyond >= current.kind.halfLength + 9) vehicles.remove(current);
-                if (current.kind == Kind.POLICE && !current.lastBlock && seconds >= nextSiren && current.beyond == 0
-                        && current.waiting == 0 && current.opacity >= 0.9 && dt > 0)
-                {
-                    current.sirenStart = seconds;
-                    sirenBalance = (current.position.getX() / (columns * step) - 0.5) * 1.2;
-                    nextSiren = seconds + 35;
-                }
             }
         }
         return vehicles;

@@ -84,7 +84,7 @@ final class CityLife extends Canvas
             g.clearRect(0, 0, getWidth(), getHeight());
         }
         boolean active = details.update(time, snow);
-        painted = active || !buildings.isEmpty() || !vehicles.isEmpty();
+        painted = active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
         double balance = Double.NaN;
         if (!painted) return balance;
 
@@ -109,6 +109,7 @@ final class CityLife extends Canvas
                 nextSplash = time + 11 + v.id * 2;
             }
         }
+        if (traffic.chase() != null) traffic.chase().draw(g, time, lights, rain.wet());
         if (active) details.draw(g, time, dry, lights);
         return balance;
     }

@@ -161,7 +161,7 @@ the distance and direction of each visible strike.
 
 `police_siren.wav` is an original 3.4-second rising and falling siren generated
 with OpenAI Sound. High-pass filtered at 110 Hz and faded in and out, mono PCM16
-at 22.05 kHz. A passing patrol triggers it once with stereo panning.
+at 22.05 kHz. It loops only during a pursuit, with stereo panning at onset.
 
 ## Fire brigade
 

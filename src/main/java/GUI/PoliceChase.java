@@ -1,0 +1,163 @@
+package GUI;
+
+import GUI.StreetTraffic.Cell;
+import GUI.StreetTraffic.Direction;
+import GUI.StreetTraffic.Kind;
+import GUI.StreetTraffic.Lane;
+import GUI.StreetTraffic.Vehicle;
+import javafx.geometry.Point2D;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.Color;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+// Evento solo grafico. La pattuglia percorre le stesse curve dell'auto in fuga, con un breve ritardo.
+final class PoliceChase
+{
+    static final int MIN_ROADS = 7;
+    private static final int MAX_ROADS = 15;
+    private static final double DELAY = 0.72;
+    private static final Color RUBBER = Color.web("#132333");
+    private record Skid(Point2D center, Point2D side, double time) { }
+
+    final Vehicle driver;
+    final Vehicle patrol;
+    private final List<Lane> path;
+    private final Set<Cell> reserved = new HashSet<>();
+    private final ArrayDeque<Skid> tracks = new ArrayDeque<>();
+    private final double duration;
+    private double elapsed;
+    private int released;
+
+    // Cerca un tratto continuo senza auto né incroci già impegnati.
+    static PoliceChase find(List<Cell> connected, List<Vehicle> traffic, double step, Random random)
+    {
+        var free = new HashSet<>(connected);
+        for (Vehicle other : traffic)
+        {
+            free.remove(other.lane.cell);
+            free.remove(other.lane.target);
+        }
+        if (free.size() < MIN_ROADS) return null;
+        var trips = new StreetTrips(free);
+        var starts = new ArrayList<>(free);
+        List<Lane> best = List.of();
+        for (int attempt = 0; attempt < 5 && best.size() < MAX_ROADS; attempt++)
+        {
+            Cell cell = starts.get(random.nextInt(starts.size()));
+            // Solo strade interne, senza indirizzi intermedi o uscite verso il mare.
+            var route = trips.plan(cell, true, 0, 0, random);
+            if (route.size() + 1 < MIN_ROADS || route.size() + 1 <= best.size()) continue;
+            var lanes = new ArrayList<Lane>();
+            Direction in = route.getFirst();
+            while (!route.isEmpty() && lanes.size() < MAX_ROADS - 1)
+            {
+                Direction out = route.removeFirst();
+                lanes.add(new Lane(cell, in, out, step, false));
+                cell = cell.next(out);
+                in = out;
+            }
+            lanes.add(new Lane(cell, in, in, step, false));
+            best = lanes;
+        }
+        return best.isEmpty() ? null : new PoliceChase(best);
+    }
+
+    private PoliceChase(List<Lane> path)
+    {
+        this.path = path;
+        for (Lane lane : path) reserved.add(lane.cell);
+        driver = new Vehicle(1, path.get(0), Kind.SPORT);
+        patrol = new Vehicle(3, path.get(0), Kind.POLICE);
+        duration = (path.size() - 1) / 2.65;
+    }
+
+    boolean uses(Cell cell) { return reserved.contains(cell); }
+
+    // Rilascia le caselle appena superate dalla pattuglia, così il traffico riparte dietro di lei.
+    boolean advance(double dt)
+    {
+        if (dt <= 0) return true;
+        elapsed += dt;
+        double fade = Math.min(1, (duration + 0.65 - elapsed) / 0.45);
+        if (fade <= 0)
+        {
+            patrol.pursuing = false;
+            return false;
+        }
+        double lead = Math.min(duration, elapsed);
+        double behind = Math.max(0, Math.min(elapsed - DELAY, duration - 0.44));
+        place(driver, lead);
+        place(patrol, behind);
+        driver.opacity = Math.min(fade, elapsed / 0.18);
+        patrol.opacity = Math.min(fade, behind / 0.16);
+        patrol.pursuing = patrol.opacity > 0;
+        int clear = (int) (progress(behind) - 0.5);
+        while (released < clear) reserved.remove(path.get(released++).cell);
+        while (!tracks.isEmpty() && elapsed - tracks.getFirst().time > 0.52) tracks.removeFirst();
+        return true;
+    }
+
+    // Scatti di accelerazione e frenate, senza mai invertire la direzione.
+    private double progress(double t)
+    {
+        return 0.5 + 2.65 * t + 0.11 * Math.sin(2 * Math.PI * t / duration * Math.ceil(duration));
+    }
+
+    private void place(Vehicle vehicle, double t)
+    {
+        double distance = progress(t);
+        int index = (int) distance;
+        Lane lane = path.get(index);
+        vehicle.lane = lane;
+        vehicle.progress = distance - index;
+        vehicle.position = lane.point(vehicle.progress);
+        if (vehicle != driver) return;
+
+        Point2D forward = lane.tangent(vehicle.progress).normalize();
+        Point2D side = new Point2D(-forward.getY(), forward.getX());
+        // L'auto taglia la mezzeria e controsterza, la volante tiene la sua corsia.
+        double phase = t * 5.6 + 0.65 * Math.sin(3.2 * t);
+        double swing = Math.min(1, Math.min(t, duration - t) * 3);
+        double offset = swing * (5.8 * Math.sin(phase) - 3.2);
+        vehicle.position = vehicle.position.add(side.multiply(offset));
+        vehicle.skidAngle = swing * (18 * Math.cos(phase) + 7 * Math.sin(phase * 2));
+        if (t < duration && (Math.abs(vehicle.skidAngle) > 9 || lane.in != lane.out))
+            tracks.addLast(new Skid(vehicle.position.subtract(forward.multiply(6)), side, elapsed));
+    }
+
+    void draw(GraphicsContext g, double seconds, double lights, double wet)
+    {
+        g.save();
+        g.setStroke(RUBBER);
+        g.setLineWidth(1.35);
+        Skid previous = null;
+        for (Skid mark : tracks)
+        {
+            double age = elapsed - mark.time;
+            g.setGlobalAlpha(0.7 * (1 - age / 0.52));
+            if (previous != null && mark.time - previous.time < 0.12)
+            {
+                for (int side = -3; side <= 3; side += 6)
+                {
+                    Point2D a = previous.center.add(previous.side.multiply(side));
+                    Point2D b = mark.center.add(mark.side.multiply(side));
+                    g.strokeLine(a.getX(), a.getY(), b.getX(), b.getY());
+                }
+            }
+            g.setFill(Color.WHITE);
+            g.setGlobalAlpha(0.28 * (1 - age / 0.52));
+            double r = 1.5 + age * 7;
+            g.fillOval(mark.center.getX() - r, mark.center.getY() - r - age * 9, 2 * r, 2 * r);
+            previous = mark;
+        }
+        g.restore();
+        StreetSprites.draw(g, driver, seconds, lights, wet);
+        if (patrol.pursuing) StreetSprites.draw(g, patrol, seconds, lights, wet);
+    }
+}

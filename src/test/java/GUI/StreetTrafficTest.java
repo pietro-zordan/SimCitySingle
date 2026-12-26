@@ -181,7 +181,7 @@ class StreetTrafficTest
     }
 
     @Test
-    void variedTrafficHasOnePatrolAndOnlySoundsTheSirenWhileDriving()
+    void ordinaryPatrolNeverUsesItsSiren()
     {
         var traffic = new StreetTraffic(new Random(5));
         traffic.reset(31, 20, 20);
@@ -189,8 +189,7 @@ class StreetTrafficTest
             for (int col = 0; col < 20; col++) traffic.updateRoad(new Cell(row, col), true);
 
         var seen = java.util.EnumSet.noneOf(Kind.class);
-        double previous = Double.NEGATIVE_INFINITY;
-        int sirens = 0;
+
         for (int frame = 0; frame < 1100; frame++)
         {
             double time = 20 + frame * 0.1;
@@ -205,20 +204,9 @@ class StreetTrafficTest
                     patrol = vehicle;
                 }
             }
-            if (Double.isFinite(traffic.sirenBalance()))
-            {
-                assertNotNull(patrol);
-                assertEquals(0, patrol.beyond);
-                assertEquals(0, patrol.waiting);
-                assertEquals(time, patrol.sirenStart);
-                assertTrue(Math.abs(traffic.sirenBalance()) <= 1);
-                assertTrue(time - previous >= 35 - 1e-8);
-                previous = time;
-                sirens++;
-            }
+            if (patrol != null) assertFalse(patrol.pursuing);
         }
         assertEquals(java.util.EnumSet.allOf(Kind.class), seen);
-        assertTrue(sirens >= 2);
         assertNotNull(getClass().getResource("/music-effects/police_siren.wav"));
     }
 

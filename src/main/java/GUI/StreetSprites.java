@@ -6,6 +6,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
+import javafx.scene.paint.RadialGradient;
 
 // Sagome viste dall'alto, ruotate lungo la tangente della strada.
 final class StreetSprites
@@ -20,6 +21,15 @@ final class StreetSprites
             Color.web("#99de47"), Color.web("#ff9340"), Color.web("#ff7cb2")};
     private static final LinearGradient BEAM = new LinearGradient(6, 0, 21, 0, false, CycleMethod.NO_CYCLE,
             new Stop(0, Color.web("#ffeda0", 0.75)), new Stop(1, Color.TRANSPARENT));
+
+    private static final Color BLUE = Color.web("#0879e5");
+    private static final Color TEAL = Color.web("#00c7be");
+    private static final Color GOLD = Color.web("#ffb81f");
+    private static final Color IVORY = Color.web("#fff7db");
+    private static final Color[] SPORT = {Color.web("#ffbf09"), Color.web("#ff2548"), Color.web("#ae69ff")};
+    private static final RadialGradient FLASH = new RadialGradient(0, 0, 0.5, 0.5, 0.5, true,
+            CycleMethod.NO_CYCLE, new Stop(0, Color.WHITE), new Stop(0.21, Color.CYAN),
+            new Stop(0.46, Color.web("#068aff", 0.68)), new Stop(1, Color.TRANSPARENT));
 
     private StreetSprites() { }
 
@@ -37,16 +47,26 @@ final class StreetSprites
         }
         else
         {
-            car(g, PAINT[v.id % PAINT.length], v.opacity, lights, wet);
+            double extra = v.kind.halfLength - 7.5;
+            lighting(g, v.opacity, lights, wet, extra);
+            switch (v.kind)
+            {
+                case BUS -> bus(g);
+                case SPORT -> sport(g, SPORT[v.id % SPORT.length]);
+                case POLICE -> patrol(g, time, time - v.sirenStart < 3.4);
+                default -> car(g, PAINT[v.id % PAINT.length]);
+            }
         }
         g.restore();
     }
 
-    private static void car(GraphicsContext g, Color paint, double opacity, double lights, double wet)
+    private static void lighting(GraphicsContext g, double opacity, double lights, double wet, double extra)
     {
         double headlights = Math.max(lights, wet * 0.62);
         if (headlights > 0)
         {
+            g.save();
+            g.translate(extra, 0);
             g.setGlobalAlpha(opacity * headlights);
             g.setFill(BEAM);
             g.beginPath();
@@ -55,25 +75,30 @@ final class StreetSprites
             g.lineTo(21, 6);
             g.lineTo(6, 3);
             g.fill();
+            g.restore();
         }
         if (wet > 0)
         {
             g.setGlobalAlpha(opacity * wet * 0.62);
-            for (int side : new int[]{-1, 1})
+            for (int side = -1; side <= 1; side += 2)
             {
                 g.setFill(TAIL);
-                g.fillOval(-14, side * 2 - 0.65, 8, 1.3);
+                g.fillOval(-14 - extra, side * 2 - 0.65, 8, 1.3);
                 g.setFill(LAMP);
-                g.fillOval(7, side * 2 - 0.8, 9, 1.6);
+                g.fillOval(7 + extra, side * 2 - 0.8, 9, 1.6);
                 g.setFill(SHINE);
-                g.fillOval(-11, side * 4 - 0.6, 6, 1.2);
+                g.fillOval(-11 - extra, side * 4 - 0.6, 6, 1.2);
             }
         }
 
         g.setGlobalAlpha(opacity * 0.38);
         g.setFill(INK);
-        g.fillRoundRect(-8, -3.4, 16, 9, 6, 6);
+        g.fillRoundRect(-8 - extra, -3.4, 16 + 2 * extra, 9, 6, 6);
         g.setGlobalAlpha(opacity);
+    }
+
+    private static void car(GraphicsContext g, Color paint)
+    {
         g.fillRoundRect(-7.5, -4.5, 15, 9, 5, 5);
         g.setFill(paint);
         g.fillRoundRect(-6.6, -3.65, 13.2, 7.3, 4, 4);
@@ -91,6 +116,121 @@ final class StreetSprites
         g.setFill(TAIL);
         g.fillRect(-7, -2.6, 1.5, 1.6);
         g.fillRect(-7, 1, 1.5, 1.6);
+    }
+
+    // Autobus urbano con fiancate vetrate, porte doppie e climatizzatore sul tetto.
+    private static void bus(GraphicsContext g)
+    {
+        g.setFill(INK);
+        g.fillRoundRect(-12, -4.9, 24, 9.8, 3.5, 3.5);
+        g.setFill(TEAL);
+        g.fillRoundRect(-11.2, -4.1, 22.4, 8.2, 2.4, 2.4);
+        g.setFill(INK);
+        for (int x = -10; x < 8; x += 3)
+        {
+            g.fillRect(x, -4.05, 2.35, 1.65);
+            g.fillRect(x, 2.4, 2.35, 1.65);
+        }
+        g.fillRoundRect(7.5, -3.75, 3, 7.5, 1.8, 1.8);
+        g.setFill(SHINE);
+        g.fillRect(8.8, -2.95, 0.8, 4.1);
+        g.setFill(IVORY);
+        g.fillRoundRect(-10.6, -2.8, 18, 5.6, 1.5, 1.5);
+        g.setFill(GOLD);
+        g.fillRect(-10.2, -2.65, 17.4, 1);
+        g.fillRect(-1, 2.6, 0.8, 1.5);
+        g.fillRect(6.6, 2.6, 0.8, 1.5);
+        g.setFill(GLASS);
+        g.fillRoundRect(-8, -1.3, 6.7, 3.4, 1.2, 1.2);
+        g.setFill(SHINE);
+        for (int i = 0; i < 4; i++) g.fillRect(-7.3 + i * 1.55, -0.85, 0.8, 2.5);
+        g.setFill(TEAL);
+        g.fillRoundRect(1, -1, 3.8, 2.9, 1, 1);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            g.setFill(TAIL);
+            g.fillRect(-11.65, side * 2.8 - 0.9, 1.15, 1.8);
+            g.setFill(LAMP);
+            g.fillRect(10.3, side * 2.7 - 0.9, 1.25, 1.8);
+        }
+    }
+
+    // Due metà speculari formano i passaruota larghi e il muso affusolato.
+    private static void sport(GraphicsContext g, Color paint)
+    {
+        g.setFill(paint);
+        g.setStroke(INK);
+        g.setLineWidth(0.8);
+        g.beginPath();
+        g.moveTo(-8.1, -3.9);
+        g.bezierCurveTo(-4.8, -5.8, -2.7, -3.4, 3, -4.35);
+        g.bezierCurveTo(6, -4.9, 8.7, -3.9, 8.7, 0);
+        g.bezierCurveTo(8.7, 3.9, 6, 4.9, 3, 4.35);
+        g.bezierCurveTo(-2.7, 3.4, -4.8, 5.8, -8.1, 3.9);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.setFill(INK);
+        g.fillRoundRect(-9, -4.6, 1.4, 9.2, 1.2, 1.2);
+        g.fillRoundRect(-6, -2.25, 3.8, 4.5, 1, 1);
+        g.fillOval(-4.3, -3.25, 9, 6.5);
+        g.setFill(GLASS);
+        g.fillOval(-3.2, -2.9, 7.1, 5.8);
+        g.setFill(paint);
+        g.fillRoundRect(-3.2, -2.35, 4.4, 4.7, 2, 2);
+        g.setStroke(SHINE);
+        g.setLineWidth(0.8);
+        g.strokeLine(1.3, -2.2, 3.25, -0.9);
+        g.setFill(IVORY);
+        g.fillRect(-2.85, -0.85, 3.75, 1.05);
+        g.fillRect(4.5, -0.85, 3.6, 1.05);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            g.setStroke(INK);
+            g.strokeLine(-4.7, side * 3.4, -2.4, side * 2.9);
+            g.strokeLine(1.6, side * 3.1, 2.25, side * 4.7);
+            g.setStroke(Color.WHITE);
+            g.setLineWidth(1.05);
+            g.strokeLine(5.4, side * 3.1, 7.3, side * 2);
+            g.setFill(TAIL);
+            g.fillRect(-7.65, side * 2.2 - 1.05, 1.15, 2.1);
+            g.setLineWidth(0.8);
+        }
+        g.setFill(SHINE);
+        g.fillRect(-5.3, -1.65, 0.6, 3.3);
+        g.fillRect(-4, -1.65, 0.6, 3.3);
+    }
+
+    // Livrea bianco-azzurra e due lampeggianti alternati, più rapidi durante la sirena.
+    private static void patrol(GraphicsContext g, double time, boolean responding)
+    {
+        g.setFill(INK);
+        g.fillRoundRect(-8, -4.7, 16, 9.4, 5, 5);
+        g.setFill(BLUE);
+        g.fillRoundRect(-7.2, -3.95, 14.4, 7.9, 4, 4);
+        g.setFill(Color.WHITE);
+        g.fillRoundRect(-4.4, -3.95, 7, 7.9, 1.2, 1.2);
+        g.setFill(INK);
+        g.fillRoundRect(-5.6, -2.95, 10.3, 5.9, 2.7, 2.7);
+        g.setFill(SHINE);
+        g.fillRect(3, -2.4, 1, 3.7);
+        g.setFill(IVORY);
+        g.fillRoundRect(-3.2, -2.65, 5.1, 5.3, 1.5, 1.5);
+        g.setFill(INK);
+        g.fillRect(-1.6, -3.8, 2.5, 7.6);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            g.setFill(TAIL);
+            g.fillRect(-7.4, side * 2.25 - 0.9, 1.4, 1.8);
+            g.setFill(LAMP);
+            g.fillRect(6, side * 2.25 - 0.9, 1.4, 1.8);
+            g.setFill(BLUE);
+            g.fillRect(-1.25, side * 2.05 - 1.35, 1.8, 2.7);
+        }
+        double y = (int) (time * (responding ? 8 : 3)) % 2 == 0 ? 2.3 : -2.3;
+        double radius = responding ? 7 : 4;
+        g.setFill(FLASH);
+        g.fillOval(-0.4 - radius, y - radius, radius * 2, radius * 2);
     }
 
     private static void bicycle(GraphicsContext g, double seconds, boolean stopped)

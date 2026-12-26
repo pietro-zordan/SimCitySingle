@@ -106,10 +106,26 @@ final class StreetTraffic
         }
     }
 
+    enum Kind
+    {
+        CAR(7.5, 0.94), SPORT(9, 1), BUS(12, 0.76), POLICE(8, 1), BIKE(6, 0.62);
+
+        final double halfLength;
+        final double speed;
+
+        Kind(double halfLength, double speed)
+        {
+            this.halfLength = halfLength;
+            this.speed = speed;
+        }
+    }
+
     static final class Vehicle
     {
         final int id;
         final boolean bike;
+        final Kind kind;
+        double sirenStart = Double.NEGATIVE_INFINITY;
         Lane lane;
         Point2D position;
         double beyond;
@@ -119,8 +135,14 @@ final class StreetTraffic
 
         Vehicle(int id, Lane lane)
         {
+            this(id, lane, id == MAX_CARS ? Kind.BIKE : Kind.CAR);
+        }
+
+        Vehicle(int id, Lane lane, Kind kind)
+        {
             this.id = id;
-            bike = id == MAX_CARS;
+            this.kind = kind;
+            bike = kind == Kind.BIKE;
             this.lane = lane;
             position = lane.a;
         }
@@ -136,6 +158,11 @@ final class StreetTraffic
     private double step;
     private boolean changed;
     private double spawnDelay;
+    private static final Kind[] FLEET = { Kind.CAR, Kind.SPORT, Kind.BUS, Kind.POLICE, Kind.CAR,
+            Kind.CAR, Kind.SPORT, Kind.CAR, Kind.CAR };
+    private int departures;
+    private double nextSiren;
+    private double sirenBalance = Double.NaN;
     private Cell blastCenter;
     private int blastRadius;
 
@@ -154,6 +181,8 @@ final class StreetTraffic
         roads.clear();
         connected.clear();
         vehicles.clear();
+        departures = 0;
+        sirenBalance = Double.NaN;
         spawnDelay = 0;
     }
 
@@ -251,6 +280,18 @@ final class StreetTraffic
                 && (roads.contains(lane.target) || gateway(lane.cell, lane.out));
     }
 
+    // Alterna i mezzi anche nelle città piccole, senza aumentare il numero di veicoli.
+    private Kind nextKind()
+    {
+        Kind kind = FLEET[departures];
+        departures = (departures + 1) % FLEET.length;
+        if (kind == Kind.POLICE || kind == Kind.BUS)
+        {
+            for (Vehicle v : vehicles) if (v.kind == kind) return Kind.CAR;
+        }
+        return kind;
+    }
+
     // Mantiene le auto lontane fra loro alla partenza. Nessun veicolo sulle strade isolate.
     private void spawn(int id)
     {
@@ -282,10 +323,10 @@ final class StreetTraffic
                     List<Direction> directions = exits(cell);
                     from = directions.get(random.nextInt(directions.size()));
                 }
-                Vehicle v = new Vehicle(id, route(cell, from.opposite(), bike));
+                Vehicle v = new Vehicle(id, route(cell, from.opposite(), bike), bike ? Kind.BIKE : nextKind());
                 if (gate != null)
                 {
-                    v.beyond = -21;
+                    v.beyond = -14 - v.kind.halfLength;
                     v.position = v.lane.a.add(v.lane.in.forward.multiply(v.beyond));
                     v.opacity = 1;
                 }
@@ -321,7 +362,8 @@ final class StreetTraffic
             }
             Point2D there = other.position;
             double distance = next.distance(there);
-            if (distance >= 17 || distance >= vehicle.position.distance(there)) continue;
+            double clearance = Math.max(17, vehicle.kind.halfLength + other.kind.halfLength + 2);
+            if (distance >= clearance || distance >= vehicle.position.distance(there)) continue;
             // Anche all'ingresso e all'uscita di una curva le due corsie restano distinte.
             boolean opposite = lane.cell.equals(peer.cell)
                     ? lane.in == peer.out.opposite() || lane.out == peer.in.opposite()
@@ -343,8 +385,7 @@ final class StreetTraffic
     private void move(Vehicle v, double dt, double pace)
     {
         Lane lane = v.lane;
-        double distance = lane.speed * pace * dt;
-        if (v.bike) distance *= 0.62;
+        double distance = lane.speed * pace * dt * v.kind.speed;
         double t = v.progress;
         double beyond = v.beyond;
         Point2D next;
@@ -391,8 +432,12 @@ final class StreetTraffic
         return Math.min(cars, 1 + roadCount / 6);
     }
 
+    // Un solo impulso all'inizio del passaggio, anche se la pattuglia rimane in strada.
+    double sirenBalance() { return sirenBalance; }
+
     List<Vehicle> advance(double dt, double seconds, int population, double night, double weather)
     {
+        sirenBalance = Double.NaN;
         if (changed)
         {
             // Una strada appena distrutta può interrompere la corsia nell'anello successivo.
@@ -447,7 +492,14 @@ final class StreetTraffic
             {
                 current.opacity = Math.min(1, current.opacity + dt * 2);
                 move(current, dt, 1 - weather * 0.22);
-                if (current.beyond >= 16) vehicles.remove(current);
+                if (current.beyond >= current.kind.halfLength + 9) vehicles.remove(current);
+                if (current.kind == Kind.POLICE && seconds >= nextSiren && current.beyond == 0
+                        && current.waiting == 0 && current.opacity >= 0.9 && dt > 0)
+                {
+                    current.sirenStart = seconds;
+                    sirenBalance = (current.position.getX() / (columns * step) - 0.5) * 1.2;
+                    nextSiren = seconds + 35;
+                }
             }
         }
         return vehicles;

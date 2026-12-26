@@ -42,6 +42,7 @@ public class SoundManager
     private final AudioTrack placementSound;
     private final AudioTrack gridExpansionSound;
     private final AudioTrack missileSound;
+    private final AudioTrack policeSiren;
     private final AudioTrack fireSiren;
     private final AudioTrack fireHose;
     private final AudioTrack firePlayer;
@@ -119,6 +120,7 @@ public class SoundManager
         resumeGameSound = loadClip("resume_game.wav");
         loadGameSound = loadClip("load_game.wav");
         defeatSound = loadClip("defeat.wav");
+        policeSiren = loadClip("police_siren.wav");
         fireSiren = loadLoop("fire_siren.wav");
         fireHose = loadLoop("fire_hose.wav");
         firePlayer = loadClip("fire_roar.wav");
@@ -226,7 +228,15 @@ public class SoundManager
     // Riproduce il suono del missile in volo.
     public void playMissileSound()
     {
+        policeSiren.stop();
         missileSound.play();
+    }
+
+    // La pattuglia fa un singolo passaggio stereo. Le emergenze hanno la precedenza.
+    public void playPoliceSiren(double balance)
+    {
+        if (!atSea && !eventAudible() && !thunder.isPlaying())
+            policeSiren.play(0.19, balance, 1);
     }
 
     // La sirena sfuma all'arrivo. L'acqua segue i getti disegnati sulla griglia.
@@ -237,6 +247,7 @@ public class SoundManager
             siren = 0;
             water = false;
         }
+        if (siren > 0 || water) policeSiren.stop();
         setLoopVolume(fireSiren, 0.21 * siren);
         setLoopVolume(fireHose, water ? 0.32 : 0);
     }
@@ -267,6 +278,7 @@ public class SoundManager
     // Avvia i due effetti sonori dell'incendio.
     public void playFireSound()
     {
+        policeSiren.stop();
         firePlayer.setVolume(1.0);
         fireCracklePlayer.setVolume(0.55);
 
@@ -320,6 +332,7 @@ public class SoundManager
     // Abbassa temporaneamente il volume degli eventi prolungati durante un'esplosione nucleare.
     public void duckLongEventSoundsForNuclearExplosion()
     {
+        policeSiren.stop();
         tsunamiPlayer.setVolume(0.24);
         firePlayer.setVolume(0.24);
         fireCracklePlayer.setVolume(0.14);
@@ -420,6 +433,7 @@ public class SoundManager
         setSnowIntensity(0);
         setRainIntensity(0);
         thunder.stop();
+        policeSiren.stop();
         atSea = true;
         setFireBrigade(0, false);
         silenceAmbience();
@@ -513,7 +527,7 @@ public class SoundManager
     // Controlla gli effetti effettivamente in riproduzione, anche se il tick è già cambiato.
     private boolean eventAudible()
     {
-        return fireSiren.getVolume() > 0 || fireHose.getVolume() > 0
+        return policeSiren.isPlaying() || fireSiren.getVolume() > 0 || fireHose.getVolume() > 0
                 || firePlayer.isPlaying()
                 || fireCracklePlayer.isPlaying()
                 || tsunamiPlayer.isPlaying()
@@ -635,6 +649,7 @@ public class SoundManager
 
     public void stopAmbience()
     {
+        policeSiren.stop();
         setFireBrigade(0, false);
         setSnowIntensity(0);
         setRainIntensity(0);
@@ -658,6 +673,7 @@ public class SoundManager
     // Interrompe gli effetti sonori della partita.
     public void stopGameplaySounds()
     {
+        policeSiren.stop();
         if (atSea) stopSea();
         achievementSound.stop();
         tickAdvanceSound.stop();

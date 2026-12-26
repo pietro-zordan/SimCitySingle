@@ -157,6 +157,12 @@ from PCM16 WAV copies at 44.1 kHz to avoid a dependency on an MP3 decoder.
 filtered below 32 Hz and exported as 22.05 kHz mono PCM16. Playback follows
 the distance and direction of each visible strike.
 
+## Police patrol
+
+`police_siren.wav` is an original 3.4-second rising and falling siren generated
+with OpenAI Sound. High-pass filtered at 110 Hz and faded in and out, mono PCM16
+at 22.05 kHz. A passing patrol triggers it once with stereo panning.
+
 ## Fire brigade
 
 `fire_siren.wav` and `fire_hose.wav` are original effects generated with OpenAI

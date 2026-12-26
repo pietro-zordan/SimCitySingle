@@ -122,6 +122,9 @@ final class DayNightView
                     var rescue = brigade.draw(seconds);
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
                     double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get());
+                    double patrol = cityLife.traffic.sirenBalance();
+                    if (Double.isFinite(patrol) && !brigade.isVisible())
+                        soundManager.playPoliceSiren(patrol);
                     if (Double.isFinite(balance))
                     {
                         soundManager.playWetTires(balance);

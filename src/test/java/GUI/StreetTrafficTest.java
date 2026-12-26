@@ -3,6 +3,7 @@ package GUI;
 import GUI.StreetTraffic.Cell;
 import GUI.StreetTraffic.Direction;
 import GUI.StreetTraffic.Lane;
+import GUI.StreetTraffic.Kind;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -94,6 +95,48 @@ class StreetTrafficTest
         assertTrue(traffic.advance(0.1, 27, 500, 0, 0).isEmpty());
         traffic.reset(31, 32, 32);
         assertTrue(traffic.advance(0.1, 30, 500, 0, 0).isEmpty());
+    }
+
+    @Test
+    void variedTrafficHasOnePatrolAndOnlySoundsTheSirenWhileDriving()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        for (int row = 2; row < 20; row += 3)
+            for (int col = 0; col < 20; col++) traffic.updateRoad(new Cell(row, col), true);
+
+        var seen = java.util.EnumSet.noneOf(Kind.class);
+        double previous = Double.NEGATIVE_INFINITY;
+        int sirens = 0;
+        for (int frame = 0; frame < 1100; frame++)
+        {
+            double time = 20 + frame * 0.1;
+            var vehicles = traffic.advance(0.1, time, 3250, 0, 0);
+            StreetTraffic.Vehicle patrol = null;
+            for (var vehicle : vehicles)
+            {
+                seen.add(vehicle.kind);
+                if (vehicle.kind == Kind.POLICE)
+                {
+                    assertNull(patrol);
+                    patrol = vehicle;
+                }
+            }
+            if (Double.isFinite(traffic.sirenBalance()))
+            {
+                assertNotNull(patrol);
+                assertEquals(0, patrol.beyond);
+                assertEquals(0, patrol.waiting);
+                assertEquals(time, patrol.sirenStart);
+                assertTrue(Math.abs(traffic.sirenBalance()) <= 1);
+                assertTrue(time - previous >= 35 - 1e-8);
+                previous = time;
+                sirens++;
+            }
+        }
+        assertEquals(java.util.EnumSet.allOf(Kind.class), seen);
+        assertTrue(sirens >= 2);
+        assertNotNull(getClass().getResource("/music-effects/police_siren.wav"));
     }
 
     @Test

@@ -52,8 +52,6 @@ public final class GridView
     static final int CELL_SIZE = 30; // pixel
     private static final double CRISIS_OVERLAY_OPACITY = 0.16;
     private static final Paint MILITARY_CAMOUFLAGE = createMilitaryCamouflagePattern();
-    private static final Image LODGE_EYE = new Image(Objects.requireNonNull(
-            GridView.class.getResource("/images/lodge-eye.png")).toExternalForm());
 
     private final Controller controller;
     private final Consumer<String> errorHandler;
@@ -67,7 +65,6 @@ public final class GridView
     private static final Color CRISIS_FILL = Color.web("#171326");
     private static final Color GRASS_BORDER = Color.web("#6F8F55");
     private static final Color GRASS_ICON = Color.web("#2F5D31");
-    private static final Color LODGE_BORDER = Color.web("#483414");
     private static final Color ROAD_PREVIEW = Color.rgb(60, 185, 230, 0.42);
     private static final Color SPARK_COLOR = Color.web("#f0d7ff");
     private static final Font POWER_FONT = Font.font("System", 16);
@@ -972,7 +969,9 @@ public final class GridView
         }
         else if (!empty)
         {
-            if (state.product() != null && (!state.powered() || state.boosted()))
+            // Il simbolo di stato lascia visibili sia il prodotto sia l'occhio della loggia.
+            boolean cornerBadge = state.product() != null || state.type() == ConstructionType.MASONIC_LODGE;
+            if (cornerBadge && (!state.powered() || state.boosted()))
             {
                 gc.setFill(Color.web("#14334e"));
                 gc.fillOval(20, 0, 10, 10);
@@ -983,21 +982,13 @@ public final class GridView
             {
                 drawSymbol(gc, "⚡", POWER_FONT, Color.RED, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
             }
-            if (state.boosted() && state.product() == null)
+            if (state.boosted() && !cornerBadge)
             {
                 drawSymbol(gc, "⬆", BOOST_FONT, Color.LIMEGREEN, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
             }
             if (grass)
             {
                 drawSymbol(gc, "❧", GRASS_FONT, GRASS_ICON, CELL_SIZE / 2.0, CELL_SIZE / 2.0);
-            }
-            if (state.type() == ConstructionType.MASONIC_LODGE)
-            {
-                gc.setStroke(LODGE_BORDER);
-                gc.setLineWidth(2);
-                gc.strokePolygon(new double[]{15, 27, 3}, new double[]{3, 27, 27}, 3);
-                double eyeHeight = 13 * LODGE_EYE.getHeight() / LODGE_EYE.getWidth();
-                gc.drawImage(LODGE_EYE, 8.5, 19 - eyeHeight / 2, 13, eyeHeight);
             }
         }
         gc.restore();
@@ -1550,7 +1541,7 @@ public final class GridView
             case NUCLEAR_PLANT -> Color.PURPLE;
             case WASTE_TREATMENT_PLANT -> Color.web("#A0522D");
             case MILITARY_BASE -> MILITARY_CAMOUFLAGE;
-            case MASONIC_LODGE -> Color.YELLOW;
+            case MASONIC_LODGE -> CityTiles.LODGE_BACKGROUND;
         };
     }
 

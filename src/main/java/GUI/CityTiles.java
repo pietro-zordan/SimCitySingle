@@ -32,6 +32,11 @@ final class CityTiles
             CycleMethod.NO_CYCLE, new Stop(0, LIGHT), new Stop(0.4, Color.rgb(255, 203, 86, 0.62)),
             new Stop(1, Color.rgb(255, 174, 42, 0)));
 
+    static final RadialGradient LODGE_BACKGROUND = new RadialGradient(0, 0, 15, 15, 20, false,
+            CycleMethod.NO_CYCLE, new Stop(0, Color.web("#534280")), new Stop(1, Color.web("#191734")));
+    private static final Color INDIGO = Color.web("#191637");
+    private static final Color IRIS = Color.web("#35e2dc");
+
     static final RadialGradient FIRE_BACKGROUND = new RadialGradient(0, 0, 15, 18, 19, false,
             CycleMethod.NO_CYCLE, new Stop(0, Color.web("#ee5926")), new Stop(1, Color.web("#582337")));
     private static final LinearGradient FLAME = new LinearGradient(0, 2, 0, 27, false,
@@ -184,8 +189,45 @@ final class CityTiles
                 box(g, MIDNIGHT, 14, 17, 2, 5);
                 box(g, MIDNIGHT, 14, 23, 2, 2);
             }
-            default -> { } // La strada dipende dai vicini. Erba e loggia hanno simboli propri.
+            case MASONIC_LODGE -> lodge(g);
+            default -> { } // La strada dipende dai vicini. L'erba ha un simbolo proprio.
         }
+    }
+
+    // I tre lati hanno riflessi diversi per distinguere la cornice anche a 30 px.
+    private static void lodge(GraphicsContext g)
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            g.setStroke(GOLD);
+            g.setLineWidth(1.5);
+            g.strokeLine(15 + side * 4, 6, 15 + side * 6, 2.5);
+            g.strokeLine(15 + side * 7, 10, 15 + side * 11, 6);
+            g.strokeLine(15 + side * 10, 14, 15 + side * 13, 13);
+        }
+        polygon(g, GOLD, 15, 2, 29, 27, 1, 27);
+        polygon(g, LIGHT, 15, 2, 15, 6.5, 4.5, 24.5, 1, 27);
+        polygon(g, AMBER, 15, 2, 29, 27, 25.5, 24.5, 15, 6.5);
+        polygon(g, INDIGO, 15, 6.5, 25.5, 24.5, 4.5, 24.5);
+        lodgeEye(g);
+    }
+
+    // L'occhio resta luminoso di notte quando la loggia è alimentata.
+    private static void lodgeEye(GraphicsContext g)
+    {
+        g.setFill(Color.IVORY);
+        g.beginPath();
+        g.moveTo(8.8, 18.5);
+        g.quadraticCurveTo(15, 10.5, 21.2, 18.5);
+        g.quadraticCurveTo(15, 26.5, 8.8, 18.5);
+        g.closePath();
+        g.fill();
+        g.setFill(IRIS);
+        g.fillOval(11.5, 15, 7, 7);
+        g.setFill(INDIGO);
+        g.fillOval(13, 16.5, 4, 4);
+        g.setFill(Color.WHITE);
+        g.fillOval(13, 16, 1.8, 1.8);
     }
 
     private static void hood(GraphicsContext g, int x, int y)
@@ -419,6 +461,7 @@ final class CityTiles
                 box(g, GOLD, 9, 15, 2, 3);
             }
             case POLICE_STATION -> star(g, LIGHT);
+            case MASONIC_LODGE -> lodgeEye(g);
             case CONSTRUCTION_COMPANY -> box(g, GOLD, 4, 10, 3, 3);
             case POWER_PLANT -> bolt(g, LIGHT);
             case INDUSTRIAL -> windows(g, glow, 7, 19, 6, 3, 1);

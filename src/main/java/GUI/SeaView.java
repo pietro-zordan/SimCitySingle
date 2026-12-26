@@ -2,6 +2,7 @@ package GUI;
 
 import audio.SoundManager;
 import javafx.animation.AnimationTimer;
+import javafx.beans.binding.BooleanBinding;
 import javafx.geometry.Bounds;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Label;
@@ -16,6 +17,7 @@ final class SeaView extends Pane
     private final SoundManager soundManager;
     private boolean automatic;
     private final SeaHunt hunt;
+    private final SeaWarning warning;
     private int eaten;
     private int missedRevenue;
     private final Label losses = new Label();
@@ -34,7 +36,7 @@ final class SeaView extends Pane
                 startTime = now;
             }
             seconds = (now - startTime) / 1_000_000_000.0;
-            if (automatic && seconds >= 3 * SeaJump.INTERVAL)
+            if (automatic && seconds >= SeaWarning.DURATION + 3 * SeaJump.INTERVAL)
             {
                 setActive(false);
                 return;
@@ -48,7 +50,7 @@ final class SeaView extends Pane
         }
     };
 
-    SeaView(DayNightView lighting, MapViewport viewport, SoundManager soundManager)
+    SeaView(DayNightView lighting, MapViewport viewport, SoundManager soundManager, Pane left, Pane right)
     {
         this.lighting = lighting;
         this.viewport = viewport;
@@ -68,7 +70,8 @@ final class SeaView extends Pane
         losses.setMouseTransparent(true);
         losses.setVisible(false);
         losses.setStyle("-fx-background-color: #083453; -fx-background-radius: 12; -fx-text-fill: white; -fx-padding: 9 14; -fx-font-size: 13px;");
-        getChildren().add(losses);
+        warning = new SeaWarning(left, right);
+        getChildren().addAll(warning, losses);
     }
 
     // Le scene bloccanti riportano alla città, ma non attivano mai il mare.
@@ -77,39 +80,32 @@ final class SeaView extends Pane
         return gameOver || invitation || blockingAnimation;
     }
 
+    // Durante il preavviso i comandi restano visibili, ma il turno è già bloccato.
+    BooleanBinding panelsVisible()
+    {
+        return visibleProperty().not().or(warning.visibleProperty());
+    }
+
     // L'evento termina dopo tre salti. La scorciatoia manuale resta disponibile senza scadenza.
     void startEncounter()
     {
+        if (isVisible()) return;
         automatic = true;
-        eaten = 0;
-        missedRevenue = 0;
-        losses.setVisible(false);
-        hunt.reset();
-        if (isVisible())
-        {
-            soundManager.startSea(true);
-            jump.reset();
-            seconds = 0;
-            startTime = 0;
-            lastFrame = 0;
-        }
-        else setActive(true);
+        setActive(true);
     }
 
     // Avvia o chiude la scena senza modificare il turno della città.
     void setActive(boolean active)
     {
-        if (active == isVisible())
-        {
-            return;
-        }
+        if (active == isVisible()) return;
+        if (active) warning.begin();
         setManaged(active);
         setVisible(active);
-        lighting.setAtSea(active);
         if (active)
         {
+            eaten = 0;
+            missedRevenue = 0;
             jump.reset();
-            soundManager.startSea(automatic);
             seconds = 0;
             startTime = 0;
             lastFrame = 0;
@@ -118,12 +114,17 @@ final class SeaView extends Pane
         }
         else
         {
+            timer.stop();
             automatic = false;
             hunt.reset();
             losses.setVisible(false);
-            timer.stop();
-            soundManager.stopSea();
             flight.setVisible(false);
+            if (!warning.isVisible())
+            {
+                lighting.setAtSea(false);
+                soundManager.stopSea();
+            }
+            warning.setVisible(false);
         }
     }
 
@@ -138,6 +139,19 @@ final class SeaView extends Pane
         if (!isVisible() || getWidth() <= 0 || getHeight() <= 0) return;
         Bounds coast = viewport.visibleIsland(this);
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
+        if (time < SeaWarning.DURATION)
+        {
+            warning.draw(time, coast);
+            return;
+        }
+        if (warning.isVisible())
+        {
+            warning.setVisible(false);
+            lighting.setAtSea(true);
+            soundManager.startSea(automatic);
+        }
+        // La caccia e i tre salti partono solo dopo il preavviso.
+        time -= SeaWarning.DURATION;
         boolean hunting = automatic && hunt.draw(time, lighting, getWidth(), getHeight(), coast);
         flight.setVisible(!hunting);
         if (!hunting) jump.draw(time, getWidth(), getHeight(), coast);

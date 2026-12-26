@@ -756,13 +756,14 @@ public final class GameView implements GameObserver
         rootWithToast.getChildren().add(0, background);
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());
-        sea = new SeaView(dayNight, mapViewport, soundManager);
+        sea = new SeaView(dayNight, mapViewport, soundManager, leftPanel, rightPanel);
         // Il pannello resta disabilitato anche se termina il cooldown del tick che ha avviato l'incontro.
         rightPanel.disableProperty().bind(sea.visibleProperty());
         // I pannelli restano nel layout anche quando sono nascosti. La mappa non si sposta.
+        var panelsVisible = sea.panelsVisible();
         for (Pane panel : List.of(leftPanel, rightPanel, bottomPanel))
         {
-            panel.visibleProperty().bind(sea.visibleProperty().not());
+            panel.visibleProperty().bind(panelsVisible);
         }
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);

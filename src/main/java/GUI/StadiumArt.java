@@ -1,6 +1,8 @@
 package GUI;
 
+import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
 import model.Stadium;
 
@@ -16,20 +18,41 @@ final class StadiumArt
     private static final Color GLASS = Color.web("#4cd2f1");
     private static final Color WHITE = Color.web("#fffdeb");
 
+    // Un solo disegno per fase, anche sui display Retina. Le nove celle leggono ritagli contigui.
+    private static final int SCALE = 2;
+    private static final Image[] STAGES = new Image[Stadium.BUILD_TICKS + 1];
+
+    private static Image image(int work)
+    {
+        if (STAGES[work] == null)
+        {
+            Canvas canvas = new Canvas(92 * SCALE, 92 * SCALE);
+            GraphicsContext g = canvas.getGraphicsContext2D();
+            g.scale(SCALE, SCALE);
+            draw(g, work);
+            STAGES[work] = canvas.snapshot(null, null);
+        }
+        return STAGES[work];
+    }
+
     static void tile(GraphicsContext g, Stadium.Section part)
     {
-        g.beginPath();
-        g.rect(0, 0, part.column() == 2 ? 30 : 31, part.row() == 2 ? 30 : 31);
-        g.clip();
-        g.translate(-31 * part.column(), -31 * part.row());
-        draw(g, part.work());
+        int width = part.column() == 2 ? 30 : 31;
+        int height = part.row() == 2 ? 30 : 31;
+        g.drawImage(image(part.work()), part.column() * 31 * SCALE, part.row() * 31 * SCALE,
+                width * SCALE, height * SCALE, 0, 0, width, height);
     }
 
     static void icon(GraphicsContext g)
     {
         g.save();
         g.scale(30.0 / 92, 30.0 / 92);
-        draw(g, Stadium.BUILD_TICKS);
+        tier(g, INK, 0, 6);
+        tier(g, WHITE, 2, 0);
+        tier(g, INK, 7, 0);
+        box(g, GLASS, 21, 18, 50, 6);
+        box(g, RED, 21, 62, 50, 6);
+        pitch(g);
         g.restore();
     }
 
@@ -43,7 +66,7 @@ final class StadiumArt
     {
         g.setFill(color);
         g.fillRoundRect(3 + inset, 9 + inset + dy, 86 - inset * 2, 68 - inset * 2,
-                58 - inset * 2, 58 - inset * 2);
+                36 - inset * 2, 36 - inset * 2);
     }
 
     private static void draw(GraphicsContext g, int stage)
@@ -69,58 +92,145 @@ final class StadiumArt
             for (int i = 0; i < 20; i++)
             {
                 double a = i * Math.PI / 10;
-                double x = 44 + 35 * Math.cos(a), y = 44 + 26 * Math.sin(a);
+                double x = 44 + 34 * Math.copySign(Math.sqrt(Math.abs(Math.cos(a))), Math.cos(a)),
+                        y = 44 + 25 * Math.copySign(Math.sqrt(Math.abs(Math.sin(a))), Math.sin(a));
                 box(g, INK, x, y, 4, 5);
                 box(g, WALL, x, y, 3, 2);
             }
             if (stage == 1) return;
         }
-        // La facciata, i settori delle due tifoserie e la copertura sopra gli spalti.
-        tier(g, INK, 0, 8);
+        // Struttura a gradoni, con facciata vetrata sul lato dell'ingresso.
+        tier(g, INK, 0, 7);
         tier(g, STEEL, 2, 7);
-        for (int i = 0; i < 9; i++)
+        box(g, INK, 18, 74, 56, 8);
+        for (int x = 20; x < 74; x += 6)
         {
-            double y = 75 - Math.pow(i - 4, 2) * 0.39;
-            box(g, WALL, 20 + i * 6, y, 3, 6);
+            box(g, GLASS, x, 76, 4, 5);
+            box(g, WALL, x, 76, 4, 2);
         }
         tier(g, INK, 0, 0);
-        tier(g, stage >= 4 ? WHITE : STEEL, 2, 0);
-        tier(g, stage >= 4 ? WALL : INK, 5, 0);
-        tier(g, INK, 8, 0);
+        tier(g, stage >= 4 ? WALL : STEEL, 2, 0);
+        if (stage >= 4) roof(g);
+        tier(g, INK, 7, 0);
         if (stage < 3) return;
-        for (int i = 0; i < 48; i++)
-        {
-            double a = i * Math.PI / 24;
-            double x = 44 + 30 * Math.cos(a), y = 41 + 21 * Math.sin(a);
-            box(g, i % 6 == 0 ? WALL : i < 24 ? RED : GLASS, x, y, 3.6, 4);
-            box(g, i % 4 == 0 ? WHITE : GOLD, x + 1, y + 1, 1.4, 1.4);
-        }
+        stands(g);
         if (stage >= 4) pitch(g);
-        if (!open) return;
-        box(g, INK, 35, 75, 22, 10);
-        box(g, RED, 36, 76, 20, 3);
-        for (int i = 0; i < 3; i++) box(g, GLASS, 38 + i * 6, 80, 4, 4);
-        for (int x : new int[]{11, 81})
-            for (int y : new int[]{8, 67})
+        if (open) entrance(g);
+    }
+
+    private static void roof(GraphicsContext g)
+    {
+        tier(g, WHITE, 3, -1);
+        for (int x = 28; x <= 64; x += 9)
+        {
+            box(g, WALL, x - 1, 11, 2, 5);
+            box(g, STEEL, x, 70, 1, 5);
+        }
+        g.setStroke(WALL);
+        g.setLineWidth(1.6);
+        for (int i = 0; i < 2; i++)
+        {
+            g.save();
+            if (i == 1)
             {
-                box(g, INK, x - 1, y, 3, 13);
-                box(g, INK, x - 7, y - 4, 14, 8);
-                for (int i = 0; i < 3; i++) box(g, WHITE, x - 5 + i * 4, y - 2, 3, 4);
+                g.translate(92, 0);
+                g.scale(-1, 1);
             }
+            g.strokeLine(11, 16, 16, 21);
+            g.strokeLine(11, 70, 16, 65);
+            for (int y = 31; y <= 55; y += 8) g.strokeLine(5, y, 10, y);
+            g.restore();
+        }
+    }
+
+    // Le due curve e le tribune lasciano libero il rettangolo interno, porte incluse.
+    private static void stands(GraphicsContext g)
+    {
+        for (int side = 0; side < 2; side++)
+        {
+            g.save();
+            if (side == 1)
+            {
+                g.translate(92, 86);
+                g.scale(-1, -1);
+            }
+            Color seats = side == 0 ? Color.web("#1486db") : Color.web("#e53b41");
+            Color highlight = side == 0 ? GLASS : Color.web("#ff8961");
+            for (int block = 0; block < 6; block++)
+            {
+                int x = 20 + 9 * block;
+                for (int row = 0; row < 3; row++)
+                {
+                    int y = 17 + 3 * row;
+                    box(g, seats, x, y, 7, 2.5);
+                    for (int j = 0; j < 3; j++)
+                        box(g, (block + row + j) % 5 == 0 ? WHITE : highlight, x + 2.5 * j, y, 2, 1.2);
+                }
+            }
+            for (int y = 26; y < 59; y += 3)
+            {
+                if (y == 41 || y == 44) continue;
+                box(g, seats, 11, y, 6, 2.5);
+                box(g, highlight, 11, y, 2, 1.5);
+                box(g, y % 4 == 0 ? WHITE : highlight, 14, y, 2, 1.5);
+            }
+            box(g, seats, 14, 21, 4, 4);
+            box(g, seats, 14, 61, 4, 4);
+            g.restore();
+        }
     }
 
     private static void pitch(GraphicsContext g)
     {
-        box(g, Color.web("#147643"), 21, 27, 50, 32);
-        for (int i = 0; i < 8; i++)
-            box(g, Color.web(i % 2 == 0 ? "#52c65a" : "#31ad51"), 22 + i * 6, 28, 6, 30);
+        // La fascia scura separa il manto erboso dalle prime file.
+        box(g, Color.web("#126448"), 19, 27, 54, 32);
+        Color light = Color.web("#61cf54");
+        Color dark = Color.web("#40b950");
+        for (int i = 0; i < 10; i++)
+            box(g, i % 2 == 0 ? light : dark, 21 + i * 5, 28, 5, 30);
         g.setStroke(WHITE);
-        g.setLineWidth(1.2);
-        g.strokeRect(23, 29, 46, 28);
-        g.strokeLine(46, 29, 46, 57);
-        g.strokeOval(41, 38, 10, 10);
-        for (int x : new int[]{23, 61}) g.strokeRect(x, 35, 8, 16);
-        for (int x : new int[]{20, 69}) box(g, WHITE, x, 39, 3, 8);
+        g.setLineWidth(1);
+        g.strokeRect(23.5, 29.5, 45, 27);
+        g.strokeLine(46, 30, 46, 56);
+        g.strokeOval(41.5, 38.5, 9, 9);
+        box(g, WHITE, 45, 42, 2, 2);
+        for (int x : new int[]{23, 61}) g.strokeRect(x + 0.5, 35.5, 7, 15);
+        for (int x : new int[]{20, 69})
+        {
+            box(g, WHITE, x, 39, 3, 8);
+            box(g, WALL, x + 1, 40, 1, 6);
+        }
+    }
+
+    private static void entrance(GraphicsContext g)
+    {
+        box(g, WALL, 30, 85, 32, 6);
+        box(g, STEEL, 32, 87, 28, 1);
+        box(g, STEEL, 30, 89, 32, 1);
+        box(g, INK, 34, 74, 24, 12);
+        box(g, RED, 35, 75, 22, 3);
+        for (int x = 38; x <= 50; x += 6) box(g, GLASS, x, 80, 4, 5);
+        for (int x : new int[]{9, 83})
+        {
+            for (int y : new int[]{7, 73})
+            {
+                box(g, INK, x - 1, y, 3, 10);
+                box(g, INK, x - 6, y - 4, 12, 8);
+                box(g, STEEL, x - 5, y - 3, 10, 6);
+                for (int i = -4; i <= 2; i += 3)
+                {
+                    box(g, WHITE, x + i, y - 2, 2, 2);
+                    box(g, WHITE, x + i, y + 1, 2, 2);
+                }
+            }
+        }
+        for (int x : new int[]{16, 24, 68, 76})
+        {
+            g.setFill(INK);
+            g.fillOval(x - 3, 83, 7, 7);
+            g.setFill(Color.web("#5bce72"));
+            g.fillOval(x - 3, 82, 6, 6);
+        }
     }
 
     // I mezzi usano l'orologio della città, anche fra due pressioni di Next Tick.

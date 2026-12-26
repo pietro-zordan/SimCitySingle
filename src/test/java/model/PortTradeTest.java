@@ -96,7 +96,7 @@ class PortTradeTest
     }
 
     @Test
-    void eachPierHasTwoSlotsAndAllShareThreeArrivalsInAnyThreeTicks()
+    void eachPierHasTwoSlotsAndAllShareThreeArrivalsInAnyTwelveTicks()
     {
         var trade = new PortTrade();
         var a = new Port();
@@ -105,8 +105,27 @@ class PortTradeTest
         assertNotNull(trade.approach(a, 400));
         assertNull(trade.approach(a, 400));
         assertNotNull(trade.approach(b, 401));
-        assertNull(trade.approach(b, 402));
-        assertNotNull(trade.approach(b, 403));
+        assertNull(trade.approach(b, 411));
+        assertNotNull(trade.approach(b, 412));
+        var c = new Port();
+        assertNotNull(trade.approach(c, 412));
+        assertNull(trade.approach(c, 412));
+        assertNotNull(trade.approach(c, 413));
+    }
+
+    @Test
+    void allThreeCanArriveTogetherAndLeavingDoesNotResetTheWindow()
+    {
+        var trade = new PortTrade();
+        var dock = new Port();
+        for (int i = 0; i < 3; i++)
+        {
+            var order = trade.approach(dock, 420);
+            assertNotNull(order);
+            dock.depart(order);
+        }
+        for (int tick = 420; tick < 432; tick++) assertNull(trade.approach(dock, tick));
+        assertNotNull(trade.approach(dock, 432));
     }
 
     @Test
@@ -226,7 +245,7 @@ class PortTradeTest
     {
         var trade = new PortTrade();
         var dock = new Port();
-        for (int tick = 400; tick < 600; tick++)
+        for (int tick = 400; tick < 1200; tick += 4)
         {
             var order = trade.approach(dock, tick);
             assertTrue(List.of(30, 50, 100).contains(order.total()));

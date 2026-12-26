@@ -129,7 +129,7 @@ public class Simulation{
         return port != null && trade.deliver(port, order, city);
     }
 
-    // L'arrivo resta nella quota dei tre tick: una nave perduta non viene sostituita gratis.
+    // L'arrivo resta nella quota dei dodici tick. Una nave perduta non viene sostituita gratis.
     public boolean cancelCargo(int row, int column, PortTrade.Order order)
     {
         Port port = availablePort(row, column);

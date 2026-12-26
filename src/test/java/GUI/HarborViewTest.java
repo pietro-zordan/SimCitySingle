@@ -113,6 +113,21 @@ class HarborViewTest
     }
 
     @Test
+    void exhaustedQuotaDoesNotSpawnExtraLeisureBoatsAtThePier()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        when(market.ready()).thenReturn(true);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        for (int i = 0; i < 40; i++) harbor.draw(1400, 900, grid, grid, i, 0, 0);
+        verify(market, atLeastOnce()).approach(0, 7);
+        assertFalse(harbor.getChildren().stream().anyMatch(HarborView.Ship.class::isInstance));
+    }
+
+    @Test
     void onlyTheDockedShipCanSellAndItRetriesOncePerTick()
     {
         var harbor = new HarborView();

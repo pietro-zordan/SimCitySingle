@@ -13,7 +13,7 @@ public final class PortTrade
     private static final Map<Integer, Integer> REWARDS = Map.of(30, 500, 50, 800, 100, 1000);
     private static final List<Integer> TOTALS = REWARDS.keySet().stream().sorted().toList();
     private static final int MAX_ARRIVALS = 3;
-    private static final int WINDOW = 3;
+    private static final int WINDOW = 12;
 
     public record Order(Map<Product, Integer> items)
     {
@@ -60,7 +60,7 @@ public final class PortTrade
         stock.merge(shop.getProduct(), (long) Commercial.UNITS_PER_TICK, Long::sum);
     }
 
-    // La finestra comprende il tick corrente e i due precedenti. Conta anche le navi in coda.
+    // La finestra comprende il tick corrente e gli undici precedenti. Conta anche le navi in coda.
     Order approach(Port port, int tick)
     {
         if (port.cargo().waiting() != null) return null;

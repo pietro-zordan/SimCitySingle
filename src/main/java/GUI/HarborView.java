@@ -251,8 +251,8 @@ final class HarborView extends Pane
                 if (!pier.isVisible() || pier.count != pass) continue;
                 if (pass == 1 && (pier.first == null || pier.first.order == null)) continue;
                 Order order = market == null ? null : market.approach(pier.row, pier.col);
-                if (order == null && (pass == 1 || ships.stream().anyMatch(ship -> ship.order == null))) continue;
-                // Esaurita la quota merci, una barca da diporto può visitare un molo libero.
+                // In partita non sostituire un arrivo negato con una barca da diporto.
+                if (market != null && order == null) continue;
                 int type = order != null ? 0 : 1 + 2 * (visit++ % 3);
                 launch(pier, time, order, type);
                 previous = cursor;

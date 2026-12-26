@@ -159,6 +159,7 @@ final class StreetTraffic
 
     private final Random random;
     private final Set<Cell> roads = new HashSet<>();
+    final Set<Cell> deliveries = new HashSet<>();
     final StreetTrips trips = new StreetTrips(roads);
     private final double[] rest = new double[MAX_CARS + 1];
     private final List<Cell> connected = new ArrayList<>();
@@ -191,6 +192,7 @@ final class StreetTraffic
         blastCenter = null;
         gates.clear();
         roads.clear();
+        deliveries.clear();
         trips.reset();
         Arrays.fill(rest, 0);
         connected.clear();
@@ -249,8 +251,18 @@ final class StreetTraffic
         else
         {
             changed |= roads.remove(cell);
+            deliveries.remove(cell);
             if (chase != null && chase.uses(cell)) chase = null;
         }
+    }
+
+    // I camion impegnano solo strade libere. Evita anche le curve già prenotate da una volante.
+    boolean availableForTruck(Cell cell)
+    {
+        if (!roads.contains(cell) || deliveries.contains(cell) || chase != null && chase.uses(cell)) return false;
+        for (Vehicle other : vehicles)
+            if (other.lane.cell.equals(cell) || other.lane.target.equals(cell)) return false;
+        return true;
     }
 
     private List<Direction> exits(Cell cell)
@@ -330,7 +342,7 @@ final class StreetTraffic
             Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.cell;
             if (gate == null && attempt < 10 && !trips.hasAddress(cell)
                     && (localTrip || exits(cell).size() != 1)) continue;
-            if (chase != null && chase.uses(cell)) continue;
+            if (deliveries.contains(cell) || chase != null && chase.uses(cell)) continue;
             boolean free = true;
             for (Vehicle other : vehicles)
             {
@@ -374,7 +386,8 @@ final class StreetTraffic
         Lane lane = vehicle.lane;
         double remaining = next.distance(lane.d);
         Cell target = lane.target;
-        if (chase != null && !vehicle.lastBlock && remaining < 15 && chase.uses(target)) return true;
+        if (!vehicle.lastBlock && remaining < 15 && (deliveries.contains(target)
+                || chase != null && chase.uses(target))) return true;
         boolean giveWay = false;
         boolean passing = false;
         for (Vehicle other : vehicles)
@@ -529,7 +542,8 @@ final class StreetTraffic
         }
         if (Double.isNaN(nextChase)) nextChase = seconds + random.nextDouble(35, 75);
         if (seconds < nextChase || blastCenter != null) return;
-        chase = PoliceChase.find(connected, vehicles, step, random);
+        var clear = deliveries.isEmpty() ? connected : connected.stream().filter(c -> !deliveries.contains(c)).toList();
+        chase = PoliceChase.find(clear, vehicles, step, random);
         nextChase = seconds + (chase == null ? random.nextDouble(8, 16) : random.nextDouble(55, 110));
     }
 

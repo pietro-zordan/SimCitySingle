@@ -572,6 +572,18 @@ public final class Controller
         simulation.startTsunamiReconstruction();
     }
 
+    // La vista conosce solo le coordinate dei lotti, nello stesso ordine della coda assicurativa.
+    public List<EnergyManager.Position> reconstructionLots()
+    {
+        return simulation.getPendingTsunamiReconstructions().stream()
+                .map(entry -> new EnergyManager.Position(entry.row(), entry.column())).toList();
+    }
+
+    public boolean isReconstructionArea(int row, int column)
+    {
+        return grid.isCellReservedForReconstruction(row, column);
+    }
+
     // Indica se un edificio assicurato è stato ricostruito durante il tick.
     public boolean wasTsunamiReconstructionRestoredThisTick()
     {

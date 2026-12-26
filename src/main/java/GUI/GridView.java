@@ -698,6 +698,7 @@ public final class GridView
             }
         }
 
+        dayNight.getCityLife().site.sync(controller, renderedStates, dayNight.seconds());
         // survivors = controller.getActiveInvasion();
         lastRenderedCrisisState = crisisNowActive;
         hasRenderedFrame = true;

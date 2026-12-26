@@ -24,6 +24,7 @@ final class CityLife extends Canvas
     private final GraphicsContext g = getGraphicsContext2D();
     final CityDetails details = new CityDetails();
     final StreetTraffic traffic = new StreetTraffic(new Random());
+    final RebuildSite site = new RebuildSite(traffic);
     private record Building(double x, double y, ConstructionType type, int seed) { }
     private final Map<StreetTraffic.Cell, Building> buildings = new HashMap<>();
     private int population;
@@ -40,6 +41,7 @@ final class CityLife extends Canvas
     {
         buildings.clear();
         details.clearParks();
+        site.clear();
         traffic.reset(step, (int) Math.round(height / step), (int) Math.round(width / step));
         setWidth(width);
         setHeight(height);
@@ -77,6 +79,7 @@ final class CityLife extends Canvas
     {
         double dt = Math.min(0.1, Math.max(0, time - previous));
         previous = time;
+        site.advance(time);
         List<StreetTraffic.Vehicle> vehicles = traffic.advance(dt, time, population, lights,
                 Math.max(rain.drops(), snow));
         if (painted)
@@ -84,7 +87,7 @@ final class CityLife extends Canvas
             g.clearRect(0, 0, getWidth(), getHeight());
         }
         boolean active = details.update(time, snow);
-        painted = active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
+        painted = site.active() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
         double balance = Double.NaN;
         if (!painted) return balance;
 
@@ -109,6 +112,7 @@ final class CityLife extends Canvas
                 nextSplash = time + 11 + v.id * 2;
             }
         }
+        if (site.active()) site.draw(g, time, lights);
         if (traffic.chase() != null) traffic.chase().draw(g, time, lights, rain.wet());
         if (active) details.draw(g, time, dry, lights);
         return balance;

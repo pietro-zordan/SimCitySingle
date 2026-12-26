@@ -33,6 +33,7 @@ public class ConstructionProgress {
     private ConstructionType disguise;
     private Product product;
     private Port.Cargo cargo;
+    private int stadiumWork;
 
     // Crea i dati di salvataggio della costruzione con i valori predefiniti delle protezioni.
     public ConstructionProgress(ConstructionType type, int row, int column, int population,
@@ -103,6 +104,7 @@ public class ConstructionProgress {
                 construction.getEconomyGrowthRate(), construction.getMoneyProduction(),
                 construction.isTsunamiInsured(), fireProtected, terroristicGroupLifetimeTicks);
 
+        if (construction instanceof model.Stadium stadium) progress.stadiumWork = stadium.work();
         if (construction instanceof Port port) progress.cargo = port.cargo();
         if (construction instanceof Commercial shop)
         {
@@ -213,6 +215,7 @@ public class ConstructionProgress {
                 populationDecreaseRate, economyGrowthRate, moneyProduction);
 
         construction.setTsunamiInsured(tsunamiInsured);
+        if (construction instanceof model.Stadium stadium) stadium.restoreWork(stadiumWork);
         if (construction instanceof Port port) port.restoreCargo(cargo);
 
         if (construction instanceof NuclearPlant)

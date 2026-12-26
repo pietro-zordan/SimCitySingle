@@ -33,8 +33,13 @@ public final class Controller
     private static final CellState EMPTY_CELL_STATE = new CellState(true, null, false, false, false, null, null);
 
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
-                            boolean boosted, ConstructionType displayType, Product product)
+                            boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium)
     {
+        public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
+                         boolean boosted, ConstructionType displayType, Product product)
+        {
+            this(empty, type, onFire, powered, boosted, displayType, product, null);
+        }
     }
 
     // Crea un controller con una nuova griglia e la policy standard.
@@ -425,7 +430,13 @@ public final class Controller
         }
 
         Product product = construction instanceof Commercial shop ? shop.getProduct() : null;
-        return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product);
+        Stadium.Section section = construction instanceof Stadium stadium ? stadium.section(row, column) : null;
+        return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section);
+    }
+
+    public boolean canPlaceStadium(int row, int column)
+    {
+        return Stadium.free(grid, row, column) && Stadium.hasRoad(grid, row, column);
     }
 
     // Verifica se la costruzione presente nella cella richiede energia.

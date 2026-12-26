@@ -375,6 +375,7 @@ public final class GridView
 
         hideTooltip();
         hoveredCell = cell;
+        if (selectedType == ConstructionType.STADIUM) drawEffects();
         refreshTooltip();
     }
 
@@ -396,6 +397,12 @@ public final class GridView
             if (state.type() == ConstructionType.MASONIC_LODGE)
             {
                 message = "Masonic Lodge";
+            }
+            else if (state.stadium() != null)
+            {
+                int remaining = model.Stadium.BUILD_TICKS - state.stadium().work();
+                message = remaining == 0 ? "Stadio · +150 €/tick di base\n+3000 felicità · +2400 inquinamento"
+                        : "Stadio in costruzione · " + remaining + " tick all'apertura";
             }
             else if (state.type() == ConstructionType.PORT)
             {
@@ -454,6 +461,7 @@ public final class GridView
         cellTooltip.hide();
         cellTooltip.setText("");
         hoveredCell = null;
+        if (selectedType == ConstructionType.STADIUM) drawEffects();
     }
 
     // Memorizza la cella iniziale del trascinamento delle strade.
@@ -608,7 +616,7 @@ public final class GridView
         }
 
         // Modalità normale: prova a piazzare una costruzione
-        if (state.empty())
+        if (state.empty() || selectedType == ConstructionType.STADIUM)
         {
             try
             {
@@ -637,7 +645,8 @@ public final class GridView
                 else
                 {
                     placementSound.run();
-                    if (placed.product() != null)
+                    if (placed.stadium() != null) infoLabel.setText("Cantiere dello stadio · apertura fra 5 tick");
+                    else if (placed.product() != null)
                         infoLabel.setText(ShopTiles.name(placed.product()) + "  ·  +" + Commercial.UNITS_PER_TICK + " per tick");
                     else
                         infoLabel.setText("Creato/a un/a " + selectedType + " (riga " + row + ", colonna " + column + ")");
@@ -774,6 +783,9 @@ public final class GridView
         var previous = renderedStates[row][column];
         if (previous != null && previous.onFire() && !state.onFire() && !state.empty() && state.type() == previous.type())
             showDetail(CityDetails.Kind.SMOKE, row, column);
+        if (previous != null && previous.stadium() != null)
+            buildingsCanvas.getGraphicsContext2D().clearRect(cellX(column), cellY(row),
+                    previous.stadium().column() == 2 ? 30 : 31, previous.stadium().row() == 2 ? 30 : 31);
         renderedStates[row][column] = state;
         crisisCells[row][column] = affected;
         drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), state, affected);
@@ -904,6 +916,12 @@ public final class GridView
             dayNight.getSnowCover().paint(x, y, state, row, col, north || coast.north(),
                     east || coast.east(), south || coast.south(), west || coast.west());
         }
+        if (!empty && state.stadium() != null && !burning)
+        {
+            StadiumArt.tile(gc, state.stadium());
+            gc.restore();
+            return;
+        }
         if (!empty && !burning)
         {
             if (road)
@@ -1007,7 +1025,9 @@ public final class GridView
 
         // boolean active = invasion != null || survivors != null || earthquakeActive || roadPreviewVisible
         //         || !crisisVisibleSparks.isEmpty()
-        boolean active = earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty();
+        boolean preview = selectedType == ConstructionType.STADIUM && hoveredCell != null
+                && !demolitionActive && !earthquakeActive;
+        boolean active = preview || earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty();
         if (!active && !effectsVisible)
         {
             return;
@@ -1027,6 +1047,17 @@ public final class GridView
             }
         }
 
+        if (preview)
+        {
+            int row = hoveredCell.row(), col = hoveredCell.column();
+            boolean valid = controller.canPlaceStadium(row, col);
+            Color tint = valid ? Color.web("#1be591") : Color.web("#ff4350");
+            gc.setFill(tint.deriveColor(0, 1, 1, 0.35));
+            gc.setStroke(tint);
+            gc.setLineWidth(2);
+            gc.fillRect(cellX(col - 1), cellY(row - 1), 92, 92);
+            gc.strokeRect(cellX(col - 1) + 1, cellY(row - 1) + 1, 90, 90);
+        }
         if (roadPreviewVisible)
         {
             int rowStep = Integer.compare(roadEndRow, roadStartRow);
@@ -1109,6 +1140,10 @@ public final class GridView
         }
 
         pressedCell = null;
+        if (selectedType == ConstructionType.STADIUM)
+            infoLabel.setText("Stadio · Scegli il centro di 3 × 3 caselle libere lungo una strada");
+        else if (this.selectedType == ConstructionType.STADIUM)
+            infoLabel.setText("Clicca su una casella per costruire");
         this.selectedType = selectedType;
 
         // Se seleziono una costruzione esco dalla modalità demolizione
@@ -1429,6 +1464,7 @@ public final class GridView
             case TERRORISTIC_GROUP -> Color.DARKRED;
             case POLICE_STATION -> Color.DARKBLUE;
             case FIRE_STATION -> Color.web("#c03838");
+            case STADIUM -> Color.web("#264263");
             case PORT -> Color.web("#147693");
             case GRASS -> Color.web("#9DBB7A");
             case NUCLEAR_PLANT -> Color.PURPLE;

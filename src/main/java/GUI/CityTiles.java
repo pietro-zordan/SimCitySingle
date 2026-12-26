@@ -125,6 +125,7 @@ final class CityTiles
                 bolt(g, GOLD);
             }
             case WASTE_TREATMENT_PLANT -> recyclingBin(g);
+            case STADIUM -> StadiumArt.icon(g);
             case PORT -> port(g);
             case FIRE_STATION -> {
                 // Autorimessa a due portoni, torre di avvistamento e insegna.

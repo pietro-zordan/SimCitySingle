@@ -180,6 +180,14 @@ public class Grid
             throw new IllegalStateException("The cell is already occupied");
         }
 
+        if (construction instanceof Stadium stadium)
+        {
+            if (!Stadium.hasRoad(this, row, column))
+                throw new IllegalStateException("Serve una strada lungo un lato dello stadio.");
+            stadium.occupy(this, row, column);
+            return;
+        }
+
         if (construction instanceof Port && !Port.onCoast(row, column, numberOfRows, numberOfColumns))
         {
             throw new IllegalStateException("Il porto va costruito sul bordo della mappa, accanto a una strada.");
@@ -274,7 +282,8 @@ public class Grid
 
         int destructionRadius = construction.prepareForRemoval();
 
-        cell.removeConstruction();
+        if (construction instanceof Stadium stadium) stadium.vacate(this);
+        else cell.removeConstruction();
 
         // Una cella svuotata da un'esplosione non verrà registrata una seconda volta.
         if (damage != null && !(construction instanceof Grass))
@@ -578,7 +587,12 @@ public class Grid
     {
         for (Cell cell : occupiedCells.values())
         {
-            cell.getConstruction().setRoadConnected(hasAdjacentRoad(cell));
+            if (cell.getConstruction() instanceof Stadium stadium)
+            {
+                if (stadium.isCenter(cell.getRow(), cell.getColumn()))
+                    stadium.setRoadConnected(Stadium.hasRoad(this, cell.getRow(), cell.getColumn()));
+            }
+            else cell.getConstruction().setRoadConnected(hasAdjacentRoad(cell));
         }
     }
 
@@ -617,6 +631,7 @@ public class Grid
             {
                 Cell cell = cells[row][column];
 
+                if (cell.getConstruction() instanceof Stadium stadium && !stadium.isCenter(row, column)) continue;
                 if (!cell.isEmpty() && !(cell.getConstruction() instanceof PowerPlant))
                 {
                     boolean mustRemove = cell.updateOfOneTick();
@@ -720,7 +735,8 @@ public class Grid
             throw new IllegalStateException("Two saved constructions occupy the same cell");
         }
 
-        cell.placeConstruction(construction);
+        if (construction instanceof Stadium stadium) stadium.occupy(this, row, column);
+        else cell.placeConstruction(construction);
 
         construction.initializeAfterPlacement(this, row, column);
 
@@ -763,6 +779,8 @@ public class Grid
 
         for (Cell cell : occupiedCells.values())
         {
+            if (cell.getConstruction() instanceof Stadium stadium
+                    && !stadium.isCenter(cell.getRow(), cell.getColumn())) continue;
             constructions.add(cell.getConstruction());
         }
 

@@ -31,14 +31,14 @@ public final class ConstructionToolbarView
             ConstructionType.ROAD, ConstructionType.POWER_PLANT, ConstructionType.COMMERCIAL,
             ConstructionType.BANK, ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION,
             ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT, ConstructionType.MILITARY_BASE,
-            ConstructionType.FIRE_STATION, ConstructionType.PORT);
+            ConstructionType.FIRE_STATION, ConstructionType.PORT, ConstructionType.STADIUM);
 
     private static final List<ConstructionType> ZONES = List.of(ConstructionType.RESIDENTIAL,
             ConstructionType.COMMERCIAL, ConstructionType.INDUSTRIAL);
 
     private static final List<ConstructionType> INFRASTRUCTURE = List.of(ConstructionType.ROAD,
             ConstructionType.POWER_PLANT, ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT,
-            ConstructionType.PORT);
+            ConstructionType.PORT, ConstructionType.STADIUM);
 
     private static final List<ConstructionType> SERVICES = List.of(ConstructionType.PARK, ConstructionType.BANK,
             ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION, ConstructionType.FIRE_STATION,
@@ -173,6 +173,11 @@ public final class ConstructionToolbarView
     {
         Button button = new Button(getButtonText(type));
 
+        if (type == ConstructionType.STADIUM)
+        {
+            button.setTooltip(new javafx.scene.control.Tooltip("Dal tick 650 · Scegli il centro di 3 × 3 caselle libere vicino a una strada.\n"
+                    + "5 tick di lavori · +150 €/tick di base · +3000 felicità · +2400 inquinamento"));
+        }
         if (type == ConstructionType.PORT)
         {
             button.setTooltip(new javafx.scene.control.Tooltip("Sul bordo della mappa, accanto a una strada."));
@@ -283,6 +288,7 @@ public final class ConstructionToolbarView
             case POLICE_STATION -> "Police station";
             case FIRE_STATION -> "Fire station";
             case PORT -> "Porto";
+            case STADIUM -> "Stadio";
             case GRASS -> "Grass";
             case TERRORISTIC_GROUP -> "Terroristic Group";
             case NUCLEAR_PLANT -> "Nuclear Plant";

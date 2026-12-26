@@ -27,6 +27,8 @@ final class CityLife extends Canvas
     final RebuildSite site = new RebuildSite(traffic);
     private record Building(double x, double y, ConstructionType type, int seed) { }
     private final Map<StreetTraffic.Cell, Building> buildings = new HashMap<>();
+    private record Works(double x, double y, int stage) { }
+    private final Map<StreetTraffic.Cell, Works> stadiums = new HashMap<>();
     private int population;
     private double previous;
     private double nextSplash;
@@ -40,6 +42,7 @@ final class CityLife extends Canvas
     void reset(double width, double height, double step)
     {
         buildings.clear();
+        stadiums.clear();
         details.clearParks();
         site.clear();
         traffic.reset(step, (int) Math.round(height / step), (int) Math.round(width / step));
@@ -63,6 +66,10 @@ final class CityLife extends Canvas
         traffic.updateRoad(cell, road);
         traffic.trips.updateBuilding(cell, usable && !road && state.displayType() != ConstructionType.GRASS);
         buildings.remove(cell);
+        stadiums.remove(cell);
+        if (usable && state.stadium() != null && state.stadium().row() == 1 && state.stadium().column() == 1
+                && state.stadium().work() < model.Stadium.BUILD_TICKS)
+            stadiums.put(cell, new Works(x - 31, y - 31, state.stadium().work()));
         if (usable && state.powered())
         {
             switch (state.displayType())
@@ -74,14 +81,23 @@ final class CityLife extends Canvas
         }
     }
 
+    boolean hasWorks() { return site.active() || !stadiums.isEmpty(); }
+
+    private void drawMachinery(double time)
+    {
+        for (var works : stadiums.values())
+            StadiumArt.machinery(g, works.x, works.y, works.stage, time);
+    }
+
     // Mantiene gru e camion sullo stesso Canvas mentre il traffico è sospeso.
     void drawSiteOnly(double time, double lights)
     {
         previous = time;
         site.advance(time);
         if (painted) g.clearRect(0, 0, getWidth(), getHeight());
-        painted = site.active();
-        if (painted) site.draw(g, time, lights);
+        painted = hasWorks();
+        if (site.active()) site.draw(g, time, lights);
+        drawMachinery(time);
     }
 
     // Restituisce la posizione stereo di un singolo passaggio sul bagnato, se presente.
@@ -97,10 +113,11 @@ final class CityLife extends Canvas
             g.clearRect(0, 0, getWidth(), getHeight());
         }
         boolean active = details.update(time, snow);
-        painted = site.active() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
+        painted = hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
         double balance = Double.NaN;
         if (!painted) return balance;
 
+        drawMachinery(time);
         for (Building building : buildings.values())
         {
             switch (building.type)

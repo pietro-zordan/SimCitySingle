@@ -117,7 +117,7 @@ final class DayNightView
                 lastWeatherFrame = now;
                 effects.draw(controls, seconds, weather, lighting.lights());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
-                boolean siteVisible = cityLife.site.active() && soundManager != null && controls.isVisible();
+                boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
                 cityLife.setVisible(trafficVisible || siteVisible);
                 // La linea della scossa ridisegna anche i lotti vuoti. Tieni i lavori sopra di essa.
                 cityLife.setViewOrder(siteVisible && !lights.isVisible() ? -1 : 0);

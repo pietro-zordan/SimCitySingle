@@ -36,6 +36,9 @@ public class ConstructionFactory
             case CRIMINAL_ACTIVITY:
                 return new CriminalActivity();
 
+            case STADIUM:
+                return new Stadium();
+
             case PORT:
                 return new Port();
 

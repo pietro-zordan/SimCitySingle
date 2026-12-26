@@ -3,6 +3,7 @@ package GUI;
 import GUI.StreetTraffic.Cell;
 import com.google.gson.Gson;
 import controller.Controller;
+import audio.SoundManager;
 import model.*;
 import org.junit.jupiter.api.Test;
 import policies.StandardPolicy;
@@ -11,6 +12,7 @@ import progress.Progress;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class RebuildSiteTest
 {
@@ -87,5 +89,30 @@ class RebuildSiteTest
         hitPort(true, false);
         assertFalse(site.active());
         assertTrue(traffic.deliveries.isEmpty());
+    }
+
+    @Test
+    void soundsFollowEachActionOnceAndSkipMissedFrames()
+    {
+        var audio = mock(SoundManager.class);
+        hitPort(true, true);
+        site.playSounds(audio, 0.04, 619);
+        site.playSounds(audio, 0.1, 619);
+        verify(audio).playWorkTruck(anyDouble());
+        game.updateOfOneTick();
+        sync(0.3);
+        site.playSounds(audio, 0.5, 619);
+        verify(audio, never()).playCraneHoist(anyDouble());
+        site.playSounds(audio, 0.65, 619);
+        site.playSounds(audio, 0.69, 619);
+        verify(audio).playCraneHoist(anyDouble());
+        verify(audio, never()).playBuildingLanding(anyDouble());
+        site.playSounds(audio, 2.45, 619);
+        site.playSounds(audio, 2.5, 619);
+        verify(audio).playBuildingLanding(anyDouble());
+        game.updateOfOneTick();
+        sync(2.6);
+        site.playSounds(audio, 5, 619);
+        verifyNoMoreInteractions(audio);
     }
 }

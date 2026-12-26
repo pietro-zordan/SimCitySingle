@@ -525,11 +525,6 @@ public final class GameView implements GameObserver
             {
                 soundManager.playBlackoutSound();
             }
-
-            if (controller.wasTsunamiReconstructionRestoredThisTick())
-            {
-                soundManager.playInsuranceRebuildSound();
-            }
         }
 
         showInvitationIfNeeded();

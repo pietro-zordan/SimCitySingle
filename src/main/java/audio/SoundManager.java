@@ -37,7 +37,7 @@ public class SoundManager
     private final AudioTrack blackoutSound;
     private final AudioTrack ufoPowerdownSound;
     private final AudioTrack ufoHowlSound;
-    private final AudioTrack insuranceRebuildSound;
+    private final AudioTrack workTruck, craneHoist, buildingLanding;
     private final AudioTrack demolitionSound;
     private final AudioTrack placementSound;
     private final AudioTrack gridExpansionSound;
@@ -99,7 +99,9 @@ public class SoundManager
         blackoutSound = loadClip("blackout.wav");
         ufoPowerdownSound = loadClip("ufo_powerdown.wav");
         ufoHowlSound = loadClip("ufo_howl.wav");
-        insuranceRebuildSound = loadClip("insurance_rebuild.wav");
+        workTruck = loadClip("site_truck.wav");
+        craneHoist = loadClip("site_hoist.wav");
+        buildingLanding = loadClip("site_land.wav");
         demolitionSound = loadClip("demolition.wav");
         placementSound = loadClip("placement.wav");
         gridExpansionSound = loadClip("grid_expansion.wav");
@@ -199,10 +201,33 @@ public class SoundManager
         ufoHowlSound.stop();
     }
 
-    // Riproduce il suono della ricostruzione assicurativa.
-    public void playInsuranceRebuildSound()
+    // Il mixer mantiene una sola voce per tipo, anche se le gru lavorano insieme.
+    private boolean siteAudible()
     {
-        insuranceRebuildSound.play();
+        return !atSea && !tsunamiPlayer.isPlaying() && !nuclearExplosionSound.isPlaying()
+                && !earthquakeSound.isPlaying() && !missileSound.isPlaying();
+    }
+
+    public void playWorkTruck(double balance)
+    {
+        if (siteAudible()) workTruck.play(0.38, balance, 1);
+    }
+
+    public void playCraneHoist(double balance)
+    {
+        if (siteAudible()) craneHoist.play(0.43, balance, 1);
+    }
+
+    public void playBuildingLanding(double balance)
+    {
+        if (siteAudible()) buildingLanding.play(0.55, balance, 1);
+    }
+
+    private void stopSite()
+    {
+        workTruck.stop();
+        craneHoist.stop();
+        buildingLanding.stop();
     }
 
     // Riproduce il suono della demolizione.
@@ -316,6 +341,7 @@ public class SoundManager
     // Avvia il suono dello tsunami dall'inizio.
     public void playTsunamiSound()
     {
+        stopSite();
         tsunamiPlayer.setVolume(1.0);
         tsunamiPlayer.restart();
     }
@@ -441,6 +467,7 @@ public class SoundManager
         setRainIntensity(0);
         thunder.stop();
         policeSiren.stop();
+        stopSite();
         atSea = true;
         setFireBrigade(0, false);
         silenceAmbience();
@@ -543,7 +570,8 @@ public class SoundManager
                 || missileShieldImpactSound.isPlaying() || energyCrisisSound.isPlaying()
                 || economicBoomSound.isPlaying() || hackerAttackSound.isPlaying()
                 || blackoutSound.isPlaying() || ufoPowerdownSound.isPlaying() || ufoHowlSound.isPlaying()
-                || insuranceRebuildSound.isPlaying() || gridExpansionSound.isPlaying()
+                || workTruck.isPlaying() || craneHoist.isPlaying() || buildingLanding.isPlaying()
+                || gridExpansionSound.isPlaying()
                 || achievementSound.isPlaying() || mailNotificationSound.isPlaying()
                 || parchmentSound.isPlaying() || saveGameSound.isPlaying();
     }
@@ -686,7 +714,7 @@ public class SoundManager
         tickAdvanceSound.stop();
         blackoutSound.stop();
         stopUfoEncounterSounds();
-        insuranceRebuildSound.stop();
+        stopSite();
         demolitionSound.stop();
         placementSound.stop();
         gridExpansionSound.stop();

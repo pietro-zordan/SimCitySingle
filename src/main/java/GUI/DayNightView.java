@@ -123,6 +123,7 @@ final class DayNightView
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
                     cityLife.traffic.allowChase(!brigade.isVisible());
                     double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get());
+                    cityLife.site.playSounds(soundManager, seconds, cityLife.getWidth());
                     PoliceChase chase = cityLife.traffic.chase();
                     if (chase != null && chase.patrol.pursuing)
                         soundManager.setPoliceChase(chase.patrol.opacity,

@@ -54,9 +54,10 @@
 - `blackout.wav`: original synthesized power-collapse cue created for this
   project; 22.05 kHz mono PCM WAV. It plays once when a construction that was
   powered at the beginning of a tick is still present but loses power.
-- `insurance_rebuild.wav`: original synthesized two-tone restoration chime
-  created for this project; 22.05 kHz mono PCM WAV. It plays once for each
-  insured construction actually restored after a tsunami.
+- `site_truck.wav`, `site_hoist.wav` and `site_land.wav`: original OpenAI Sound
+  effects edited for the insurance site. The engine is mixed with gravel at
+  the tip of the dump bed. Winch and impact follow each crane lift. Mono PCM16
+  at 16 kHz.
 
 - `grid_expansion.wav`: original synthesized futuristic expansion cue created
   for this project; 22.05 kHz mono PCM WAV. A rising electronic sweep and

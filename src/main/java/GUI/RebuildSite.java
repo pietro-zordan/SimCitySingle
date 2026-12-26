@@ -2,10 +2,10 @@ package GUI;
 
 import GUI.StreetTraffic.Cell;
 import GUI.StreetTraffic.Direction;
+import audio.SoundManager;
 import controller.Controller;
 import controller.Controller.CellState;
 import javafx.scene.canvas.GraphicsContext;
-import model.ConstructionType;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -31,6 +31,7 @@ final class RebuildSite
     private final List<Truck> trucks = new ArrayList<>();
     private List<Cell> waiting = List.of();
     private double nextDelivery;
+    private double lastFrame = Double.NEGATIVE_INFINITY;
     private int destination;
 
     RebuildSite(StreetTraffic traffic) { this.traffic = traffic; }
@@ -46,6 +47,7 @@ final class RebuildSite
         lifts.clear();
         trucks.clear();
         traffic.deliveries.clear();
+        lastFrame = Double.NEGATIVE_INFINITY;
         nextDelivery = 0;
         destination = 0;
     }
@@ -160,6 +162,28 @@ final class RebuildSite
 
     private static double x(Cell cell) { return cell.column() * STEP + 15; }
     private static double y(Cell cell) { return cell.row() * STEP + 15; }
+
+    // Gli effetti partono quando il disegno raggiunge la fase prevista, una volta sola.
+    // Se la mappa è rimasta nascosta, scarta i suoni ormai fuori tempo.
+    private boolean due(double cue, double now)
+    {
+        return lastFrame < cue && cue <= now && now - cue < 0.25;
+    }
+
+    void playSounds(SoundManager audio, double now, double width)
+    {
+        if (!active() || width <= 0) return;
+        for (Truck truck : trucks)
+            if (due(truck.start + 0.03, now))
+                audio.playWorkTruck((x(truck.lot) / width - 0.5) * 1.1);
+        for (Lift lift : lifts)
+        {
+            double balance = (x(lift.cell) / width - 0.5) * 1.1;
+            if (due(lift.start + 0.32, now)) audio.playCraneHoist(balance);
+            if (due(lift.start + 2.12, now)) audio.playBuildingLanding(balance);
+        }
+        lastFrame = now;
+    }
 
     void draw(GraphicsContext g, double now, double night)
     {

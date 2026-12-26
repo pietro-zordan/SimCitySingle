@@ -350,7 +350,7 @@ public final class GameView implements GameObserver
     // Il modello lavora su un solo thread; durante il calcolo la GUI non puo modificarlo.
     private void advanceTickInBackground()
     {
-        if (closed || tickInProgress || gameRoot.isDisabled() || nextTurnButton.isDisabled()
+        if (closed || tickInProgress || sea.isVisible() || gameRoot.isDisabled() || nextTurnButton.isDisabled()
                 || blockingAnimation() || controller.isGameOver() || controller.isFreemasonryInvitationPending()
                 || !tickGate.tryStart())
         {
@@ -761,7 +761,9 @@ public final class GameView implements GameObserver
         rootWithToast.getChildren().add(0, background);
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());
-        sea = new SeaView(dayNight, mapViewport, nextTurnButton, soundManager);
+        sea = new SeaView(dayNight, mapViewport, soundManager);
+        // Il pannello resta disabilitato anche se termina il cooldown del tick che ha avviato l'incontro.
+        rightPanel.disableProperty().bind(sea.visibleProperty());
         // I pannelli restano nel layout anche quando sono nascosti. La mappa non si sposta.
         for (Pane panel : List.of(leftPanel, rightPanel, bottomPanel))
         {
@@ -845,7 +847,7 @@ public final class GameView implements GameObserver
         showToast(disabled ? "Mostro marino disattivato" : "Mostro marino riattivato");
     }
 
-    // La scena del mostro usa la stessa griglia e rimane aperta tra i tick normali.
+    // La scorciatoia manuale apre e chiude la scena del mostro.
     private void toggleSea()
     {
         if (!canInteract() || tickGate.isBusy()) return;

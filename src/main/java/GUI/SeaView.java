@@ -4,16 +4,14 @@ import audio.SoundManager;
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Bounds;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 
-// L'incontro usa la costa e il cielo della città. Solo i comandi sono in primo piano.
+// L'incontro usa la costa e il cielo della città. In primo piano restano le perdite dei moli.
 final class SeaView extends Pane
 {
     private final MapViewport viewport;
     private final Canvas flight = new Canvas();
-    private final Button next = new Button("Next Tick");
     private final SeaJump jump;
     private final SoundManager soundManager;
     private boolean automatic;
@@ -50,7 +48,7 @@ final class SeaView extends Pane
         }
     };
 
-    SeaView(DayNightView lighting, MapViewport viewport, Button nextTurn, SoundManager soundManager)
+    SeaView(DayNightView lighting, MapViewport viewport, SoundManager soundManager)
     {
         this.lighting = lighting;
         this.viewport = viewport;
@@ -66,18 +64,11 @@ final class SeaView extends Pane
         setPickOnBounds(true);
         flight.setVisible(false);
         lighting.attachMonster(hunt, flight);
-        next.setFocusTraversable(false);
-        next.setStyle("-fx-background-color: #062d50, #85cce1, #f3fcff; -fx-background-radius: 22, 19, 17;"
-                + "-fx-background-insets: 0, 3 3 4 3, 3 3 8 3; -fx-font-size: 15px; -fx-font-weight: bold;"
-                + "-fx-text-fill: #083453; -fx-padding: 0 0 4 0; -fx-cursor: hand;");
-        next.translateYProperty().bind(javafx.beans.binding.Bindings.when(next.pressedProperty()).then(3).otherwise(0));
-        next.disableProperty().bind(nextTurn.disabledProperty());
-        next.setOnAction(event -> nextTurn.fire());
         losses.setManaged(false);
         losses.setMouseTransparent(true);
         losses.setVisible(false);
         losses.setStyle("-fx-background-color: #083453; -fx-background-radius: 12; -fx-text-fill: white; -fx-padding: 9 14; -fx-font-size: 13px;");
-        getChildren().addAll(next, losses);
+        getChildren().add(losses);
     }
 
     // Le scene bloccanti riportano alla città, ma non attivano mai il mare.
@@ -105,7 +96,7 @@ final class SeaView extends Pane
         else setActive(true);
     }
 
-    // Il passaggio da un tick al successivo non interrompe il volo.
+    // Avvia o chiude la scena senza modificare il turno della città.
     void setActive(boolean active)
     {
         if (active == isVisible())
@@ -139,11 +130,6 @@ final class SeaView extends Pane
     @Override
     protected void layoutChildren()
     {
-        double w = getWidth();
-        double h = getHeight();
-        double buttonWidth = Math.min(148, w * 0.48);
-        double buttonHeight = Math.min(46, h * 0.14);
-        next.resizeRelocate((w - buttonWidth) / 2, h * 0.91 - buttonHeight / 2, buttonWidth, buttonHeight);
         draw(seconds);
     }
 

@@ -1,8 +1,8 @@
 {
-  "currentTick": 520,
+  "currentTick": 650,
   "lastPolicyChangeTick": 500,
   "policyType": "STANDARD",
-  "budget": 250000,
+  "budget": 325000,
   "gridRows": 20,
   "gridColumns": 20,
   "criticalTicks": 0,
@@ -455,17 +455,34 @@
     {
       "type": "COMMERCIAL",
       "row": 1,
+      "column": 8,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
+    },
+    {
+      "type": "COMMERCIAL",
+      "row": 1,
       "column": 9,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "COMMERCIAL",
@@ -475,12 +492,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "PARK",
@@ -505,12 +523,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
       "type": "ROAD",
@@ -535,7 +554,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -543,7 +562,7 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "PARK",
+      "type": "WASTE_TREATMENT_PLANT",
       "row": 1,
       "column": 16,
       "population": 0,
@@ -565,7 +584,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -740,17 +759,34 @@
     {
       "type": "COMMERCIAL",
       "row": 2,
+      "column": 9,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
+    },
+    {
+      "type": "COMMERCIAL",
+      "row": 2,
       "column": 10,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "COMMERCIAL",
@@ -760,12 +796,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
       "type": "PARK",
@@ -1186,6 +1223,22 @@
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
       "criminalActivityCreationTick": 0
+    },
+    {
+      "type": "COMMERCIAL",
+      "row": 4,
+      "column": 1,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "RESIDENTIAL",
@@ -1285,12 +1338,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "COMMERCIAL",
@@ -1300,12 +1354,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
       "type": "COMMERCIAL",
@@ -1315,12 +1370,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "POLICE_STATION",
@@ -1398,7 +1454,7 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "PARK",
+      "type": "FIRE_STATION",
       "row": 4,
       "column": 16,
       "population": 0,
@@ -1435,7 +1491,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -1585,12 +1641,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "PARK",
@@ -1615,12 +1672,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
       "type": "COMMERCIAL",
@@ -1630,12 +1688,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "PARK",
@@ -1660,12 +1719,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "ROAD",
@@ -1720,7 +1780,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -2163,14 +2223,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "POWER_PLANT",
       "row": 7,
       "column": 8,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -2178,16 +2238,16 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "NUCLEAR_PLANT",
+      "type": "PARK",
       "row": 7,
-      "column": 10,
+      "column": 9,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 0,
       "moneyProduction": 0,
       "tsunamiInsured": false,
-      "fireProtected": true,
+      "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
       "criminalActivityCreationTick": 0
@@ -2195,12 +2255,28 @@
     {
       "type": "COMMERCIAL",
       "row": 7,
-      "column": 11,
+      "column": 10,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
+    },
+    {
+      "type": "PARK",
+      "row": 7,
+      "column": 11,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -2215,12 +2291,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "ROAD",
@@ -2418,7 +2495,7 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "POWER_PLANT",
+      "type": "ROAD",
       "row": 8,
       "column": 8,
       "population": 0,
@@ -2433,14 +2510,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "ROAD",
       "row": 8,
       "column": 9,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -2448,14 +2525,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "ROAD",
       "row": 8,
       "column": 10,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -2463,9 +2540,24 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "PARK",
+      "type": "ROAD",
       "row": 8,
       "column": 11,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0
+    },
+    {
+      "type": "ROAD",
+      "row": 8,
+      "column": 12,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
@@ -2706,51 +2798,6 @@
       "type": "ROAD",
       "row": 9,
       "column": 8,
-      "population": 0,
-      "populationGrowthRate": 0,
-      "populationDecreaseRate": 0,
-      "economyGrowthRate": 0,
-      "moneyProduction": 0,
-      "tsunamiInsured": false,
-      "fireProtected": false,
-      "terroristicGroupLifetimeTicks": 0,
-      "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
-    },
-    {
-      "type": "ROAD",
-      "row": 9,
-      "column": 9,
-      "population": 0,
-      "populationGrowthRate": 0,
-      "populationDecreaseRate": 0,
-      "economyGrowthRate": 0,
-      "moneyProduction": 0,
-      "tsunamiInsured": false,
-      "fireProtected": false,
-      "terroristicGroupLifetimeTicks": 0,
-      "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
-    },
-    {
-      "type": "ROAD",
-      "row": 9,
-      "column": 10,
-      "population": 0,
-      "populationGrowthRate": 0,
-      "populationDecreaseRate": 0,
-      "economyGrowthRate": 0,
-      "moneyProduction": 0,
-      "tsunamiInsured": false,
-      "fireProtected": false,
-      "terroristicGroupLifetimeTicks": 0,
-      "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
-    },
-    {
-      "type": "ROAD",
-      "row": 9,
-      "column": 11,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
@@ -2973,19 +3020,20 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "RESIDENTIAL",
+      "type": "COMMERCIAL",
       "row": 10,
       "column": 6,
-      "population": 50,
-      "populationGrowthRate": 5,
-      "populationDecreaseRate": 1,
-      "economyGrowthRate": 0,
-      "moneyProduction": 0,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "ROAD",
@@ -3003,24 +3051,9 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "ROAD",
       "row": 10,
-      "column": 9,
-      "population": 0,
-      "populationGrowthRate": 0,
-      "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
-      "tsunamiInsured": false,
-      "fireProtected": false,
-      "terroristicGroupLifetimeTicks": 0,
-      "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
-    },
-    {
-      "type": "BANK",
-      "row": 10,
-      "column": 10,
+      "column": 8,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
@@ -3033,14 +3066,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "ROAD",
       "row": 10,
-      "column": 11,
+      "column": 12,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -3078,14 +3111,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "INDUSTRIAL",
+      "type": "WASTE_TREATMENT_PLANT",
       "row": 10,
       "column": 15,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -3273,39 +3306,9 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "ROAD",
       "row": 11,
       "column": 8,
-      "population": 0,
-      "populationGrowthRate": 0,
-      "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
-      "tsunamiInsured": false,
-      "fireProtected": false,
-      "terroristicGroupLifetimeTicks": 0,
-      "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
-    },
-    {
-      "type": "COMMERCIAL",
-      "row": 11,
-      "column": 9,
-      "population": 0,
-      "populationGrowthRate": 0,
-      "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
-      "tsunamiInsured": false,
-      "fireProtected": false,
-      "terroristicGroupLifetimeTicks": 0,
-      "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
-    },
-    {
-      "type": "PARK",
-      "row": 11,
-      "column": 10,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
@@ -3318,14 +3321,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "ROAD",
       "row": 11,
-      "column": 11,
+      "column": 12,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -3333,14 +3336,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "PARK",
       "row": 11,
       "column": 13,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -3385,7 +3388,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -3759,6 +3762,21 @@
       "population": 50,
       "populationGrowthRate": 5,
       "populationDecreaseRate": 1,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0
+    },
+    {
+      "type": "FIRE_STATION",
+      "row": 13,
+      "column": 2,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
       "economyGrowthRate": 0,
       "moneyProduction": 0,
       "tsunamiInsured": false,
@@ -3850,22 +3868,23 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
-      "type": "COMMERCIAL",
+      "type": "PARK",
       "row": 13,
       "column": 9,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -3873,14 +3892,14 @@
       "criminalActivityCreationTick": 0
     },
     {
-      "type": "COMMERCIAL",
+      "type": "BANK",
       "row": 13,
       "column": 10,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
-      "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -3905,17 +3924,34 @@
     {
       "type": "COMMERCIAL",
       "row": 13,
+      "column": 12,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
+    },
+    {
+      "type": "COMMERCIAL",
+      "row": 13,
       "column": 13,
       "population": 0,
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "ROAD",
@@ -3970,7 +4006,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -4128,6 +4164,38 @@
       "criminalActivityCreationTick": 0
     },
     {
+      "type": "COMMERCIAL",
+      "row": 14,
+      "column": 10,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
+    },
+    {
+      "type": "COMMERCIAL",
+      "row": 14,
+      "column": 11,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
+    },
+    {
       "type": "POWER_PLANT",
       "row": 14,
       "column": 13,
@@ -4165,7 +4233,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -4180,7 +4248,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -4210,7 +4278,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -4660,12 +4728,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "COMMERCIAL",
@@ -4675,12 +4744,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
       "type": "PARK",
@@ -4720,12 +4790,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "COMMERCIAL",
@@ -4735,12 +4806,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "ROAD",
@@ -4756,6 +4828,22 @@
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
       "criminalActivityCreationTick": 0
+    },
+    {
+      "type": "COMMERCIAL",
+      "row": 16,
+      "column": 15,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 3,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
       "type": "BANK",
@@ -4780,7 +4868,7 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3.5,
-      "moneyProduction": 417,
+      "moneyProduction": 420,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
@@ -4960,12 +5048,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "COMMERCIAL",
@@ -4975,12 +5064,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "COMMERCIAL",
@@ -4990,12 +5080,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "GROCERIES"
     },
     {
       "type": "POWER_PLANT",
@@ -5508,6 +5599,21 @@
       "criminalActivityCreationTick": 0
     },
     {
+      "type": "PORT",
+      "row": 19,
+      "column": 10,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 0,
+      "moneyProduction": 0,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0
+    },
+    {
       "type": "WASTE_TREATMENT_PLANT",
       "row": 19,
       "column": 11,
@@ -5530,12 +5636,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "CLOTHING"
     },
     {
       "type": "COMMERCIAL",
@@ -5545,12 +5652,13 @@
       "populationGrowthRate": 0,
       "populationDecreaseRate": 0,
       "economyGrowthRate": 3,
-      "moneyProduction": 148,
+      "moneyProduction": 150,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,
       "policeLastRemovalTick": 0,
-      "criminalActivityCreationTick": 0
+      "criminalActivityCreationTick": 0,
+      "product": "FURNITURE"
     },
     {
       "type": "ROAD",
@@ -5643,5 +5751,13 @@
       "criminalActivityCreationTick": 0
     }
   ],
-  "pendingTsunamiReconstructions": []
+  "pendingTsunamiReconstructions": [],
+  "trade": {
+    "stock": {
+      "CLOTHING": 200,
+      "GROCERIES": 200,
+      "FURNITURE": 200
+    },
+    "arrivals": []
+  }
 }

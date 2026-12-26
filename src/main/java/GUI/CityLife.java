@@ -57,7 +57,9 @@ final class CityLife extends Canvas
         StreetTraffic.Cell cell = new StreetTraffic.Cell(row, column);
         boolean usable = state != null && !state.empty() && !state.onFire();
         details.updatePark(cell, x, y, usable && state.displayType() == ConstructionType.PARK);
-        traffic.updateRoad(cell, usable && state.displayType() == ConstructionType.ROAD);
+        boolean road = usable && state.displayType() == ConstructionType.ROAD;
+        traffic.updateRoad(cell, road);
+        traffic.trips.updateBuilding(cell, usable && !road && state.displayType() != ConstructionType.GRASS);
         buildings.remove(cell);
         if (usable && state.powered())
         {

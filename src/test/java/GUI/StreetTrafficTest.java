@@ -85,16 +85,99 @@ class StreetTrafficTest
         traffic.updateRoad(new Cell(1, 2), true);
         assertTrue(traffic.advance(0.1, 10, 500, 0, 0).isEmpty());
         traffic.updateRoad(new Cell(1, 1), true);
-        for (int i = 0; i < 300; i++)
+        var first = traffic.advance(0.05, 10, 500, 0, 0).get(0);
+        boolean pause = false;
+        boolean newTrip = false;
+        for (int i = 1; i < 300; i++)
         {
             var cars = traffic.advance(0.05, 10 + i * 0.05, 500, 0, 0);
+            if (cars.isEmpty())
+            {
+                pause = true;
+                continue;
+            }
             assertEquals(1, cars.size());
-            assertEquals(1, cars.get(0).lane.cell.row());
+            var car = cars.get(0);
+            assertEquals(1, car.lane.cell.row());
+            assertEquals(car.lane.in, car.lane.out);
+            if (car != first)
+            {
+                newTrip = true;
+                break;
+            }
         }
+        assertTrue(first.arrived);
+        assertTrue(pause);
+        assertTrue(newTrip);
         traffic.updateRoad(new Cell(1, 2), false);
         assertTrue(traffic.advance(0.1, 27, 500, 0, 0).isEmpty());
         traffic.reset(31, 32, 32);
         assertTrue(traffic.advance(0.1, 30, 500, 0, 0).isEmpty());
+    }
+
+    @Test
+    void aDeadEndIsADestinationInsteadOfATurnaround()
+    {
+        var traffic = new StreetTraffic(new Random(25));
+        traffic.reset(31, 10, 10);
+        for (int col = 0; col <= 7; col++) traffic.updateRoad(new Cell(3, col), true);
+        var car = traffic.advance(0.05, 10, 80, 1, 0).get(0);
+        double previous = car.position.getX();
+        for (int i = 1; i < 300 && !car.arrived; i++)
+        {
+            traffic.advance(0.05, 10 + i * 0.05, 80, 1, 0);
+            assertEquals(Direction.EAST, car.lane.out);
+            assertTrue(car.position.getX() >= previous);
+            previous = car.position.getX();
+        }
+        assertTrue(car.arrived);
+        assertEquals(new Cell(3, 7), car.lane.cell);
+        assertEquals(0.5, car.progress);
+        assertEquals(0, car.beyond);
+    }
+
+    @Test
+    void aTripThroughACircuitUsesAShortestPathToAnAddress()
+    {
+        var roads = new java.util.HashSet<Cell>();
+        for (int i = 1; i <= 7; i++)
+        {
+            roads.add(new Cell(i, 1));
+            roads.add(new Cell(i, 7));
+            roads.add(new Cell(1, i));
+            roads.add(new Cell(7, i));
+        }
+        var trips = new StreetTrips(roads);
+        trips.updateBuilding(new Cell(8, 5), true);
+        for (int seed = 0; seed < 10; seed++)
+        {
+            var position = new Cell(1, 1);
+            var route = trips.plan(position, false, 10, 10, new Random(seed));
+            assertEquals(10, route.size());
+            var visited = new java.util.HashSet<Cell>();
+            visited.add(position);
+            for (var turn : route)
+            {
+                position = position.next(turn);
+                assertTrue(roads.contains(position));
+                assertTrue(visited.add(position));
+            }
+            assertEquals(new Cell(7, 5), position);
+        }
+    }
+
+    @Test
+    void demolitionFurtherAlongTheRouteStopsTheCarBeforeTheGap()
+    {
+        var traffic = new StreetTraffic(new Random(9));
+        traffic.reset(31, 10, 10);
+        for (int col = 0; col <= 7; col++) traffic.updateRoad(new Cell(3, col), true);
+        var car = traffic.advance(0.05, 10, 80, 1, 0).get(0);
+        traffic.updateRoad(new Cell(3, 5), false);
+        for (int i = 1; i < 300 && !car.arrived; i++)
+            traffic.advance(0.05, 10 + i * 0.05, 80, 1, 0);
+        assertTrue(car.arrived);
+        assertEquals(new Cell(3, 4), car.lane.cell);
     }
 
     @Test

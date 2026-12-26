@@ -3,7 +3,9 @@ package GUI;
 import javafx.geometry.Point2D;
 import util.DayCycle;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -125,6 +127,11 @@ final class StreetTraffic
         final int id;
         final boolean bike;
         final Kind kind;
+        private ArrayDeque<Direction> remaining = new ArrayDeque<>();
+        boolean starting;
+        boolean lastBlock;
+        boolean arrived;
+        private double speed;
         double sirenStart = Double.NEGATIVE_INFINITY;
         Lane lane;
         Point2D position;
@@ -144,12 +151,15 @@ final class StreetTraffic
             this.kind = kind;
             bike = kind == Kind.BIKE;
             this.lane = lane;
+            speed = lane.speed * kind.speed;
             position = lane.a;
         }
     }
 
     private final Random random;
     private final Set<Cell> roads = new HashSet<>();
+    final StreetTrips trips = new StreetTrips(roads);
+    private final double[] rest = new double[MAX_CARS + 1];
     private final List<Cell> connected = new ArrayList<>();
     private final List<Vehicle> vehicles = new ArrayList<>();
     private final List<Gate> gates = new ArrayList<>();
@@ -179,6 +189,8 @@ final class StreetTraffic
         blastCenter = null;
         gates.clear();
         roads.clear();
+        trips.reset();
+        Arrays.fill(rest, 0);
         connected.clear();
         vehicles.clear();
         departures = 0;
@@ -253,31 +265,30 @@ final class StreetTraffic
         return outside(cell.next(out)) && roads.contains(cell.next(out.opposite()));
     }
 
-    private Lane route(Cell cell, Direction in, boolean bike)
+    private Lane lane(Cell cell, Direction in, Direction out)
     {
-        List<Direction> options = exits(cell);
-        if (!bike)
-        {
-            for (Direction out : DIRECTIONS)
-            {
-                if (gateway(cell, out)) options.add(out);
-            }
-        }
-        boolean junction = options.size() >= 3;
-        if (options.size() > 1)
-        {
-            options.remove(in.opposite());
-        }
-        Direction out = options.get(random.nextInt(options.size()));
-        return new Lane(cell, in, out, step, junction);
+        return new Lane(cell, in, out, step, exits(cell).size() >= 3);
     }
 
-    private boolean valid(Lane lane)
+    private boolean valid(Vehicle vehicle)
     {
+        Lane lane = vehicle.lane;
         Direction from = lane.in.opposite();
         return roads.contains(lane.cell)
-                && (roads.contains(lane.cell.next(from)) || gateway(lane.cell, from))
-                && (roads.contains(lane.target) || gateway(lane.cell, lane.out));
+                && (vehicle.starting || roads.contains(lane.cell.next(from)) || gateway(lane.cell, from))
+                && (vehicle.lastBlock || roads.contains(lane.target) || gateway(lane.cell, lane.out));
+    }
+
+    // Se una strada è stata demolita, il viaggio finisce nell'ultima casella ancora percorribile.
+    private void enterBlock(Vehicle vehicle)
+    {
+        Cell cell = vehicle.lane.target;
+        Direction in = vehicle.lane.out;
+        Direction out = vehicle.remaining.pollFirst();
+        vehicle.starting = false;
+        vehicle.lastBlock = out == null || (!roads.contains(cell.next(out)) && !gateway(cell, out));
+        vehicle.lane = lane(cell, in, vehicle.lastBlock ? in : out);
+        vehicle.progress = 0;
     }
 
     // Alterna i mezzi anche nelle città piccole, senza aumentare il numero di veicoli.
@@ -295,15 +306,18 @@ final class StreetTraffic
     // Mantiene le auto lontane fra loro alla partenza. Nessun veicolo sulle strade isolate.
     private void spawn(int id)
     {
+        boolean bike = id == MAX_CARS;
+        boolean localTrip = !gates.isEmpty() && trips.hasBuildings() && random.nextInt(3) == 0;
         for (int attempt = 0; attempt < 16; attempt++)
         {
-            boolean bike = id == MAX_CARS;
             Gate gate = null;
-            if (!bike && !gates.isEmpty() && attempt < 10)
+            if (!bike && !gates.isEmpty() && attempt < 10 && (!localTrip || attempt >= 6))
             {
                 gate = gates.get(random.nextInt(gates.size()));
             }
             Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.cell;
+            if (gate == null && attempt < 10 && !trips.hasAddress(cell)
+                    && (localTrip || exits(cell).size() != 1)) continue;
             boolean free = true;
             for (Vehicle other : vehicles)
             {
@@ -316,15 +330,20 @@ final class StreetTraffic
             }
             if (free)
             {
-                Direction from;
-                if (gate != null) from = gate.outward;
-                else
+                var path = trips.plan(cell, bike, rows, columns, random);
+                if (path.isEmpty()) continue;
+                Direction out = path.removeFirst();
+                Direction in = gate == null ? out : gate.outward.opposite();
+                Vehicle v = new Vehicle(id, lane(cell, in, out), bike ? Kind.BIKE : nextKind());
+                v.remaining = path;
+                if (gate == null)
                 {
-                    List<Direction> directions = exits(cell);
-                    from = directions.get(random.nextInt(directions.size()));
+                    v.starting = true;
+                    v.speed = 0;
+                    v.progress = 0.5;
+                    v.position = v.lane.point(v.progress);
                 }
-                Vehicle v = new Vehicle(id, route(cell, from.opposite(), bike), bike ? Kind.BIKE : nextKind());
-                if (gate != null)
+                else
                 {
                     v.beyond = -14 - v.kind.halfLength;
                     v.position = v.lane.a.add(v.lane.in.forward.multiply(v.beyond));
@@ -350,7 +369,7 @@ final class StreetTraffic
             Lane peer = other.lane;
             // Ci si ferma prima dell'incrocio se un altro mezzo lo sta attraversando.
             // Una vettura in uscita sulla corsia opposta lascia libero il passaggio.
-            if (remaining < 12)
+            if (!vehicle.lastBlock && remaining < 15)
             {
                 if (target.equals(peer.cell))
                 {
@@ -358,7 +377,7 @@ final class StreetTraffic
                     if (remaining < 4 && other.position.distance(peer.d) > 10) return true;
                     passing = true;
                 }
-                if (target.equals(peer.target) && arrivesFirst(vehicle, other)) giveWay = true;
+                if (!other.lastBlock && target.equals(peer.target) && arrivesFirst(vehicle, other)) giveWay = true;
             }
             Point2D there = other.position;
             double distance = next.distance(there);
@@ -385,7 +404,14 @@ final class StreetTraffic
     private void move(Vehicle v, double dt, double pace)
     {
         Lane lane = v.lane;
-        double distance = lane.speed * pace * dt * v.kind.speed;
+        // Frena già prima della svolta. Dopo una precedenza riparte gradualmente.
+        double targetSpeed = lane.speed;
+        if (!v.remaining.isEmpty() && v.remaining.peekFirst() != lane.out && v.progress > 0.6)
+            targetSpeed = Math.min(targetSpeed, 19);
+        if (v.lastBlock) targetSpeed *= Math.max(0.25, 1 - 1.65 * v.progress);
+        targetSpeed *= pace * v.kind.speed;
+        v.speed += Math.max(-42 * dt, Math.min(24 * dt, targetSpeed - v.speed));
+        double distance = v.speed * dt;
         double t = v.progress;
         double beyond = v.beyond;
         Point2D next;
@@ -401,11 +427,13 @@ final class StreetTraffic
         }
         else
         {
-            t = Math.min(1, t + distance / lane.tangent(t).magnitude());
+            // Rallenta in prossimità della destinazione e si ferma al centro del tratto finale.
+            t = Math.min(v.lastBlock ? 0.5 : 1, t + distance / lane.tangent(t).magnitude());
             next = lane.point(t);
         }
         if (blocked(v, next))
         {
+            v.speed = 0;
             v.waiting += dt;
             return;
         }
@@ -413,11 +441,8 @@ final class StreetTraffic
         v.position = next;
         v.progress = t;
         v.beyond = beyond;
-        if (t == 1 && !outside(lane.target))
-        {
-            v.lane = route(lane.target, lane.out, v.bike);
-            v.progress = 0;
-        }
+        if (v.lastBlock && t == 0.5) v.arrived = true;
+        else if (t == 1 && !outside(lane.target)) enterBlock(v);
     }
 
     // Le due punte seguono l'orologio del cielo, indipendentemente dal meteo e dai tick.
@@ -442,7 +467,7 @@ final class StreetTraffic
         {
             // Una strada appena distrutta può interrompere la corsia nell'anello successivo.
             // In quel caso il veicolo si ferma fino al passaggio dell'onda.
-            vehicles.removeIf(v -> !valid(v.lane) && (blastCenter == null || distanceFromBlast(v) > blastRadius));
+            vehicles.removeIf(v -> !valid(v) && (blastCenter == null || distanceFromBlast(v) > blastRadius));
             connected.clear();
             gates.clear();
             for (Cell cell : roads)
@@ -475,25 +500,30 @@ final class StreetTraffic
             }
             if (current == null)
             {
-                if (wanted && spawnDelay <= 0 && blastCenter == null)
+                rest[id] -= dt;
+                if (wanted && rest[id] <= 0 && spawnDelay <= 0 && blastCenter == null)
                 {
                     spawn(id);
                     spawnDelay = 0.65;
                 }
                 continue;
             }
-            if (blastCenter != null && !valid(current.lane)) continue;
-            if (!wanted || current.waiting > 8)
+            if (blastCenter != null && !valid(current)) continue;
+            if (current.arrived || !wanted || current.waiting > 8)
             {
                 current.opacity -= dt * 1.5;
-                if (current.opacity <= 0) vehicles.remove(current);
+                if (current.opacity <= 0)
+                {
+                    vehicles.remove(current);
+                    if (current.arrived) rest[id] = 1.5 + random.nextDouble() * 3;
+                }
             }
             else
             {
                 current.opacity = Math.min(1, current.opacity + dt * 2);
                 move(current, dt, 1 - weather * 0.22);
                 if (current.beyond >= current.kind.halfLength + 9) vehicles.remove(current);
-                if (current.kind == Kind.POLICE && seconds >= nextSiren && current.beyond == 0
+                if (current.kind == Kind.POLICE && !current.lastBlock && seconds >= nextSiren && current.beyond == 0
                         && current.waiting == 0 && current.opacity >= 0.9 && dt > 0)
                 {
                     current.sirenStart = seconds;

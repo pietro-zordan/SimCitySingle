@@ -790,6 +790,13 @@ public final class Controller
         simulation.setRaining(raining);
     }
 
+    public boolean triggerPortTsunami(int row, int column)
+    {
+        if (!simulation.triggerPortTsunami(row, column)) return false;
+        notifyObservers();
+        return true;
+    }
+
     public boolean igniteFromLightning(int row, int column)
     {
         if (!simulation.igniteFromLightning(row, column)) return false;

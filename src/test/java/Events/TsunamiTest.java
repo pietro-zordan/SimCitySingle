@@ -1,6 +1,8 @@
 package Events;
 
 import model.*;
+import controller.Controller;
+import policies.StandardPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +33,35 @@ class TsunamiTest {
         grid = new Grid();
         city = new City(grid, policies.PolicyFactory.create(policies.PolicyType.STANDARD));
         tsunami = new Tsunami(city, grid);
+    }
+
+    @Test
+    void portShortcutUsesTheRightCoastWithoutAdvancingOrReplacingAnEvent()
+    {
+        int[][] ports = {{0, 9}, {19, 9}, {9, 0}, {9, 19}, {0, 0}, {19, 19}};
+        String[] sides = {"UP", "DOWN", "LEFT", "RIGHT", "LEFT", "RIGHT"};
+        for (int i = 0; i < ports.length; i++)
+        {
+            Grid island = new Grid();
+            int row = ports[i][0], col = ports[i][1];
+            int oppositeRow = 19 - row, oppositeCol = 19 - col;
+            island.restoreConstruction(new Bank(), 10, 10);
+            Port target = new Port();
+            island.restoreConstruction(target, row, col);
+            island.restoreConstruction(new Port(), oppositeRow, oppositeCol);
+            var game = new Controller(island, new StandardPolicy(), 65000, 420, 0);
+            assertTrue(game.buyTsunamiInsurance());
+            assertFalse(game.triggerPortTsunami(0, 8));
+            assertTrue(game.triggerPortTsunami(row, col));
+            assertEquals(420, game.getCurrentTick());
+            assertEquals(EventType.TSUNAMI, game.getActiveEventType());
+            assertEquals(sides[i], game.getActiveTsunamiDirection());
+            assertTrue(island.getCell(row, col).isEmpty());
+            assertFalse(game.triggerPortTsunami(oppositeRow, oppositeCol));
+            assertInstanceOf(Port.class, island.getCell(oppositeRow, oppositeCol).getConstruction());
+            game.updateOfOneTick();
+            assertSame(target, island.getCell(row, col).getConstruction());
+        }
     }
 
     // Verifica che lo tsunami distrugga gli edifici colpiti e aggiorni le statistiche.

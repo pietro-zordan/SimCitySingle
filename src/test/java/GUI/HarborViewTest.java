@@ -45,6 +45,27 @@ class HarborViewTest
     }
 
     @Test
+    void tsunamiShortcutPrefersThePierWithTwoStationaryShips()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        when(market.ready()).thenReturn(true);
+        var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
+        var second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(first, null, true));
+        when(market.cargoAt(19, 5)).thenReturn(new Port.Cargo(first, second, true));
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        assertNull(harbor.tsunamiTarget(20));
+        harbor.updateCell(0, 7, true);
+        harbor.updateCell(19, 5, true);
+        harbor.draw(1400, 900, grid, grid, 20, 0, 0);
+        assertEquals(19, harbor.tsunamiTarget(20).row());
+        harbor.updateCell(19, 5, false);
+        assertEquals(0, harbor.tsunamiTarget(20).row());
+    }
+
+    @Test
     void tsunamiHitsBothStationaryShipsOnlyOnceOnTheAffectedLine()
     {
         var harbor = new HarborView();

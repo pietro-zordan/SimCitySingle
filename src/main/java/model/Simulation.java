@@ -764,24 +764,37 @@ public class Simulation{
 
         event.randomProbability();
 
-        if(event.canStart()){
-            activeEvent = event;
-            eventTicksPassed = 0;
-            activeEvent.start();
+        if (event.canStart()) beginEvent(event);
+    }
 
-            /* Invasione nemica temporaneamente disattivata.
-            // Quattro basi possono respingere l'intera invasione già al primo turno.
-            if (activeEvent instanceof EnemyInvasion invasion && invasion.isFinished(0))
-            {
-                finishEvent();
-            }
-            */
-            if (activeEvent instanceof Tsunami)
-            {
-                Tsunami tsunami = (Tsunami) activeEvent;
+    // Il comando salta il sorteggio, senza consumare un tick o sovrascrivere un evento in corso.
+    public boolean triggerPortTsunami(int row, int column)
+    {
+        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)) return false;
+        Tsunami wave = Tsunami.fromPort(city, grid, row, column);
+        if (wave == null) return false;
+        beginEvent(wave);
+        return true;
+    }
 
-                insuranceManager.registerTsunamiDamage(tsunami.getDestroyedBuildings(), tsunami.getDirection());
-            }
+    private void beginEvent(Event event)
+    {
+        activeEvent = event;
+        eventTicksPassed = 0;
+        activeEvent.start();
+
+        /* Invasione nemica temporaneamente disattivata.
+        // Quattro basi possono respingere l'intera invasione già al primo turno.
+        if (activeEvent instanceof EnemyInvasion invasion && invasion.isFinished(0))
+        {
+            finishEvent();
+        }
+        */
+        if (activeEvent instanceof Tsunami)
+        {
+            Tsunami tsunami = (Tsunami) activeEvent;
+
+            insuranceManager.registerTsunamiDamage(tsunami.getDestroyedBuildings(), tsunami.getDirection());
         }
     }
 

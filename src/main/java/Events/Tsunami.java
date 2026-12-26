@@ -16,6 +16,7 @@ public class Tsunami extends Event{
     private final static int HAPPINESS_DECREASE=150;
     private final Grid grid;
     private String direction;
+    private String portSide;
     private final List<ReconstructionEntry> destroyedBuildings = new ArrayList<>();
 
     // Crea uno tsunami della durata di tre tick e imposta la sua probabilità di avvio.
@@ -26,15 +27,31 @@ public class Tsunami extends Event{
         launchNumber = 24; //24
     }
 
-    /* Sceglie casualmente il lato da cui arriva lo tsunami
-       e distrugge gli edifici presenti nella zona colpita. */
+    // Agli angoli il pontile sporge verso est o ovest, come nel disegno del porto.
+    public static Tsunami fromPort(City city, Grid grid, int row, int column)
+    {
+        if (!grid.isInside(row, column) || !(grid.getCell(row, column).getConstruction() instanceof Port))
+            return null;
+        Tsunami wave = new Tsunami(city, grid);
+        if (column == 0) wave.portSide = "LEFT";
+        else if (column == grid.getNumberOfColumns() - 1) wave.portSide = "RIGHT";
+        else if (row == 0) wave.portSide = "UP";
+        else if (row == grid.getNumberOfRows() - 1) wave.portSide = "DOWN";
+        else return null;
+        return wave;
+    }
+
+    // Solo lo tsunami naturale estrae a sorte il lato colpito.
     public void getBuildingsToDestroy(Grid grid)
     {
         destroyedBuildings.clear();
 
-        String[] directions = {"UP", "DOWN", "LEFT", "RIGHT"};
-        Random random = new Random();
-        direction = directions[random.nextInt(directions.length)];
+        direction = portSide;
+        if (direction == null)
+        {
+            String[] directions = {"UP", "DOWN", "LEFT", "RIGHT"};
+            direction = directions[new Random().nextInt(directions.length)];
+        }
 
         // Attraversa le righe o le colonne vicine al lato scelto.
         switch (direction)

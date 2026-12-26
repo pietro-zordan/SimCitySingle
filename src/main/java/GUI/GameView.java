@@ -790,6 +790,8 @@ public final class GameView implements GameObserver
         mapViewport.installKeyboardShortcuts(gameScene);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSeaMonster);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.U, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), this::triggerPortTsunami);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSea);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.R, KeyCombination.META_DOWN,
@@ -834,6 +836,17 @@ public final class GameView implements GameObserver
         EventType event = controller.getActiveEventType();
         return event == EventType.MISSILE_ATTACK || event == EventType.EARTHQUAKE
                 || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
+    }
+
+    // Avvia lo stesso tsunami degli eventi casuali, compresi danni, animazione e assicurazione.
+    private void triggerPortTsunami()
+    {
+        if (!canInteract() || tickGate.isBusy() || sea.isVisible()) return;
+        var day = gridView.getDayNight();
+        var target = day.harbor().tsunamiTarget(day.seconds());
+        if (target == null) showToast("Costruisci prima un porto.");
+        else if (!controller.triggerPortTsunami(target.row(), target.column()))
+            showToast("Attendi la fine dell'evento in corso.");
     }
 
     // Comando segreto valido solo per la partita in corso.

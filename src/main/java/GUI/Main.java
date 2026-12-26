@@ -284,7 +284,7 @@ public class Main
         shortcuts.setVgap(6);
         shortcuts.setPadding(new Insets(4, 12, 4, 12));
 
-        addSection(shortcuts, 0, "In partita · premi di nuovo per disattivare la scena o il meteo");
+        addSection(shortcuts, 0, "In partita · ripremi per disattivare il mostro o il meteo");
         addShortcut(shortcuts, 1, "Mostro marino", "⌘ + ⇧ + M");
         addShortcut(shortcuts, 2, "Nevicata", "⌘ + ⇧ + N");
         addShortcut(shortcuts, 3, "Pioggia", "⌘ + ⇧ + P");
@@ -293,12 +293,13 @@ public class Main
         addShortcut(shortcuts, 6, "Incendia un edificio a caso con un fulmine", "⌘ + ⇧ + L");
         addShortcut(shortcuts, 7, "Riavvia l'audio senza uscire dalla partita", "⌘ + ⇧ + R");
 
-        addSection(shortcuts, 8, "Mappa espansa");
-        addShortcut(shortcuts, 9, "Zoom avanti e indietro", "+ / − o rotellina");
-        addShortcut(shortcuts, 10, "Sposta la visuale", "←  ↑  ↓  →");
+        addShortcut(shortcuts, 8, "Tsunami dal molo (provoca danni)", "⌘ + ⇧ + U");
+        addSection(shortcuts, 9, "Mappa espansa");
+        addShortcut(shortcuts, 10, "Zoom avanti e indietro", "+ / − o rotellina");
+        addShortcut(shortcuts, 11, "Sposta la visuale", "←  ↑  ↓  →");
 
-        addSection(shortcuts, 11, "Menu iniziale");
-        addShortcut(shortcuts, 12, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
+        addSection(shortcuts, 12, "Menu iniziale");
+        addShortcut(shortcuts, 13, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
 
         dialog.getDialogPane().setContent(shortcuts);
         dialog.getDialogPane().setMinWidth(420);

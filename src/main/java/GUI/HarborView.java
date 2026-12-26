@@ -8,6 +8,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
 
+import model.EnergyManager.Position;
 import model.ExplosionInfo;
 import model.PortTrade.Order;
 import java.util.HashMap;
@@ -397,7 +398,26 @@ final class HarborView extends Pane
         exposed.clear();
     }
 
-    // Una nave in coda è ferma solo dopo aver completato il tratto di avvicinamento.
+    // Preferisce il molo con più navi ferme. A parità sceglie un pontile visibile.
+    Position tsunamiTarget(double time)
+    {
+        Pier target = null;
+        int best = -1;
+        for (Pier pier : piers.values())
+        {
+            int score = pier.isVisible() ? 1 : 0;
+            if (pier.first != null && pier.first.stationary(time)) score += 2;
+            if (pier.waiting != null && pier.waiting.stationary(time)) score += 2;
+            if (score > best)
+            {
+                best = score;
+                target = pier;
+            }
+        }
+        return target == null ? null : new Position(target.row, target.col);
+    }
+
+    // L'onda travolge le navi ferme al passaggio sulla linea del porto.
     void wave(String direction, int line, double time)
     {
         boolean horizontal = "UP".equals(direction) || "DOWN".equals(direction);
@@ -406,9 +426,7 @@ final class HarborView extends Pane
         {
             Ship ship = ships.get(i);
             if ((horizontal ? ship.pier.row : ship.pier.col) != line || !ship.isVisible()) continue;
-            double now = ship.pausedAt >= 0 ? ship.pausedAt : time;
-            if (ship.moored || (ship.queued && now - ship.started >= 10))
-                sink(ship, time, direction);
+            if (ship.stationary(time)) sink(ship, time, direction);
         }
     }
 
@@ -471,6 +489,12 @@ final class HarborView extends Pane
         {
             if (!isVisible() || pausedAt >= 0 || moored || advanceAt >= 0) return false;
             return time - started + untilBite < (departed ? VISIT : 10);
+        }
+
+        boolean stationary(double time)
+        {
+            double now = pausedAt >= 0 ? pausedAt : time;
+            return moored || (queued && now - started >= 10);
         }
 
         boolean overHull(Point2D scenePoint)

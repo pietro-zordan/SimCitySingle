@@ -52,6 +52,7 @@ public final class MapViewport
     private final VBox view;
     private final HBox zoomControls;
     private boolean expanded;
+    private boolean missileActive;
     private double zoom = 1.0;
     private Timeline zoomAnimation;
 
@@ -173,6 +174,11 @@ public final class MapViewport
             @Override
             public void handle(ScrollEvent event)
             {
+                if (missileActive || (MapViewport.this.expanded && event.isInertia()))
+                {
+                    event.consume();
+                    return;
+                }
                 if (mapContent.getParent() != zoomPane || !MapViewport.this.expanded || event.getDeltaY() == 0)
                 {
                     return;
@@ -205,10 +211,24 @@ public final class MapViewport
         centerMap();
     }
 
+    // La traiettoria è calcolata in coordinate dello schermo. Mantiene fermo il bersaglio fino all'impatto.
+    void setMissileActive(boolean active)
+    {
+        if (missileActive == active) return;
+        missileActive = active;
+        zoomControls.setDisable(active);
+        scrollPane.setMouseTransparent(active);
+        if (zoomAnimation != null)
+        {
+            if (active) zoomAnimation.pause();
+            else zoomAnimation.play();
+        }
+    }
+
     // Applica lo zoom alla mappa espansa rispettando i limiti di ingrandimento.
     private void setZoom(double requestedZoom)
     {
-        if (!expanded)
+        if (missileActive || !expanded)
         {
             return;
         }
@@ -240,7 +260,7 @@ public final class MapViewport
             @Override
             public void handle(KeyEvent event)
             {
-                if (mapContent.getParent() != zoomPane || !expanded || event.getTarget() instanceof TextInputControl
+                if (missileActive || mapContent.getParent() != zoomPane || !expanded || event.getTarget() instanceof TextInputControl
                         || event.isAltDown() || event.isControlDown() || event.isMetaDown())
                 {
                     return;
@@ -267,7 +287,7 @@ public final class MapViewport
             @Override
             public void handle(KeyEvent event)
             {
-                if (mapContent.getParent() != zoomPane || !expanded || event.getTarget() instanceof TextInputControl
+                if (missileActive || mapContent.getParent() != zoomPane || !expanded || event.getTarget() instanceof TextInputControl
                         || event.isAltDown() || event.isControlDown() || event.isMetaDown())
                 {
                     return;
@@ -332,6 +352,7 @@ public final class MapViewport
     // Dopo un'espansione riduce dolcemente lo zoom fino a mostrare l'intera nuova griglia e centra la visuale.
     public void animateToFit()
     {
+        if (missileActive) return;
         if (!expanded)
         {
             expanded = true;

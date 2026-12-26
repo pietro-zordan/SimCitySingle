@@ -662,7 +662,7 @@ public final class GameView implements GameObserver
         mapViewport.getEventOverlay().getChildren().addAll(eventAnimationView.getMissileShieldNode(),
                 eventAnimationView.getMissileNode());
 
-        eventAnimationView.setMissileOverlayHost(mapViewport.getEventOverlay());
+        eventAnimationView.setMissileViewport(mapViewport);
         gridView.setExpansionViewAction(new Runnable()
         {
             // Adatta la visualizzazione quando la griglia viene espansa.
@@ -912,8 +912,8 @@ public final class GameView implements GameObserver
                 double minWidth = expanded ? 1330 : 1270;
                 // Riserva spazio per le cinque fasce d'acqua in alto e i moli in basso.
                 double minHeight = expanded ? 1120 : 986;
-                boolean ports = gridView.getDayNight().harbor().hasPorts();
-                viewport.getView().setSpacing(ports && expanded ? 36 : 5);
+                // Mantiene lo spazio per i moli anche se un impatto distrugge l’ultimo porto.
+                viewport.getView().setSpacing(expanded ? 36 : 5);
                 double scale = Math.min(1, Math.min(getWidth() / minWidth, getHeight() / minHeight));
                 double width = getWidth() / scale;
                 double height = getHeight() / scale;
@@ -1545,9 +1545,7 @@ public final class GameView implements GameObserver
                 // && !eventAnimationView.isInvasionAnimationRunning() && !eventAnimationView.isExplosionAnimationRunning()))
                 && !eventAnimationView.isExplosionAnimationRunning()))
         {
-            boolean hadPorts = gridView.getDayNight().harbor().hasPorts();
             gridView.refresh();
-            if (hadPorts != gridView.getDayNight().harbor().hasPorts()) gameRoot.getParent().requestLayout();
         }
 
         statusView.updateStatistics();

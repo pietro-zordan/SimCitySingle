@@ -70,6 +70,7 @@ public final class EventAnimationView
     private final Label hackerBinaryCode;
     private final Group missileNode;
     private final Group missileShieldNode;
+    private MapViewport missileViewport;
     private StackPane missileOverlayHost;
     private Path missileShieldOuter;
     private Ellipse missileShieldHighlight;
@@ -180,14 +181,15 @@ public final class EventAnimationView
     }
 
     // Imposta il contenitore sovrapposto alla mappa in cui disegnare missile e scudo.
-    public void setMissileOverlayHost(StackPane missileOverlayHost)
+    void setMissileViewport(MapViewport viewport)
     {
-        if (missileOverlayHost == null)
+        if (viewport == null)
         {
             throw new IllegalArgumentException("Missile overlay host cannot be null");
         }
 
-        this.missileOverlayHost = missileOverlayHost;
+        missileViewport = viewport;
+        missileOverlayHost = viewport.getEventOverlay();
     }
 
     // Le distruzioni istantanee sono già avvenute prima del salvataggio.
@@ -356,7 +358,7 @@ public final class EventAnimationView
             return null;
         }
 
-        Bounds sceneBounds = gridView.getView().localToScene(gridView.getView().getBoundsInLocal());
+        Bounds sceneBounds = gridView.getView().localToScene(gridView.getView().getLayoutBounds());
 
         return missileOverlayHost.sceneToLocal(sceneBounds);
     }
@@ -914,6 +916,7 @@ public final class EventAnimationView
          * dell'overlay sopra lo ScrollPane. Lo zoom della griglia non entra
          * quindi nella dimensione o nella traiettoria grafica del missile.
          */
+        missileViewport.setMissileActive(true);
         positionMissileOverlayNodes();
 
         Point2D targetInScene = gridView.getCellCenterInScene(missileTargetRow, missileTargetColumn);
@@ -1259,6 +1262,7 @@ public final class EventAnimationView
         missileTargetColumn = -1;
 
         startWaitingExplosionIfReady();
+        if (!explosionAnimationRunning) missileViewport.setMissileActive(false);
 
         if (!explosionAnimationRunning && !tsunamiAnimationRunning)
         {
@@ -1468,6 +1472,7 @@ public final class EventAnimationView
 
         if (!explosionAnimationRunning)
         {
+            if (!missileAnimationRunning && missileViewport != null) missileViewport.setMissileActive(false);
             gridView.refresh();
 
             if (!tsunamiAnimationRunning && !missileAnimationRunning)
@@ -1592,6 +1597,7 @@ public final class EventAnimationView
         economicBoomSoundStarted = false;
         hackerAttackAnimationStarted = false;
         missileAnimationRunning = false;
+        if (missileViewport != null) missileViewport.setMissileActive(false);
         missileAnimationStarted = false;
         missileIntercepted = false;
         explosionAnimationRunning = false;

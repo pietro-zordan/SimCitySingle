@@ -46,6 +46,13 @@ public final class Port extends Construction
         return false;
     }
 
+    // L'assicurazione ricostruisce il porto, senza ripristinare navi e consegne perdute.
+    @Override public int prepareForRemoval()
+    {
+        cargo = new Cargo(null, null, false);
+        return super.prepareForRemoval();
+    }
+
     public Port()
     {
         super(0, 0, -75_000);

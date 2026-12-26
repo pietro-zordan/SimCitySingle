@@ -1,6 +1,8 @@
 package GUI;
 
 import javafx.geometry.BoundingBox;
+import javafx.geometry.Point2D;
+import model.ExplosionInfo;
 import model.Port;
 import model.PortTrade;
 import model.Product;
@@ -15,6 +17,57 @@ import static org.junit.jupiter.api.Assertions.*;
 class HarborViewTest
 {
     private final BoundingBox grid = new BoundingBox(430, 60, 619, 619);
+
+    @Test
+    void blastUsesEachShipsPositionAtEveryZoomAndOnEveryCoast()
+    {
+        var blast = new ExplosionInfo(1, 5, 4, true);
+        for (double zoom : new double[]{0.6, 1, 1.6})
+        {
+            double size = 619 * zoom;
+            var island = new BoundingBox(430, 60, size, size);
+            double edge = 0.82 * 30 * zoom;
+            double along = (10 * 31 + 15) * zoom;
+            var first = new Point2D(430 + along, 60 - edge);
+            var queue = first.subtract(1.85 * 30 * zoom, 0);
+            assertEquals(5, HarborView.blastRing(blast, first, island, 619, 31));
+            assertEquals(3, HarborView.blastRing(blast, queue, island, 619, 31));
+
+            var positions = new Point2D[]{first, new Point2D(430 + size + edge, 60 + along),
+                    new Point2D(430 + along, 60 + size + edge), new Point2D(430 - edge, 60 + along)};
+            int[][] plants = {{1, 10}, {10, 18}, {18, 10}, {10, 1}};
+            for (int i = 0; i < plants.length; i++)
+            {
+                var nearby = new ExplosionInfo(plants[i][0], plants[i][1], 4, true);
+                assertEquals(2, HarborView.blastRing(nearby, positions[i], island, 619, 31));
+            }
+        }
+    }
+
+    @Test
+    void tsunamiHitsBothStationaryShipsOnlyOnceOnTheAffectedLine()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
+        var second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
+        when(market.ready()).thenReturn(true);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(first, second, true));
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        harbor.draw(1400, 900, grid, grid, 20, 0, 0);
+        try (var impacts = mockStatic(ShipImpact.class))
+        {
+            harbor.wave("UP", 1, 20);
+            impacts.verifyNoInteractions();
+            harbor.wave("UP", 0, 20);
+            harbor.wave("UP", 0, 21);
+            impacts.verify(() -> ShipImpact.play(eq(harbor), any(), eq("UP")), times(2));
+            verify(market).destroy(0, 7, first);
+            verify(market).destroy(0, 7, second);
+        }
+    }
 
     @Test
     void piersFaceWaterAndDoNotAppearAtACroppedEdge()

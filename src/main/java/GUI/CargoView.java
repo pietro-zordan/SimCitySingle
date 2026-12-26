@@ -94,6 +94,12 @@ final class CargoView
         return ready() && controller.cancelCargo(row, column, order);
     }
 
+    // L'animazione blocca gli scambi. Una nave già pagata lascia il posto senza stornare l'incasso.
+    void destroy(int row, int column, PortTrade.Order order)
+    {
+        if (!controller.cancelCargo(row, column, order)) controller.leavePort(row, column, order);
+    }
+
     void depart(int row, int column, PortTrade.Order order)
     {
         controller.leavePort(row, column, order);

@@ -8,7 +8,10 @@ import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
 
+import model.ExplosionInfo;
 import model.PortTrade.Order;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.TreeMap;
 
@@ -51,6 +54,8 @@ final class HarborView extends Pane
     private final TreeMap<Integer, Pier> piers = new TreeMap<>();
     private final ArrayList<Ship> ships = new ArrayList<>();
     private final ArrayList<BoatWake> fading = new ArrayList<>();
+    private final Map<Ship, Map<ExplosionInfo, Integer>> exposed = new HashMap<>();
+    private Bounds island;
     private double seaWidth, seaHeight;
     private double width, height, step;
     private int previous = -1;
@@ -75,6 +80,7 @@ final class HarborView extends Pane
         this.step = step;
         piers.clear();
         ships.clear();
+        exposed.clear();
         fading.clear();
         getChildren().clear();
         previous = -1;
@@ -101,11 +107,19 @@ final class HarborView extends Pane
             ships.removeIf(ship ->
             {
                 if (ship.pier != removed) return false;
-                getChildren().removeAll(ship, ship.trail);
+                getChildren().remove(ship.trail);
+                // L'onda d'urto può raggiungere la nave un anello dopo aver distrutto il porto.
+                if (!exposed.containsKey(ship)) getChildren().remove(ship);
                 return true;
             });
             if (market != null) market.hide();
-            if (piers.isEmpty()) reset(width, height, step);
+            if (piers.isEmpty())
+            {
+                getChildren().removeAll(fading);
+                fading.clear();
+                previous = -1;
+                nextArrival = 0;
+            }
         }
 
         // Calcola le distanze soltanto quando cambia la disposizione dei porti.
@@ -148,6 +162,7 @@ final class HarborView extends Pane
     void draw(double w, double h, Bounds grid, Bounds view, double time, double lights, double snow)
     {
         if (piers.isEmpty()) return;
+        island = grid;
         boolean resized = w != seaWidth || h != seaHeight;
         seaWidth = w;
         seaHeight = h;
@@ -339,6 +354,77 @@ final class HarborView extends Pane
         fading.add(ship.trail);
         market.hide();
         return true;
+    }
+
+    // Riporta il centro dello scafo sulla griglia, prolungandone le celle anche sul mare.
+    // Come per gli edifici, ogni anello è il bordo di un quadrato.
+    static int blastRing(ExplosionInfo blast, Point2D hull, Bounds grid, double width, double step)
+    {
+        double scale = grid.getWidth() / width;
+        double x = (hull.getX() - grid.getMinX()) / scale - GridView.CELL_SIZE / 2.0;
+        double y = (hull.getY() - grid.getMinY()) / scale - GridView.CELL_SIZE / 2.0;
+        double dx = Math.abs(x / step - blast.getColumn());
+        double dy = Math.abs(y / step - blast.getRow());
+        return (int) Math.round(Math.max(dx, dy));
+    }
+
+    // Registra i bersagli prima che il missile o un'altra esplosione rimuova il molo.
+    void prepareBlast(ExplosionInfo blast)
+    {
+        if (!blast.isNuclear() || island == null) return;
+        for (Ship ship : ships)
+        {
+            if (!ship.isVisible() || ship.getWidth() <= 0) continue;
+            int ring = blastRing(blast, ship.center(), island, width, step);
+            if (ring <= blast.getRadius())
+                exposed.computeIfAbsent(ship, key -> new HashMap<>()).put(blast, ring);
+        }
+    }
+
+    void blastRing(ExplosionInfo blast, int ring, double time)
+    {
+        if (exposed.isEmpty()) return;
+        for (Ship ship : new ArrayList<>(exposed.keySet()))
+        {
+            if (exposed.get(ship).getOrDefault(blast, -1) == ring) sink(ship, time, null);
+        }
+    }
+
+    void clearBlasts()
+    {
+        for (Ship ship : exposed.keySet())
+            if (!ships.contains(ship)) getChildren().remove(ship);
+        exposed.clear();
+    }
+
+    // Una nave in coda è ferma solo dopo aver completato il tratto di avvicinamento.
+    void wave(String direction, int line, double time)
+    {
+        boolean horizontal = "UP".equals(direction) || "DOWN".equals(direction);
+        // Prima la nave in coda, altrimenti la rimozione della prima la metterebbe in manovra.
+        for (int i = ships.size() - 1; i >= 0; i--)
+        {
+            Ship ship = ships.get(i);
+            if ((horizontal ? ship.pier.row : ship.pier.col) != line || !ship.isVisible()) continue;
+            double now = ship.pausedAt >= 0 ? ship.pausedAt : time;
+            if (ship.moored || (ship.queued && now - ship.started >= 10))
+                sink(ship, time, direction);
+        }
+    }
+
+    private void sink(Ship ship, double time, String wave)
+    {
+        exposed.remove(ship);
+        if (ships.remove(ship))
+        {
+            if (market != null && ship.order != null && !ship.departed)
+                market.destroy(ship.pier.row, ship.pier.col, ship.order);
+            release(ship, ship.pausedAt >= 0 ? ship.pausedAt : time);
+            ship.pier.count--;
+        }
+        getChildren().removeAll(ship, ship.trail);
+        if (market != null) market.hide();
+        ShipImpact.play(this, ship, wave);
     }
 
     static final class Ship extends Canvas
@@ -572,7 +658,13 @@ final class HarborView extends Pane
             double offset = (i % 2 == 0 ? -1 : 1) * (3 + age * 8);
             g.strokeLine(-12 - 18 * age, offset, -16 - 18 * age, offset * 1.12);
         }
-        int vessel = ship.type;
+        hull(g, ship.type, lights);
+        g.restore();
+    }
+
+    // Durante l'impatto lo scafo si stacca dal pontile, senza cime o scia.
+    static void hull(GraphicsContext g, int vessel, double lights)
+    {
         if (vessel % 2 == 0) cargo(g, lights);
         else
         {
@@ -589,11 +681,10 @@ final class HarborView extends Pane
                 g.fillOval(3, -3, 5, 5);
             }
         }
-        g.restore();
     }
 
     // Portacontainer vista dall'alto con plancia a poppa, boccaporti e luci di via.
-    private void cargo(GraphicsContext g, double lights)
+    private static void cargo(GraphicsContext g, double lights)
     {
         g.setFill(INK);
         g.beginPath();

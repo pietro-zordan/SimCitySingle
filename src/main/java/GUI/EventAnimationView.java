@@ -740,24 +740,16 @@ public final class EventAnimationView
     // Mostra la riga o la colonna raggiunta dallo tsunami al passo indicato.
     private void showTsunamiLine(String direction, int step)
     {
-        if ("UP".equals(direction))
+        int line = switch (direction)
         {
-            gridView.showTsunamiRow(step);
-        }
-        else if ("DOWN".equals(direction))
-        {
-            int row = controller.getNumberOfRows() - 1 - step;
-            gridView.showTsunamiRow(row);
-        }
-        else if ("LEFT".equals(direction))
-        {
-            gridView.showTsunamiColumn(step);
-        }
-        else if ("RIGHT".equals(direction))
-        {
-            int column = controller.getNumberOfColumns() - 1 - step;
-            gridView.showTsunamiColumn(column);
-        }
+            case "DOWN" -> controller.getNumberOfRows() - 1 - step;
+            case "RIGHT" -> controller.getNumberOfColumns() - 1 - step;
+            default -> step;
+        };
+        DayNightView day = gridView.getDayNight();
+        day.harbor().wave(direction, line, day.seconds());
+        if ("UP".equals(direction) || "DOWN".equals(direction)) gridView.showTsunamiRow(line);
+        else gridView.showTsunamiColumn(line);
     }
 
     // Rimuove gli effetti dello tsunami e ripristina lo stato dell'animazione.
@@ -1285,6 +1277,7 @@ public final class EventAnimationView
                 pendingExplosions.offer(explosion);
             }
             */
+            gridView.getDayNight().harbor().prepareBlast(explosion);
             pendingExplosions.offer(explosion);
         }
 
@@ -1401,6 +1394,11 @@ public final class EventAnimationView
                         @Override
                         protected void run()
                         {
+                            if (explosion.isNuclear())
+                            {
+                                DayNightView day = gridView.getDayNight();
+                                day.harbor().blastRing(explosion, currentRadius, day.seconds());
+                            }
                             gridView.showExplosionRing(explosion.getRow(),
                                     explosion.getColumn(), currentRadius, explosion.getRadius());
                         }
@@ -1589,6 +1587,7 @@ public final class EventAnimationView
         fireSoundPlaying = false;
 
         pendingExplosions.clear();
+        gridView.getDayNight().harbor().clearBlasts();
         gridView.clearExplosion();
         gridView.clearTsunami();
 

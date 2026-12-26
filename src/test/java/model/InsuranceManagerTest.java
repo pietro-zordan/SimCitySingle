@@ -4,12 +4,48 @@ import Events.Tsunami;
 import org.junit.jupiter.api.Test;
 import policies.StandardPolicy;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class InsuranceManagerTest
 {
+    @Test
+    void rebuiltPortLosesBothShipsButKeepsCompletedSalesAndArrivalLimit()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new Bank(), 10, 10);
+        Port port = new Port();
+        grid.restoreConstruction(port, 0, 10);
+        City city = new City(grid, new StandardPolicy(), 10000);
+        InsuranceManager insurance = new InsuranceManager(city, grid);
+        assertTrue(insurance.buyTsunamiInsurance());
+        var trade = new PortTrade();
+        trade.restore(new PortTrade.State(Map.of(Product.CLOTHING, 100L,
+                Product.GROCERIES, 100L, Product.FURNITURE, 100L), List.of()));
+        var first = trade.approach(port, 420);
+        assertNotNull(trade.approach(port, 420));
+        assertTrue(trade.deliver(port, first, city));
+        var afterSale = trade.save();
+        var budget = city.getBudget();
+
+        var damage = new ArrayList<ReconstructionEntry>();
+        grid.removeConstruction(0, 10, damage);
+        insurance.registerTsunamiDamage(damage, "UP");
+        insurance.startTsunamiReconstruction();
+        insurance.updateReconstruction();
+
+        assertSame(port, grid.getCell(0, 10).getConstruction());
+        assertEquals(new Port.Cargo(null, null, false), port.cargo());
+        assertFalse(trade.deliver(port, first, city));
+        assertEquals(budget, city.getBudget());
+        assertEquals(afterSale, trade.save());
+        assertNotNull(trade.approach(port, 420));
+        assertNull(trade.approach(port, 420));
+    }
+
     @Test
     void portsAreInsuredOnceAndRebuiltOnTheSameCoast()
     {

@@ -77,17 +77,16 @@ public final class GridView
     private final DayNightView dayNight = new DayNightView();
     private final StackPane canvasLayer = new StackPane(buildingsCanvas,
             dayNight.getSnowCover(), dayNight.getShade(), dayNight.getLights(),
-            dayNight.getCityLife(), dayNight.brigade(), dayNight.getMapFlakes(), dayNight.getMapRain(), effectsCanvas);
+            dayNight.getCityLife(), dayNight.brigade(), dayNight.getMapFlakes(), dayNight.getMapRain(),
+            dayNight.wave().land, effectsCanvas);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
-    private boolean[][] tsunamiCells;
     private Color[][] explosionColors;
     private double[][] explosionOpacities;
     private boolean hasRenderedFrame;
     private boolean lastRenderedCrisisState;
     private boolean roadPreviewVisible;
     private boolean effectsVisible;
-    private final List<CellPosition> visibleTsunamiCells = new ArrayList<>();
     private final List<CellPosition> visibleExplosionCells = new ArrayList<>();
 
     private record CellPosition(int row, int column) { }
@@ -191,11 +190,9 @@ public final class GridView
         int columns = controller.getNumberOfColumns();
         renderedStates = new Controller.CellState[rows][columns];
         crisisCells = new boolean[rows][columns];
-        tsunamiCells = new boolean[rows][columns];
         explosionColors = new Color[rows][columns];
         explosionOpacities = new double[rows][columns];
         crisisEligibleSparks.clear();
-        visibleTsunamiCells.clear();
         visibleExplosionCells.clear();
         effectsVisible = false;
         effectsCanvas.setVisible(false);
@@ -1015,7 +1012,7 @@ public final class GridView
         // boolean active = invasion != null || survivors != null || earthquakeActive || roadPreviewVisible
         //         || !crisisVisibleSparks.isEmpty()
         boolean active = earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty()
-                || !visibleTsunamiCells.isEmpty() || !visibleExplosionCells.isEmpty();
+                || !visibleExplosionCells.isEmpty();
         if (!active && !effectsVisible)
         {
             return;
@@ -1032,14 +1029,6 @@ public final class GridView
             if (!isEarthquakeCell(cell.row(), cell.column()))
             {
                 drawSpark(gc, cellX(cell.column()), cellY(cell.row()));
-            }
-        }
-
-        for (CellPosition cell : visibleTsunamiCells)
-        {
-            if (!isEarthquakeCell(cell.row(), cell.column()))
-            {
-                drawTsunamiEffect(gc, cellX(cell.column()), cellY(cell.row()));
             }
         }
 
@@ -1092,14 +1081,6 @@ public final class GridView
         drawSymbol(gc, "✦", SPARK_FONT, SPARK_COLOR, x + CELL_SIZE - 8, y + 9);
     }
 
-    // Disegna l'acqua e il simbolo dello tsunami.
-    private void drawTsunamiEffect(GraphicsContext gc, double x, double y)
-    {
-        gc.setFill(Color.LIGHTBLUE);
-        gc.fillRect(x, y, CELL_SIZE, CELL_SIZE);
-        drawSymbol(gc, "∿", BOOST_FONT, Color.WHITE, x + CELL_SIZE / 2.0, y + CELL_SIZE / 2.0);
-    }
-
     // Disegna l'effetto dell'esplosione con il colore e l'opacità della cella.
     private void drawExplosionEffect(GraphicsContext gc, int row, int column, double x, double y)
     {
@@ -1118,11 +1099,6 @@ public final class GridView
             {
                 drawSpark(gc, x, y);
             }
-        }
-
-        if (tsunamiCells[row][column])
-        {
-            drawTsunamiEffect(gc, x, y);
         }
 
         if (explosionColors[row][column] != null)
@@ -1385,46 +1361,23 @@ public final class GridView
         drawEffects();
     }
 
-    // Mostra lo tsunami su un'intera riga.
-    public void showTsunamiRow(int row)
+    // Aggiorna solo la fila ormai sommersa. Il riflusso rivela la costa dopo i danni.
+    void floodLine(boolean horizontal, int line)
     {
-        ensureGridSize();
-        for (int column = 0; column < renderedStates[0].length; column++)
+        int length = horizontal ? renderedStates[0].length : renderedStates.length;
+        for (int i = 0; i < length; i++)
         {
-            if (!tsunamiCells[row][column])
-            {
-                tsunamiCells[row][column] = true;
-                visibleTsunamiCells.add(new CellPosition(row, column));
-            }
+            int row = horizontal ? line : i;
+            int column = horizontal ? i : line;
+            var state = controller.getCellState(row, column);
+            if (!Objects.equals(renderedStates[row][column], state))
+                renderCell(row, column, state, false);
         }
-        drawEffects();
     }
 
-    // Mostra lo tsunami su un'intera colonna.
-    public void showTsunamiColumn(int column)
+    void clearTsunami()
     {
-        ensureGridSize();
-        for (int row = 0; row < renderedStates.length; row++)
-        {
-            if (!tsunamiCells[row][column])
-            {
-                tsunamiCells[row][column] = true;
-                visibleTsunamiCells.add(new CellPosition(row, column));
-            }
-        }
-        drawEffects();
-    }
-
-    // Rimuove gli effetti dello tsunami senza cambiare lo stato degli edifici.
-    public void clearTsunami()
-    {
-        ensureGridSize();
-        for (CellPosition cell : visibleTsunamiCells)
-        {
-            tsunamiCells[cell.row()][cell.column()] = false;
-        }
-        visibleTsunamiCells.clear();
-        drawEffects();
+        dayNight.wave().clear();
     }
 
     // Mostra un anello dell'esplosione e aggiorna le costruzioni soltanto quando l'onda le raggiunge.

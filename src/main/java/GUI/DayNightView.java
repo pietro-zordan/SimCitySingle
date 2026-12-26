@@ -363,6 +363,7 @@ final class DayNightView
     double seconds() { return seconds; }
     Lighting getLighting() { return lighting; }
     BoatTraffic boats() { return skyline.boats; }
+    TsunamiWave wave() { return skyline.wave; }
     HarborView harbor() { return skyline.harbor; }
 
     void attachMonster(Canvas hunt, Canvas flight)

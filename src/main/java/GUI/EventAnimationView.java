@@ -50,7 +50,6 @@ import java.util.Random;
 
 public final class EventAnimationView
 {
-    private static final int TSUNAMI_LINE_DELAY = 500;
     private static final int EXPLOSION_RING_DELAY = 360;
     private static final int MISSILE_FLIGHT_DURATION = 1200;
     private static final int MISSILE_IMPACT_DELAY = 220;
@@ -97,7 +96,7 @@ public final class EventAnimationView
     private int tsunamiAdvancementLength;
     private int missileTargetRow = -1;
     private int missileTargetColumn = -1;
-    private Timeline tsunamiTimeline;
+    private Transition tsunamiTransition;
     private Timeline hackerCodeTimeline;
     private Timeline missileImpactTimeline;
     private Timeline missileShieldTimeline;
@@ -681,81 +680,52 @@ public final class EventAnimationView
 
         tsunamiCurrentStep = -1;
 
-        tsunamiTimeline = new Timeline();
-
-        for (int step = 0; step < tsunamiAdvancementLength; step++)
+        var day = gridView.getDayNight();
+        var wave = day.wave();
+        wave.begin(tsunamiDirection, tsunamiAdvancementLength, gridView.getGridVisualWidth(),
+                gridView.getGridVisualHeight(), day.getLighting().lights());
+        tsunamiTransition = new Transition()
         {
-            final int currentStep = step;
+            {
+                setCycleDuration(Duration.millis(wave.durationMillis()));
+                setInterpolator(Interpolator.LINEAR);
+            }
 
-            KeyFrame frame = new KeyFrame(Duration.millis((step + 1) * TSUNAMI_LINE_DELAY),
-                    new AnimationHandler()
-                    {
-                        // Mostra la linea raggiunta dall'onda e controlla le esplosioni in attesa.
-                        @Override
-                        protected void run()
-                        {
-                            showTsunamiLine(tsunamiDirection, currentStep);
-
-                            tsunamiCurrentStep = currentStep;
-                            startWaitingExplosionIfReady();
-                        }
-                    }
-            );
-
-            tsunamiTimeline.getKeyFrames().add(frame);
-        }
-
-        KeyFrame passedLastLineFrame = new KeyFrame(Duration.millis((tsunamiAdvancementLength + 1)
-                * TSUNAMI_LINE_DELAY),
-                new AnimationHandler()
+            @Override
+            protected void interpolate(double fraction)
+            {
+                try
                 {
-                    // Registra il superamento dell'ultima linea e controlla le esplosioni in attesa.
-                    @Override
-                    protected void run()
+                    double phase = wave.draw(fraction);
+                    // Anche con un fotogramma in ritardo ogni fila viene raggiunta una volta sola.
+                    while (tsunamiCurrentStep < tsunamiAdvancementLength && phase >= tsunamiCurrentStep + 2)
                     {
-                        tsunamiCurrentStep = tsunamiAdvancementLength;
+                        tsunamiCurrentStep++;
+                        if (tsunamiCurrentStep > 0)
+                            gridView.floodLine(wave.horizontal(), wave.line(tsunamiCurrentStep - 1));
+                        if (tsunamiCurrentStep < tsunamiAdvancementLength)
+                            day.harbor().wave(tsunamiDirection, wave.line(tsunamiCurrentStep), day.seconds());
                         startWaitingExplosionIfReady();
                     }
                 }
-        );
-
-        tsunamiTimeline.getKeyFrames().add(passedLastLineFrame);
-
-        KeyFrame resetFrame = new KeyFrame(Duration.millis((tsunamiAdvancementLength + 2) * TSUNAMI_LINE_DELAY),
-                new AnimationHandler()
+                catch (RuntimeException error)
                 {
-                    // Rimuove gli effetti grafici dello tsunami al termine della sequenza.
-                    @Override
-                    protected void run()
-                    {
-                        clearTsunamiAnimation();
-                    }
+                    recoverAnimation(error);
                 }
-        );
-
-        tsunamiTimeline.getKeyFrames().add(resetFrame);
-        tsunamiTimeline.play();
-    }
-
-    // Mostra la riga o la colonna raggiunta dallo tsunami al passo indicato.
-    private void showTsunamiLine(String direction, int step)
-    {
-        int line = switch (direction)
-        {
-            case "DOWN" -> controller.getNumberOfRows() - 1 - step;
-            case "RIGHT" -> controller.getNumberOfColumns() - 1 - step;
-            default -> step;
+            }
         };
-        DayNightView day = gridView.getDayNight();
-        day.harbor().wave(direction, line, day.seconds());
-        if ("UP".equals(direction) || "DOWN".equals(direction)) gridView.showTsunamiRow(line);
-        else gridView.showTsunamiColumn(line);
+        tsunamiTransition.setOnFinished(new AnimationHandler()
+        {
+            @Override protected void run() { clearTsunamiAnimation(); }
+        });
+        tsunamiTransition.play();
     }
 
     // Rimuove gli effetti dello tsunami e ripristina lo stato dell'animazione.
     private void clearTsunamiAnimation()
     {
         gridView.clearTsunami();
+        tsunamiTransition = null;
         tsunamiAnimationRunning = false;
         tsunamiCurrentStep = -1;
         tsunamiDirection = null;
@@ -1471,7 +1441,7 @@ public final class EventAnimationView
         if (!explosionAnimationRunning)
         {
             if (!missileAnimationRunning && missileViewport != null) missileViewport.setMissileActive(false);
-            gridView.refresh();
+            if (!tsunamiAnimationRunning) gridView.refresh();
 
             if (!tsunamiAnimationRunning && !missileAnimationRunning)
             {
@@ -1541,10 +1511,10 @@ public final class EventAnimationView
         gridView.clearEarthquake();
         earthquakeAnimationRunning = false;
         earthquakeAnimationStarted = false;
-        if (tsunamiTimeline != null)
+        if (tsunamiTransition != null)
         {
-            tsunamiTimeline.stop();
-            tsunamiTimeline = null;
+            tsunamiTransition.stop();
+            tsunamiTransition = null;
         }
 
         if (missileTransition != null)

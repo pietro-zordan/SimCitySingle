@@ -41,23 +41,22 @@ final class StreetSprites
         g.translate(point.getX(), point.getY());
         g.rotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())) + v.skidAngle);
         g.setGlobalAlpha(v.opacity);
-        if (v.bike)
-        {
-            bicycle(g, time, v.waiting > 0);
-        }
-        else
-        {
-            double extra = v.kind.halfLength - 7.5;
-            lighting(g, v.opacity, lights, wet, extra);
-            switch (v.kind)
-            {
-                case BUS -> bus(g);
-                case SPORT -> sport(g, SPORT[v.id % SPORT.length]);
-                case POLICE -> patrol(g, time, v.pursuing);
-                default -> car(g, PAINT[v.id % PAINT.length]);
-            }
-        }
+        if (!v.bike) lighting(g, v.opacity, lights, wet, v.kind.halfLength - 7.5);
+        body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing);
         g.restore();
+    }
+
+    static void body(GraphicsContext g, StreetTraffic.Kind kind, int id, double time,
+                     boolean stopped, boolean pursuing)
+    {
+        switch (kind)
+        {
+            case BIKE -> bicycle(g, time, stopped);
+            case BUS -> bus(g);
+            case SPORT -> sport(g, SPORT[id % SPORT.length]);
+            case POLICE -> patrol(g, time, pursuing);
+            default -> car(g, PAINT[id % PAINT.length]);
+        }
     }
 
     private static void lighting(GraphicsContext g, double opacity, double lights, double wet, double extra)

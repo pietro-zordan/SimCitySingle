@@ -696,7 +696,7 @@ public final class EventAnimationView
             {
                 try
                 {
-                    double phase = wave.draw(fraction);
+                    double phase = wave.draw(fraction, day);
                     // Anche con un fotogramma in ritardo ogni fila viene raggiunta una volta sola.
                     while (tsunamiCurrentStep < tsunamiAdvancementLength && phase >= tsunamiCurrentStep + 2)
                     {

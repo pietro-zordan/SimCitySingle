@@ -235,6 +235,34 @@ final class StreetTraffic
         return hit;
     }
 
+    // Rimuove dal traffico solo i mezzi visibili toccati dall'acqua. Non possono
+    // essere colpiti una seconda volta al ritorno o da un'esplosione successiva.
+    void sweep(TsunamiWave wave)
+    {
+        for (int i = vehicles.size() - 1; i >= 0; i--)
+        {
+            Vehicle v = vehicles.get(i);
+            if (!caught(wave, v)) continue;
+            vehicles.remove(i);
+            rest[v.id] = 4;
+        }
+        if (chase != null && chase.sweep(wave)) cancelChase();
+    }
+
+    static boolean caught(TsunamiWave wave, Vehicle v)
+    {
+        if (v.opacity <= 0 || v.beyond > 0) return false;
+        Point2D forward = v.lane.tangent(v.progress);
+        double angle = Math.toDegrees(Math.atan2(forward.getY(), forward.getX())) + v.skidAngle;
+        double x = v.position.getX();
+        double y = v.position.getY();
+        if (!wave.touches(x, y, angle, v.kind.halfLength, v.bike ? 2 : 4.5)) return false;
+        Kind kind = v.kind;
+        int id = v.id;
+        wave.carry(x, y, angle, v.opacity, g -> StreetSprites.body(g, kind, id, 0, true, false));
+        return true;
+    }
+
     void endBlast()
     {
         if (blastCenter == null) return;

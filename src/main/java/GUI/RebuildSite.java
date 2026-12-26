@@ -225,28 +225,49 @@ final class RebuildSite
         return true;
     }
 
-    private void drive(GraphicsContext g, Truck truck, double age)
+    private record Pose(double x, double y, double angle, double scale, double opacity) { }
+
+    // Disegno e collisione usano lo stesso percorso, anche in retromarcia sul lotto.
+    private Pose pose(Truck truck, double age)
     {
-        // Frena presso il lotto, scarica e si allontana in retromarcia lungo lo stesso tratto.
         double approach = Math.min(1, age / 0.96);
         double depart = Math.max(0, (age - 1.62) / (TRIP_SECONDS - 1.62));
         double remaining = (1 - approach) * (1 - approach) + depart * depart;
+        double opacity = Math.min(1, Math.min(age, TRIP_SECONDS - age) * 6);
+        if (truck.road.isEmpty())
+            return new Pose(x(truck.lot) + 6 - remaining * 12, y(truck.lot) + 8, 0, 0.78, opacity);
+        Cell stop = truck.road.get(0);
+        Direction d = truck.direction;
+        double distance = remaining * (truck.road.size() - 1) * STEP;
+        return new Pose(x(stop) - d.dx * distance - d.dy * 5, y(stop) - d.dy * distance + d.dx * 5,
+                90 * d.ordinal(), 1, opacity);
+    }
+
+    void sweep(TsunamiWave wave, double now)
+    {
+        if (trucks.isEmpty()) return;
+        trucks.removeIf(truck -> {
+            double age = now - truck.start;
+            Pose p = pose(truck, age);
+            if (p.opacity <= 0 || !wave.touches(p.x, p.y, p.angle, 11 * p.scale, 5 * p.scale)) return false;
+            wave.carry(p.x, p.y, p.angle, p.opacity, g -> {
+                g.scale(p.scale, p.scale);
+                RebuildArt.truck(g, 0, age);
+            });
+            traffic.deliveries.removeAll(truck.road);
+            return true;
+        });
+    }
+
+    private void drive(GraphicsContext g, Truck truck, double age)
+    {
+        Pose p = pose(truck, age);
         double tip = Math.sin(Math.PI * Math.max(0, Math.min(1, (age - 0.96) / 0.66)));
         g.save();
-        g.setGlobalAlpha(g.getGlobalAlpha() * Math.min(1, Math.min(age, TRIP_SECONDS - age) * 6));
-        if (truck.road.isEmpty())
-        {
-            g.translate(x(truck.lot) + 6 - remaining * 12, y(truck.lot) + 8);
-            g.scale(0.78, 0.78);
-        }
-        else
-        {
-            Cell stop = truck.road.get(0);
-            Direction d = truck.direction;
-            g.translate(x(stop), y(stop));
-            g.rotate(90 * d.ordinal());
-            g.translate(-remaining * (truck.road.size() - 1) * STEP, 5);
-        }
+        g.setGlobalAlpha(g.getGlobalAlpha() * p.opacity);
+        g.translate(p.x, p.y);
+        g.rotate(p.angle);
+        g.scale(p.scale, p.scale);
         RebuildArt.truck(g, tip, age);
         g.restore();
     }

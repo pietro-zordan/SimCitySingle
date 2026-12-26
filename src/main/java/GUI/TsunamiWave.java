@@ -1,5 +1,9 @@
 package GUI;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
 import javafx.geometry.Bounds;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -29,6 +33,9 @@ final class TsunamiWave
     private double span, length;
     private Color deep, blue, cyan, mint, foam;
     private LinearGradient water;
+    private final List<WaveDrift> debris = new ArrayList<>();
+    private double phase;
+    private double contactPhase;
 
     private static Canvas strip()
     {
@@ -52,6 +59,8 @@ final class TsunamiWave
 
     void begin(String direction, int depth, double width, double height, double night)
     {
+        debris.clear();
+        phase = 0;
         this.depth = depth;
         horizontal = "UP".equals(direction) || "DOWN".equals(direction);
         reverse = "DOWN".equals(direction) || "RIGHT".equals(direction);
@@ -126,9 +135,16 @@ final class TsunamiWave
         return depth - (depth + 1.8) * u * u * (3 - 2 * u);
     }
 
-    double draw(double fraction)
+    double draw(double fraction, DayNightView day)
     {
-        double phase = fraction * (1 + depth + RETURN);
+        advance(fraction);
+        if (day.getCityLife().isVisible())
+        {
+            var city = day.getCityLife();
+            city.traffic.sweep(this);
+            city.site.sweep(this, day.seconds());
+            day.brigade().sweep(this, day.seconds());
+        }
         double y = front(phase) * STEP;
         double back = Math.max(0, (phase - depth - 1) / RETURN);
         double alpha = Math.min(1, Math.min(phase * 2.6, (1 - back) * 3.2));
@@ -138,8 +154,60 @@ final class TsunamiWave
         return phase;
     }
 
+    void advance(double fraction)
+    {
+        double previous = phase;
+        phase = fraction * (1 + depth + RETURN);
+        // Se un frame salta l'inversione controlla comunque la massima estensione.
+        contactPhase = previous < depth + 1 && phase > depth + 1 ? depth + 1 : phase;
+    }
+
+    private double reach(double y)
+    {
+        return Math.min(1, 0.34 + Math.abs(y - depth * STEP) / STEP);
+    }
+
+    // Confronta muso, fiancate e coda con la stessa cresta che viene disegnata.
+    boolean touches(double x, double y, double heading, double halfLength, double halfWidth)
+    {
+        double along = horizontal ? x : y;
+        double inside = horizontal ? y : x;
+        if (reverse) inside = length - inside;
+        if (inside < 0 || along < 0 || along > span) return false;
+        double front = front(contactPhase) * STEP;
+        if (front < -12 || inside > front + 18 + halfLength + halfWidth) return false;
+        double angle = Math.toRadians(heading);
+        double dx = horizontal ? Math.cos(angle) : Math.sin(angle);
+        double dy = horizontal ? Math.sin(angle) : Math.cos(angle);
+        double reach = reach(front);
+        double back = Math.max(0, (contactPhase - depth - 1) / RETURN);
+        double lip = 1 - Math.min(0.6, back * 1.8);
+        for (int i = -1; i <= 1; i++)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                double a = along + i * halfLength * dx - side * halfWidth * dy;
+                double b = inside + (reverse ? -1 : 1) * (i * halfLength * dy + side * halfWidth * dx);
+                if (b < 0 || b >= depth * STEP || a < 0 || a > span) continue;
+                double rim = front - 3 * (1 - reach) + offset(a, contactPhase, reach);
+                if (b <= rim + 4.5 * lip) return true;
+            }
+        }
+        return false;
+    }
+
+    void carry(double x, double y, double angle, double opacity, Consumer<GraphicsContext> sprite)
+    {
+        double inside = horizontal ? y : x;
+        debris.add(new WaveDrift(horizontal ? x : y, reverse ? length - inside : inside,
+                angle, contactPhase, opacity, sprite));
+    }
+
+    int driftingCount() { return debris.size(); }
+
     void clear()
     {
+        debris.clear();
         land.setVisible(false);
         sea.setVisible(false);
     }
@@ -148,13 +216,13 @@ final class TsunamiWave
     {
         GraphicsContext g = canvas.getGraphicsContext2D();
         g.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
-        if (canvas == land && y < -26) return;
+        if (canvas == land && y < -26 && debris.isEmpty()) return;
         g.save();
         if (canvas == sea) g.translate(MARGIN, OFFSHORE);
         g.setLineCap(StrokeLineCap.ROUND);
         double swell = 1 - Math.min(1, back * 3);
         double lip = 0.4 + 0.6 * swell;
-        double reach = Math.min(1, 0.34 + Math.abs(y - depth * STEP) / STEP);
+        double reach = reach(y);
         y -= 3 * (1 - reach);
         // Il bordo è irregolare durante la corsa, poi si appiattisce sulle ultime case.
         g.setGlobalAlpha(alpha * (0.94 - back * 0.52));
@@ -211,6 +279,8 @@ final class TsunamiWave
             g.fillOval(x + drift - size, rim + rise, 2 * size, 2 * size);
             g.fillOval(x - 4, rim - r * (1.5 + jump), size, size);
         }
+        for (WaveDrift vehicle : debris)
+            vehicle.draw(g, t, depth + 1, depth * STEP, depth + 1 + RETURN, horizontal, reverse, foam, mint);
         g.restore();
     }
 

@@ -33,7 +33,9 @@ final class PoliceChase
     private final Set<Cell> reserved = new HashSet<>();
     private final ArrayDeque<Skid> tracks = new ArrayDeque<>();
     private final double duration;
-    private final boolean capture;
+    private boolean capture;
+    private boolean driverLost;
+    private boolean patrolLost;
     private double elapsed;
     private int released;
 
@@ -83,6 +85,21 @@ final class PoliceChase
 
     boolean uses(Cell cell) { return reserved.contains(cell); }
 
+    // L'altra auto può proseguire ed essere raggiunta più tardi. Nessun arresto dopo l'impatto.
+    boolean sweep(TsunamiWave wave)
+    {
+        driverLost |= StreetTraffic.caught(wave, driver);
+        patrolLost |= StreetTraffic.caught(wave, patrol);
+        if (driverLost || patrolLost)
+        {
+            capture = false;
+            patrol.pursuing = false;
+            if (driverLost) driver.opacity = 0;
+            if (patrolLost) patrol.opacity = 0;
+        }
+        return driverLost && patrolLost;
+    }
+
     // Rilascia le caselle appena superate dalla pattuglia, così il traffico riparte dietro di lei.
     boolean advance(double dt)
     {
@@ -99,15 +116,17 @@ final class PoliceChase
         }
         double lead = Math.min(duration, elapsed);
         double behind = Math.max(0, Math.min(elapsed - DELAY, duration));
-        place(driver, lead);
-        place(patrol, behind);
+        if (!driverLost) place(driver, lead);
+        if (!patrolLost) place(patrol, behind);
 
         // Se scappa, la sportiva svanisce in velocità prima che la volante raggiunga l'ultima cella.
         double fade = Math.min(1, (end - afterStop) / 0.45);
         driver.opacity = Math.min(fade, elapsed / 0.18);
         if (!capture) driver.opacity = Math.min(driver.opacity, Math.max(0, (duration - elapsed) / 0.32));
         patrol.opacity = Math.min(fade, behind / 0.16);
-        patrol.pursuing = patrol.opacity > 0 && afterStop < 0;
+        if (driverLost) driver.opacity = 0;
+        if (patrolLost) patrol.opacity = 0;
+        patrol.pursuing = !driverLost && patrol.opacity > 0 && afterStop < 0;
         // Sul posto servono le ultime due caselle per entrambe le auto e gli agenti.
         int clear = Math.min(path.size() - 2, (int) (progress(behind) - 0.5));
         while (released < clear) reserved.remove(path.get(released++).cell);

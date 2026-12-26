@@ -185,6 +185,20 @@ final class FireBrigadeView extends Canvas
         return new Sound(siren, water);
     }
 
+    // Durante il rientro un'autopompa può incrociare il fronte dello tsunami.
+    void sweep(TsunamiWave wave, double time)
+    {
+        if (!isVisible()) return;
+        missions.values().removeIf(m -> {
+            Point2D p = m.previous;
+            if (p == null || !wave.touches(p.getX(), p.getY(), m.angle, 14, 7)) return false;
+            wave.carry(p.getX(), p.getY(), m.angle, 1, canvas -> truck(canvas, time));
+            clear(m);
+            return true;
+        });
+        setVisible(!missions.isEmpty());
+    }
+
     private static void truck(GraphicsContext g, double t)
     {
         g.setFill(Color.rgb(4, 17, 36, 0.38));

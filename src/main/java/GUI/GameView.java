@@ -62,6 +62,7 @@ public final class GameView implements GameObserver
     private final String saveFilePath;
     private final GridView gridView;
     private SeaView sea;
+    private NewsHelicopter news;
     private boolean monsterKeyHeld;
     private final ChartView chartView;
     private final GameStatusView statusView;
@@ -756,7 +757,10 @@ public final class GameView implements GameObserver
         rootWithToast.getChildren().add(0, background);
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());
-        sea = new SeaView(dayNight, mapViewport, soundManager, leftPanel, rightPanel);
+        news = new NewsHelicopter(mapViewport, soundManager);
+        // Sopra la città, sotto notifiche e finestre di dialogo.
+        rootWithToast.getChildren().add(rootWithToast.getChildren().indexOf(toast), news);
+        sea = new SeaView(dayNight, mapViewport, soundManager, leftPanel, rightPanel, news);
         // Il pannello resta disabilitato anche se termina il cooldown del tick che ha avviato l'incontro.
         rightPanel.disableProperty().bind(sea.visibleProperty());
         // I pannelli restano nel layout anche quando sono nascosti. La mappa non si sposta.
@@ -1557,6 +1561,8 @@ public final class GameView implements GameObserver
             gridView.refresh();
         }
 
+        if (gameOver || controller.isFreemasonryInvitationPending()) news.stop();
+        else if (!sea.isVisible()) news.report(controller, gridView);
         statusView.updateStatistics();
         soundManager.setCityPopulation(controller.getPopulation());
 
@@ -1675,6 +1681,7 @@ public final class GameView implements GameObserver
         mailboxView.stop();
         ufoEncounterView.stop();
         sea.setActive(false);
+        news.stop();
         eventAnimationView.stop();
         gridView.getDayNight().stop();
         soundManager.stopGameplaySounds();

@@ -231,6 +231,16 @@ public final class GridView
         return cellAt(event.getSceneX(), event.getSceneY());
     }
 
+    // Centro del primo focolaio visibile, in frazioni della griglia.
+    Point2D fireLocation()
+    {
+        for (int r = 0; r < renderedStates.length; r++)
+            for (int c = 0; c < renderedStates[r].length; c++)
+                if (renderedStates[r][c] != null && renderedStates[r][c].onFire())
+                    return new Point2D((c + 0.5) / renderedStates[r].length, (r + 0.5) / renderedStates.length);
+        return null;
+    }
+
     // La scorciatoia genera il lampo solo se il modello accetta il bersaglio, anche sotto la pioggia.
     Point2D igniteRandomVisibleBuilding(Bounds sceneBounds)
     {

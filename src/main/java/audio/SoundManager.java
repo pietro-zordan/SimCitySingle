@@ -42,6 +42,7 @@ public class SoundManager
     private final AudioTrack placementSound;
     private final AudioTrack gridExpansionSound;
     private final AudioTrack missileSound;
+    private final AudioTrack newsRotor;
     private final AudioTrack policeSiren;
     private final AudioTrack fireSiren;
     private final AudioTrack fireHose;
@@ -121,6 +122,7 @@ public class SoundManager
         resumeGameSound = loadClip("resume_game.wav");
         loadGameSound = loadClip("load_game.wav");
         defeatSound = loadClip("defeat.wav");
+        newsRotor = clips.rotor();
         policeSiren = loadClip("police_siren.wav");
         policeSiren.setLooping(true);
         fireSiren = loadLoop("fire_siren.wav");
@@ -262,6 +264,11 @@ public class SoundManager
         }
         changeVolume(policeSiren, intensity);
         if (!policeSiren.isPlaying()) policeSiren.play(0.19, balance, 1);
+    }
+
+    public void setNewsRotor(double proximity)
+    {
+        setLoopVolume(newsRotor, 0.19 * proximity);
     }
 
     // La sirena sfuma all'arrivo. L'acqua segue i getti disegnati sulla griglia.
@@ -701,6 +708,7 @@ public class SoundManager
     // Interrompe gli effetti sonori della partita.
     public void stopGameplaySounds()
     {
+        setNewsRotor(0);
         policeSiren.stop();
         if (atSea) stopSea();
         achievementSound.stop();

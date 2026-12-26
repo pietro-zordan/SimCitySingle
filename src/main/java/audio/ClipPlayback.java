@@ -69,6 +69,31 @@ final class ClipPlayback implements AutoCloseable
         }
     }
 
+    // Rumore del rotore, sintetizzato una sola volta prima dell'avvio del mixer.
+    AudioTrack rotor()
+    {
+        int rate = 22050;
+        short[] samples = new short[2 * rate];
+        var random = new java.util.Random(75);
+        double wind = 0;
+        for (int i = 0; i < samples.length; i++)
+        {
+            double t = 2 * Math.PI * i / rate;
+            double blade = 16 * t + 0.12 * Math.sin(2.5 * t);
+            double beat = Math.pow(0.5 + 0.5 * Math.cos(blade), 4);
+            wind = 0.84 * wind + 0.16 * (2 * random.nextDouble() - 1);
+            double thump = Math.sin(82 * t + 0.4 * Math.sin(blade)) + 0.5 * Math.sin(129 * t);
+            double turbine = Math.sin(421 * t + 1.3 * Math.sin(t));
+            double sample = (0.25 + 0.75 * beat) * (0.38 * thump + 0.32 * wind) + 0.038 * turbine;
+            samples[i] = (short) (30000 * sample);
+        }
+        AudioTrack track = new AudioTrack(samples, 1, rate);
+        track.setLooping(true);
+        track.setVolume(0);
+        tracks.add(track);
+        return track;
+    }
+
     void start() { worker.start(); }
 
     // La richiesta dell'utente non deve mai attendere la chiusura del dispositivo.

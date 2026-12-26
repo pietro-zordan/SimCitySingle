@@ -2,6 +2,7 @@ package GUI;
 
 import audio.SoundManager;
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
@@ -21,6 +22,23 @@ final class SeaJump
     private final SeaMonster monster;
     private final SoundManager soundManager;
     private double lastTime;
+    private Point2D focus;
+    private boolean airborne;
+    private double scale;
+
+    Point2D focus() { return focus; }
+    boolean airborne() { return airborne; }
+    double scale() { return scale; }
+
+    // La troupe segue la stessa parabola del disegno, compresa la riflessione del morso.
+    private void track(double x, double y, boolean visible)
+    {
+        var transform = g.getTransform();
+        focus = g.getCanvas().localToScene(transform.transform(x, y));
+        airborne = visible;
+        scale = Math.abs(transform.getMxx() * g.getCanvas().getScaleX());
+    }
+
     private int cycle = -1;
     private int side;
     private double position;
@@ -156,6 +174,7 @@ final class SeaJump
         double contact = 0.5 + 0.5 * Math.sqrt((rise - 81) / (rise + 132));
         double impactTime = 0.46 + duration * contact;
 
+        track(Math.max(takeoff, Math.min(landing, x)), Math.min(0, y), phase > 0 && phase < 1 && y < 55);
         shadow(x, y, rise, phase);
         if (time < 0.94)
         {
@@ -204,15 +223,17 @@ final class SeaJump
         g.clearRect(0, 0, 420, 300);
         g.save();
         g.translate(270, 150);
+        double x = -65 + 148 * (phase - 0.5);
+        double y = 138 - 148 * 4 * phase * (1 - phase);
+        track(Math.max(-104, Math.min(-16, x)), Math.min(21, y), y < 66);
         if (time < 0.9) bubbles(-78, time);
         if (phase > 0 && phase < 1)
         {
-            double arc = 4 * phase * (1 - phase);
             g.save();
             g.beginPath();
             g.rect(-270, -150, 420, 171);
             g.clip();
-            g.translate(-65 + 148 * (phase - 0.5), 138 - 148 * arc);
+            g.translate(x, y);
             g.rotate(100 * (phase - 0.5));
             monster.draw(phase, 0);
             g.restore();

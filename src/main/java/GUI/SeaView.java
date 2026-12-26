@@ -18,6 +18,7 @@ final class SeaView extends Pane
     private boolean automatic;
     private final SeaHunt hunt;
     private final SeaWarning warning;
+    private final NewsHelicopter news;
     private int eaten;
     private int missedRevenue;
     private final Label losses = new Label();
@@ -50,8 +51,9 @@ final class SeaView extends Pane
         }
     };
 
-    SeaView(DayNightView lighting, MapViewport viewport, SoundManager soundManager, Pane left, Pane right)
+    SeaView(DayNightView lighting, MapViewport viewport, SoundManager soundManager, Pane left, Pane right, NewsHelicopter news)
     {
+        this.news = news;
         this.lighting = lighting;
         this.viewport = viewport;
         this.soundManager = soundManager;
@@ -98,6 +100,7 @@ final class SeaView extends Pane
     void setActive(boolean active)
     {
         if (active == isVisible()) return;
+        news.stop();
         if (active) warning.begin();
         setManaged(active);
         setVisible(active);
@@ -155,6 +158,8 @@ final class SeaView extends Pane
         boolean hunting = automatic && hunt.draw(time, lighting, getWidth(), getHeight(), coast);
         flight.setVisible(!hunting);
         if (!hunting) jump.draw(time, getWidth(), getHeight(), coast);
+        SeaJump subject = hunting ? hunt.jump : jump;
+        if (!hunting || hunt.isVisible()) news.follow(subject.focus(), subject.airborne(), subject.scale());
         if (losses.isVisible())
         {
             Canvas monster = hunting ? hunt : flight;

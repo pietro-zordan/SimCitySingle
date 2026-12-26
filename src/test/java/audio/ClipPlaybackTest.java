@@ -14,6 +14,26 @@ class ClipPlaybackTest
     private final AudioTrack tick = new AudioTrack(new short[]{100, 200, 300}, 1, 44100);
 
     @Test
+    void rotorLoopsAndStopsWithoutOpeningAnAudioDevice()
+    {
+        var mixer = new ClipPlayback();
+        AudioTrack rotor = mixer.rotor();
+        assertFalse(rotor.isPlaying());
+        rotor.setVolume(0.19);
+        rotor.play();
+        float[] samples = new float[ClipPlayback.RATE * 5];
+        rotor.mix(samples);
+        assertTrue(rotor.isPlaying());
+        double peak = 0;
+        for (float sample : samples) peak = Math.max(peak, Math.abs(sample));
+        assertTrue(peak > 100 && peak < 6000);
+        rotor.stop();
+        float[] silence = new float[256];
+        rotor.mix(silence);
+        assertArrayEquals(new float[256], silence);
+    }
+
+    @Test
     void repeatedPlayDoesNotStackOrRestartTheSameSound()
     {
         tick.play();

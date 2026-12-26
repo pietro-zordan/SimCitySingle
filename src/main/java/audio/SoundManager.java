@@ -37,7 +37,7 @@ public class SoundManager
     private final AudioTrack blackoutSound;
     private final AudioTrack ufoPowerdownSound;
     private final AudioTrack ufoHowlSound;
-    private final AudioTrack workTruck, craneHoist, buildingLanding;
+    private final AudioTrack workTruck, buildingLanding;
     private final AudioTrack demolitionSound;
     private final AudioTrack placementSound;
     private final AudioTrack gridExpansionSound;
@@ -100,7 +100,6 @@ public class SoundManager
         ufoPowerdownSound = loadClip("ufo_powerdown.wav");
         ufoHowlSound = loadClip("ufo_howl.wav");
         workTruck = loadClip("site_truck.wav");
-        craneHoist = loadClip("site_hoist.wav");
         buildingLanding = loadClip("site_land.wav");
         demolitionSound = loadClip("demolition.wav");
         placementSound = loadClip("placement.wav");
@@ -213,11 +212,6 @@ public class SoundManager
         if (siteAudible()) workTruck.play(0.38, balance, 1);
     }
 
-    public void playCraneHoist(double balance)
-    {
-        if (siteAudible()) craneHoist.play(0.43, balance, 1);
-    }
-
     public void playBuildingLanding(double balance)
     {
         if (siteAudible()) buildingLanding.play(0.55, balance, 1);
@@ -226,7 +220,6 @@ public class SoundManager
     private void stopSite()
     {
         workTruck.stop();
-        craneHoist.stop();
         buildingLanding.stop();
     }
 
@@ -570,7 +563,7 @@ public class SoundManager
                 || missileShieldImpactSound.isPlaying() || energyCrisisSound.isPlaying()
                 || economicBoomSound.isPlaying() || hackerAttackSound.isPlaying()
                 || blackoutSound.isPlaying() || ufoPowerdownSound.isPlaying() || ufoHowlSound.isPlaying()
-                || workTruck.isPlaying() || craneHoist.isPlaying() || buildingLanding.isPlaying()
+                || workTruck.isPlaying() || buildingLanding.isPlaying()
                 || gridExpansionSound.isPlaying()
                 || achievementSound.isPlaying() || mailNotificationSound.isPlaying()
                 || parchmentSound.isPlaying() || saveGameSound.isPlaying();

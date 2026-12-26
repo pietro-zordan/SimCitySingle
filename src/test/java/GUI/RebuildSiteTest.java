@@ -102,10 +102,10 @@ class RebuildSiteTest
         game.updateOfOneTick();
         sync(0.3);
         site.playSounds(audio, 0.5, 619);
-        verify(audio, never()).playCraneHoist(anyDouble());
+        verifyNoMoreInteractions(audio);
         site.playSounds(audio, 0.65, 619);
         site.playSounds(audio, 0.69, 619);
-        verify(audio).playCraneHoist(anyDouble());
+        verifyNoMoreInteractions(audio);
         verify(audio, never()).playBuildingLanding(anyDouble());
         site.playSounds(audio, 2.45, 619);
         site.playSounds(audio, 2.5, 619);
@@ -114,5 +114,37 @@ class RebuildSiteTest
         sync(2.6);
         site.playSounds(audio, 5, 619);
         verifyNoMoreInteractions(audio);
+    }
+
+    @Test
+    void afterWaveLeavesTimeForTheCoastToClearEvenIfBothTicksArriveImmediately()
+    {
+        var audio = mock(SoundManager.class);
+        site.afterWave(0, true);
+        hitPort(true, true);
+        assertTrue(traffic.deliveries.isEmpty());
+        game.updateOfOneTick();
+        sync(0.1);
+        game.updateOfOneTick();
+        sync(0.3);
+        assertTrue(game.reconstructionLots().isEmpty());
+        assertTrue(site.active());
+        site.advance(1.2);
+        site.playSounds(audio, 1.2, 619);
+        verifyNoInteractions(audio);
+        assertTrue(traffic.deliveries.isEmpty());
+        site.advance(2);
+        site.playSounds(audio, 2.1, 619);
+        verify(audio).playWorkTruck(anyDouble());
+        site.advance(4.5);
+        site.playSounds(audio, 4.5, 619);
+        verifyNoMoreInteractions(audio);
+        site.playSounds(audio, 5.6, 619);
+        verify(audio).playBuildingLanding(anyDouble());
+        site.playSounds(audio, 5.9, 619);
+        verify(audio, times(2)).playBuildingLanding(anyDouble());
+        site.advance(6.6);
+        assertFalse(site.active());
+        assertTrue(traffic.deliveries.isEmpty());
     }
 }

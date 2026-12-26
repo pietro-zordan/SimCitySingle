@@ -725,6 +725,9 @@ public final class EventAnimationView
     private void clearTsunamiAnimation()
     {
         gridView.clearTsunami();
+        var day = gridView.getDayNight();
+        if (!controller.reconstructionLots().isEmpty())
+            day.getCityLife().site.afterWave(day.seconds(), day.wave().horizontal());
         tsunamiTransition = null;
         tsunamiAnimationRunning = false;
         tsunamiCurrentStep = -1;

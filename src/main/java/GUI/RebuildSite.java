@@ -18,6 +18,7 @@ final class RebuildSite
 {
     private static final double STEP = GridView.CELL_SIZE + 1;
     private static final double LIFT_SECONDS = 2.8;
+    private static final double SETUP_SECONDS = 2.2;
     private static final double TRIP_SECONDS = 2.55;
     private record Edge(Cell cell, Direction side) { }
     private record Lift(Cell cell, CellState building, double start) { }
@@ -30,6 +31,8 @@ final class RebuildSite
     private final List<Lift> lifts = new ArrayList<>();
     private final List<Truck> trucks = new ArrayList<>();
     private List<Cell> waiting = List.of();
+    private double setupStart = Double.NEGATIVE_INFINITY;
+    private boolean horizontal;
     private double nextDelivery;
     private double lastFrame = Double.NEGATIVE_INFINITY;
     private int destination;
@@ -48,8 +51,17 @@ final class RebuildSite
         trucks.clear();
         traffic.deliveries.clear();
         lastFrame = Double.NEGATIVE_INFINITY;
+        setupStart = Double.NEGATIVE_INFINITY;
         nextDelivery = 0;
         destination = 0;
+    }
+
+    // Solo dopo un'onda appena vista. Caricando un salvataggio il cantiere è già allestito.
+    void afterWave(double now, boolean horizontal)
+    {
+        this.horizontal = horizontal;
+        setupStart = now + 1.25;
+        nextDelivery = setupStart + 0.65;
     }
 
     // Confronta la vecchia testa della coda con la nuova griglia. Un semplice refresh non replica la posa.
@@ -69,8 +81,11 @@ final class RebuildSite
             if (!next.contains(lot) && !state.empty() && !state.onFire())
             {
                 cranes.remove(lot);
-                lifts.add(new Lift(lot, state, now));
-                dispatch(lot, now);
+                // Anche con più tick durante il montaggio, le pose restano in ordine.
+                double start = Math.max(now, setupStart + SETUP_SECONDS);
+                if (!lifts.isEmpty()) start = Math.max(start, lifts.get(lifts.size() - 1).start + 0.24);
+                lifts.add(new Lift(lot, state, start));
+                if (now >= setupStart + SETUP_SECONDS) dispatch(lot, now);
             }
         }
         waiting = next;
@@ -139,8 +154,11 @@ final class RebuildSite
             traffic.deliveries.removeAll(truck.road);
             return true;
         });
-        if (!waiting.isEmpty() && now >= nextDelivery)
-            dispatch(waiting.get(destination++ % waiting.size()), now);
+        if (now >= nextDelivery)
+        {
+            if (!waiting.isEmpty()) dispatch(waiting.get(destination++ % waiting.size()), now);
+            else if (now < lifts.get(0).start) dispatch(lifts.get(0).cell, now);
+        }
     }
 
     // Cerca un rettilineo che termini accanto ai lavori. Se manca, il dumper lavora sul lotto.
@@ -199,10 +217,17 @@ final class RebuildSite
         for (Lift lift : lifts)
         {
             double balance = (x(lift.cell) / width - 0.5) * 1.1;
-            if (due(lift.start + 0.32, now)) audio.playCraneHoist(balance);
             if (due(lift.start + 2.12, now)) audio.playBuildingLanding(balance);
         }
         lastFrame = now;
+    }
+
+    // La squadra procede da un'estremità all'altra lungo la costa colpita.
+    private double progress(Cell cell, double elapsed, double span)
+    {
+        if (elapsed >= SETUP_SECONDS) return 1;
+        double along = horizontal ? x(cell) : y(cell);
+        return Math.max(0, Math.min(1, (elapsed - along / span * 1.35) / 0.35));
     }
 
     void draw(GraphicsContext g, double now, double night)
@@ -211,25 +236,73 @@ final class RebuildSite
         double fade = 1;
         if (waiting.isEmpty())
             fade = Math.min(1, (LIFT_SECONDS - now + lifts.get(lifts.size() - 1).start) * 3);
-        g.setGlobalAlpha(fade * (1 - 0.32 * night));
-        for (Cell lot : waiting) RebuildArt.foundation(g, x(lot), y(lot));
+        double light = fade * (1 - 0.32 * night);
+        double elapsed = now - setupStart;
+        double span = horizontal ? g.getCanvas().getWidth() : g.getCanvas().getHeight();
+
+        // Un tick può aver già ripristinato l'edificio nel modello. Mantieni il terreno
+        // libero sullo schermo fino all'arrivo della squadra e alla posa della gru.
         for (Lift lift : lifts)
         {
-            if (now - lift.start < 2.12) RebuildArt.foundation(g, x(lift.cell), y(lift.cell));
+            if (now - lift.start >= 2.12) continue;
+            double level = progress(lift.cell, elapsed - 0.25, span);
+            if (level < 1)
+            {
+                g.setGlobalAlpha(1);
+                g.setFill(CityTiles.LAND);
+                g.fillRect(x(lift.cell) - 15, y(lift.cell) - 15, 30, 30);
+            }
+            if (level > 0)
+            {
+                g.setGlobalAlpha(light * level);
+                RebuildArt.foundation(g, x(lift.cell), y(lift.cell));
+            }
         }
-        for (Edge edge : fence) RebuildArt.fence(g, x(edge.cell), y(edge.cell), edge.side);
+        if (elapsed < 0)
+        {
+            g.restore();
+            return;
+        }
+        for (Cell lot : waiting)
+        {
+            double level = progress(lot, elapsed - 0.25, span);
+            if (level <= 0) continue;
+            g.setGlobalAlpha(light * level);
+            RebuildArt.foundation(g, x(lot), y(lot));
+        }
+        for (Edge edge : fence)
+        {
+            double level = progress(edge.cell, elapsed, span);
+            if (level <= 0) continue;
+            g.setGlobalAlpha(light * level);
+            RebuildArt.fence(g, x(edge.cell), y(edge.cell), edge.side);
+        }
+        g.setGlobalAlpha(light);
         for (Lift lift : lifts)
         {
-            double t = now - lift.start;
-            RebuildArt.place(g, x(lift.cell), y(lift.cell), t, lift.building, mastSide(lift.cell));
+            double age = now - lift.start;
+            if (age >= 0) RebuildArt.place(g, x(lift.cell), y(lift.cell), age, lift.building, mastSide(lift.cell));
+            else if (age > -0.5) raiseCrane(g, lift.cell, now, light, 1 + age * 2);
         }
         for (Cell lot : cranes)
         {
             if (awayFromLifts(lot))
-                RebuildArt.idle(g, x(lot), y(lot), now, mastSide(lot));
+                raiseCrane(g, lot, now, light, progress(lot, elapsed - 0.5, span));
         }
         g.setGlobalAlpha(fade);
         for (Truck truck : trucks) drive(g, truck, now - truck.start);
+        g.restore();
+    }
+
+    private void raiseCrane(GraphicsContext g, Cell cell, double now, double light, double level)
+    {
+        if (level <= 0) return;
+        g.save();
+        g.setGlobalAlpha(light * level);
+        double base = y(cell) + 10;
+        g.translate(0, base * (1 - level));
+        g.scale(1, level);
+        RebuildArt.idle(g, x(cell), y(cell), now, mastSide(cell));
         g.restore();
     }
 

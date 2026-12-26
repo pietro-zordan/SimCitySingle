@@ -54,9 +54,9 @@
 - `blackout.wav`: original synthesized power-collapse cue created for this
   project; 22.05 kHz mono PCM WAV. It plays once when a construction that was
   powered at the beginning of a tick is still present but loses power.
-- `site_truck.wav`, `site_hoist.wav` and `site_land.wav`: original OpenAI Sound
+- `site_truck.wav` and `site_land.wav`: original OpenAI Sound
   effects edited for the insurance site. The engine is mixed with gravel at
-  the tip of the dump bed. Winch and impact follow each crane lift. Mono PCM16
+  the tip of the dump bed. The impact marks the landing. Mono PCM16
   at 16 kHz.
 
 - `grid_expansion.wav`: original synthesized futuristic expansion cue created

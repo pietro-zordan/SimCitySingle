@@ -50,6 +50,7 @@ import model.Commercial;
 public final class GridView
 {
     static final int CELL_SIZE = 30; // pixel
+    static final double EARTHQUAKE_SECONDS = 5.0;
     private static final double CRISIS_OVERLAY_OPACITY = 0.16;
     private static final Paint MILITARY_CAMOUFLAGE = createMilitaryCamouflagePattern();
 
@@ -1272,7 +1273,8 @@ public final class GridView
         double attack = Math.min(1.0, progress / 0.06);
         double release = Math.min(1.0, (1.0 - progress) / 0.25);
         double amplitude = 4.8 * attack * release;
-        double phase = progress * Math.PI * 2 * 58;
+        // Mantiene dieci oscillazioni al secondo anche se cambia la durata della scossa.
+        double phase = progress * EARTHQUAKE_SECONDS * 10 * Math.PI * 2;
         double x = amplitude * (0.72 * Math.sin(phase) + 0.28 * Math.sin(phase * 1.73));
         double y = amplitude * 0.55 * Math.sin(phase * 1.29);
 

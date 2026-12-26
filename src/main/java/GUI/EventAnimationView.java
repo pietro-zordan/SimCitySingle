@@ -574,7 +574,7 @@ public final class EventAnimationView
             earthquakeTransition = new Transition()
             {
                 {
-                    setCycleDuration(Duration.seconds(5.8));
+                    setCycleDuration(Duration.seconds(GridView.EARTHQUAKE_SECONDS));
                     setInterpolator(Interpolator.LINEAR);
                 }
 

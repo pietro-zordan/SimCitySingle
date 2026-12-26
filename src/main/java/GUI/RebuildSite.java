@@ -16,6 +16,8 @@ import java.util.Set;
 // senza rileggere il controller mentre il thread della simulazione è occupato.
 final class RebuildSite
 {
+    // Rete temporaneamente nascosta. Le celle riservate servono ancora per orientare le gru.
+    private static final boolean SHOW_FENCE = false;
     private static final double STEP = GridView.CELL_SIZE + 1;
     private static final double LIFT_SECONDS = 2.8;
     private static final double SETUP_SECONDS = 2.2;
@@ -102,9 +104,12 @@ final class RebuildSite
             }
         }
         fence.clear();
-        for (Cell cell : area)
-            for (Direction side : Direction.values())
-                if (!area.contains(cell.next(side))) fence.add(new Edge(cell, side));
+        if (SHOW_FENCE)
+        {
+            for (Cell cell : area)
+                for (Direction side : Direction.values())
+                    if (!area.contains(cell.next(side))) fence.add(new Edge(cell, side));
+        }
 
         // Distribuisce le gru su tutta la fascia. A parità di spazio preferisce la seconda
         // fila, così il braccio ha spazio per muoversi lontano dal bordo della mappa.

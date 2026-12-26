@@ -65,4 +65,6 @@ public final class Port extends Construction
     {
         return row == 0 || column == 0 || row == rows - 1 || column == columns - 1;
     }
+
+    @Override public int getMaintenanceCost() { return 400; }
 }

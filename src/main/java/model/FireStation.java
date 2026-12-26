@@ -84,4 +84,6 @@ public final class FireStation extends Construction
         }
         return paths;
     }
+
+    @Override public int getMaintenanceCost() { return 150; }
 }

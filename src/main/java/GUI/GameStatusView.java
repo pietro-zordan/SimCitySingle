@@ -5,6 +5,7 @@ import controller.Controller;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -49,6 +50,7 @@ public final class GameStatusView
     // Configura lo stile grafico, i font e le proprieta di visibilita delle etichette di testo e del banner.
     private void configureLabels()
     {
+        budgetLabel.setTooltip(new Tooltip());
         budgetLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
         statsLabel.setStyle("-fx-font-size: 13px;");
         statsLabel.setMinHeight(Region.USE_PREF_SIZE);
@@ -74,6 +76,14 @@ public final class GameStatusView
     public void updateBudget()
     {
         budgetLabel.setText("Budget: " + controller.getBudget() + " €");
+
+        int admin = controller.getAdministrativeCost();
+        int total = controller.getMaintenance();
+        budgetLabel.getTooltip().setText("Bilancio ordinario per tick"
+                + "\nEntrate  " + controller.getEconomy() + " €"
+                + "\nManutenzione  " + (total - admin) + " €"
+                + "\nAmministrazione  " + admin + " €"
+                + "\nSaldo  " + (controller.getEconomy() - total) + " €");
 
         budgetLabel.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("crisis"),
                 controller.getActiveEventType() == EventType.ENERGY_CRISIS);

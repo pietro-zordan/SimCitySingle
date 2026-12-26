@@ -85,6 +85,7 @@ public class City
             totalEmployeeSlots += construction.getNumberOfEmployee();
         }
 
+        maintenance += administrativeCost(population);
         pollution = currentPolicy.modifyPollution(pollution);
         economy = currentPolicy.modifyEconomy(economy);
         happiness -= temporaryHappinessPenalty;
@@ -252,7 +253,18 @@ public class City
         recalculateStatistics();
     }
 
-    // Restituisce il costo complessivo di manutenzione della città.
+    // Somma in centesimi i soli abitanti di ogni scaglione e arrotonda una volta, in euro.
+    static int administrativeCost(int population)
+    {
+        int first = Math.min(1000, Math.max(0, population - 500));
+        int second = Math.min(1500, Math.max(0, population - 1500));
+        int last = Math.max(0, population - 3000);
+        return (int) ((25L * first + 50L * second + 80L * last + 50) / 100);
+    }
+
+    public int getAdministrativeCost() { return administrativeCost(population); }
+
+    // Costi ordinari complessivi, inclusi quelli amministrativi.
     public int getMaintenance()
     {
         return maintenance;

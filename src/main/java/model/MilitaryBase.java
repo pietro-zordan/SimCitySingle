@@ -53,4 +53,5 @@ public class MilitaryBase extends Construction implements DefenceSystem{
         lastRemovalTick = tick;
     }
 
+    @Override public int getMaintenanceCost() { return 300; }
 }

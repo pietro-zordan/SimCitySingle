@@ -692,6 +692,9 @@ public final class Controller
         return city.getGlobalEconomy();
     }
 
+    public int getAdministrativeCost() { return city.getAdministrativeCost(); }
+    public int getMaintenance() { return city.getMaintenance(); }
+
     // Restituisce la felicità totale della città.
     public int getHappiness()
     {

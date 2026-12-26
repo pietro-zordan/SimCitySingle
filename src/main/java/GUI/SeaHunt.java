@@ -10,7 +10,7 @@ import javafx.scene.canvas.Canvas;
 final class SeaHunt extends Canvas
 {
     static final double BITE = 1.15;
-    final SeaJump jump;
+    private final SeaJump jump;
     private final IntConsumer onLoss;
     private int cycle = -1;
     private HarborView.Ship ship;

@@ -24,13 +24,4 @@ class NewsHelicopterTest
                 assertFalse(NewsHelicopter.selected(event, random));
         assertFalse(NewsHelicopter.selected(null, random));
     }
-
-    @Test
-    void dodgeDependsOnVisibleSizeAndOnlyAppliesDuringJump()
-    {
-        assertFalse(NewsHelicopter.tooClose(25, 1, 1, false));
-        assertTrue(NewsHelicopter.tooClose(105, 1, 1, true));
-        assertFalse(NewsHelicopter.tooClose(105, 0.5, 0.5, true));
-        assertFalse(NewsHelicopter.tooClose(190, 1, 1, true));
-    }
 }

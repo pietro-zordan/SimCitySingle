@@ -19,10 +19,7 @@ final class NewsHelicopter extends Canvas
     private EventType story;
     private Point2D location;
     private boolean vertical;
-    private boolean sea;
-    private boolean airborne;
-    private double monsterScale;
-    private double x, y, elapsed, dodge, escapeX, escapeY;
+    private double x, y, elapsed;
     private int facing;
     private long lastFrame;
 
@@ -86,21 +83,10 @@ final class NewsHelicopter extends Canvas
         if (location != null && !isVisible()) launch();
     }
 
-    void follow(Point2D center, boolean jumping, double scale)
-    {
-        if (center == null) return;
-        sea = true;
-        location = center;
-        airborne = jumping;
-        monsterScale = scale;
-        if (!isVisible()) launch();
-    }
-
     private void launch()
     {
         elapsed = 0;
         lastFrame = 0;
-        dodge = 0;
         setOpacity(0);
         setVisible(true);
         timer.start();
@@ -112,14 +98,7 @@ final class NewsHelicopter extends Canvas
         setVisible(false);
         location = null;
         story = null;
-        sea = false;
-        airborne = false;
         sound.setNewsRotor(0);
-    }
-
-    static boolean tooClose(double distance, double size, double monsterScale, boolean airborne)
-    {
-        return airborne && distance < 45 * size + 96 * monsterScale;
     }
 
     void fly(double dt)
@@ -130,39 +109,27 @@ final class NewsHelicopter extends Canvas
         double size = Math.min(1.15, Math.min(width / 1280, height / 790));
         double duration = story == EventType.EARTHQUAKE ? GridView.EARTHQUAKE_SECONDS : 8;
         elapsed += dt;
-        if (!sea && elapsed >= duration)
+        if (elapsed >= duration)
         {
             stop();
             return;
         }
         double focusX, focusY, goalX, goalY;
-        if (sea)
+        var grid = viewport.fullIsland(getParent());
+        focusX = grid.getMinX() + location.getX() * grid.getWidth();
+        focusY = grid.getMinY() + location.getY() * grid.getHeight();
+        if (story == EventType.EARTHQUAKE)
         {
-            var point = getParent().sceneToLocal(location);
-            focusX = point.getX();
-            focusY = point.getY();
-            double side = focusX < width / 2 ? 1 : -1;
-            goalX = focusX + side * size * (116 + 38 * Math.sin(elapsed * 1.8));
-            goalY = focusY - size * (78 + 38 * Math.cos(elapsed * 1.8));
+            double scan = 0.43 * Math.cos(Math.PI * elapsed / duration);
+            if (vertical) focusY -= grid.getHeight() * scan;
+            else focusX -= grid.getWidth() * scan;
+            goalX = focusX + (vertical ? 65 : 0) * size;
+            goalY = focusY - (vertical ? 0 : 68) * size;
         }
         else
         {
-            var grid = viewport.fullIsland(getParent());
-            focusX = grid.getMinX() + location.getX() * grid.getWidth();
-            focusY = grid.getMinY() + location.getY() * grid.getHeight();
-            if (story == EventType.EARTHQUAKE)
-            {
-                double scan = 0.43 * Math.cos(Math.PI * elapsed / duration);
-                if (vertical) focusY -= grid.getHeight() * scan;
-                else focusX -= grid.getWidth() * scan;
-                goalX = focusX + (vertical ? 65 : 0) * size;
-                goalY = focusY - (vertical ? 0 : 68) * size;
-            }
-            else
-            {
-                goalX = focusX + 108 * size * Math.cos(1.6 * elapsed);
-                goalY = focusY - 38 * size + 56 * size * Math.sin(1.6 * elapsed);
-            }
+            goalX = focusX + 108 * size * Math.cos(1.6 * elapsed);
+            goalY = focusY - 38 * size + 56 * size * Math.sin(1.6 * elapsed);
         }
         double margin = 57 * size;
         goalX = Math.max(margin, Math.min(width - margin, goalX));
@@ -174,36 +141,21 @@ final class NewsHelicopter extends Canvas
             y = goalY;
         }
 
-        // Una sola cabrata per passaggio ravvicinato, con rientro graduale in traiettoria.
-        dodge = Math.max(0, dodge - dt);
-        if (sea && dodge == 0 && tooClose(Math.hypot(x - focusX, y - focusY), size, monsterScale, airborne))
-        {
-            dodge = 1.55;
-            escapeX = x < margin * 4 ? 1 : x > width - margin * 4 ? -1 : Math.copySign(1, x - focusX);
-            escapeY = y < margin * 3 ? 1 : -1;
-        }
-        double bank = 0;
-        if (dodge > 1.14)
-        {
-            bank = Math.sin((1.55 - dodge) * Math.PI / 0.41);
-            goalX = x + escapeX * 180 * size;
-            goalY = y + escapeY * 145 * size;
-        }
-        double fade = sea ? 1 : Math.min(1, (duration - elapsed) / 0.9);
+        double fade = Math.min(1, (duration - elapsed) / 0.9);
         if (fade < 1)
         {
             goalX = x < width / 2 ? -margin : width + margin;
             goalY = Math.max(margin, y - 90 * size);
         }
         double dx = goalX - x, dy = goalY - y;
-        double speed = size * (sea ? 740 : 590);
-        double move = Math.min(1 - Math.exp(-(4 + 8 * bank) * dt), speed * dt / Math.max(1, Math.hypot(dx, dy)));
+        double speed = size * 590;
+        double move = Math.min(1 - Math.exp(-4 * dt), speed * dt / Math.max(1, Math.hypot(dx, dy)));
         x = Math.max(-margin, Math.min(width + margin, x + dx * move));
         y = Math.max(margin, Math.min(height - margin, y + dy * move));
         if (Math.abs(dx) > 62 * size) facing = dx > 0 ? 1 : -1;
         else if (Math.abs(dx) < 28 * size && Math.abs(focusX - x) > 45 * size)
             facing = focusX > x ? 1 : -1;
-        double pitch = Math.max(-10, Math.min(10, dy * 0.08)) + bank * escapeY * 27;
+        double pitch = Math.max(-10, Math.min(10, dy * 0.08));
         double alpha = Math.min(fade, Math.min(1, elapsed * 3));
         setOpacity(alpha);
         setScaleX(size);

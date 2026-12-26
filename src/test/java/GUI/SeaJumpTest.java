@@ -2,6 +2,7 @@ package GUI;
 
 import audio.SoundManager;
 import javafx.geometry.BoundingBox;
+import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
 import org.junit.jupiter.api.Test;
 
@@ -76,5 +77,29 @@ class SeaJumpTest
         jump.draw(1.3, 700, 450, new BoundingBox(210.5, 72, 279, 279));
         assertEquals(width / 2, layer.getWidth(), 1);
         assertEquals(height / 2, layer.getHeight(), 1);
+    }
+
+    @Test
+    void firstSplashStartsOnTheRipplesAndTravelsAwayFromTheCity()
+    {
+        var coast = new BoundingBox(456, 144, 565, 565);
+        var layer = new Canvas();
+        var jump = new SeaJump(layer.getGraphicsContext2D(), mock(SoundManager.class));
+        for (var origin : new Point2D[]{new Point2D(370, 400), new Point2D(1090, 530),
+                new Point2D(580, 105), new Point2D(900, 85)})
+        {
+            jump.reset();
+            jump.opening(0.55, 1400, 900, coast, origin);
+            boolean above = origin.getY() < coast.getMinY();
+            double travel = above ? 420 : 238;
+            double rise = above ? 112 : 175;
+            double scale = layer.getWidth() / (travel + 300);
+            double center = layer.getLayoutX() + layer.getWidth() / 2;
+            double direction = origin.getX() < 700 ? -1 : 1;
+            if (above) direction = -direction;
+            // Le dimensioni del Canvas sono arrotondate al pixel superiore.
+            assertEquals(origin.getX(), center - direction * 0.37 * travel * scale, 1);
+            assertEquals(origin.getY(), layer.getLayoutY() + (rise + 138) * scale, 1.5);
+        }
     }
 }

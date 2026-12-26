@@ -1,6 +1,7 @@
 package GUI;
 
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.Pane;
@@ -17,8 +18,12 @@ final class SeaWarning extends Canvas
     private static final Color FOAM = Color.web("#f5ffff");
     private final Pane left;
     private final Pane right;
+    private static final double CENTER_X = 100;
+    private static final double WATERLINE = 66;
     private double position;
     private double depth;
+    private Bounds lastViewport;
+    private Point2D lastOrigin;
 
     SeaWarning(Pane left, Pane right)
     {
@@ -33,6 +38,7 @@ final class SeaWarning extends Canvas
     void begin()
     {
         var random = ThreadLocalRandom.current();
+        lastViewport = null;
         position = random.nextDouble();
         depth = random.nextDouble();
         getGraphicsContext2D().clearRect(0, 0, getWidth(), getHeight());
@@ -57,13 +63,18 @@ final class SeaWarning extends Canvas
             width = gap;
             height = coast.getHeight();
         }
+        else
+        {
+            // Lascia spazio al salto sopra il punto di emersione.
+            depth = 0.65 + 0.35 * depth;
+        }
         double scale = Math.max(0, Math.min(1, Math.min(width / 220, height / 116)));
         double w = 200 * scale;
         double h = 104 * scale;
         return new Rectangle2D(x + (width - w) * position, y + (height - h) * depth, w, h);
     }
 
-    void draw(double time, Bounds coast)
+    private void place(Bounds coast)
     {
         var parent = getParent();
         double min = parent.sceneToLocal(left.localToScene(left.getLayoutBounds())).getMaxX();
@@ -74,11 +85,25 @@ final class SeaWarning extends Canvas
         setScaleY(scale);
         relocate(area.getMinX() + (area.getWidth() - getWidth()) / 2,
                 area.getMinY() + (area.getHeight() - getHeight()) / 2);
+        lastViewport = parent.getLayoutBounds();
+        lastOrigin = localToScene(CENTER_X, WATERLINE);
+    }
 
+    // Le bolle e il mostro appartengono a due livelli diversi della scena.
+    Point2D origin(Bounds coast)
+    {
+        // Nascondere i pannelli non deve cambiare il punto già mostrato al giocatore.
+        if (!getParent().getLayoutBounds().equals(lastViewport)) place(coast);
+        return lastOrigin;
+    }
+
+    void draw(double time, Bounds coast)
+    {
+        place(coast);
         var g = getGraphicsContext2D();
         g.clearRect(0, 0, getWidth(), getHeight());
         g.save();
-        g.translate(100, 66);
+        g.translate(CENTER_X, WATERLINE);
         double progress = time / DURATION;
         double opacity = Math.min(1, Math.min(time * 6, (DURATION - time) * 6));
         double radius = 24 + 46 * progress;

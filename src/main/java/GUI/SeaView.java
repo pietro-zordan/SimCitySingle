@@ -4,6 +4,7 @@ import audio.SoundManager;
 import javafx.animation.AnimationTimer;
 import javafx.beans.binding.BooleanBinding;
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
@@ -18,7 +19,6 @@ final class SeaView extends Pane
     private boolean automatic;
     private final SeaHunt hunt;
     private final SeaWarning warning;
-    private final NewsHelicopter news;
     private int eaten;
     private int missedRevenue;
     private final Label losses = new Label();
@@ -51,9 +51,8 @@ final class SeaView extends Pane
         }
     };
 
-    SeaView(DayNightView lighting, MapViewport viewport, SoundManager soundManager, Pane left, Pane right, NewsHelicopter news)
+    SeaView(DayNightView lighting, MapViewport viewport, SoundManager soundManager, Pane left, Pane right)
     {
-        this.news = news;
         this.lighting = lighting;
         this.viewport = viewport;
         this.soundManager = soundManager;
@@ -100,7 +99,6 @@ final class SeaView extends Pane
     void setActive(boolean active)
     {
         if (active == isVisible()) return;
-        news.stop();
         if (active) warning.begin();
         setManaged(active);
         setVisible(active);
@@ -153,13 +151,18 @@ final class SeaView extends Pane
             lighting.setAtSea(true);
             soundManager.startSea(automatic);
         }
-        // La caccia e i tre salti partono solo dopo il preavviso.
+        // La prima emersione avviene sempre nel punto annunciato, anche con una nave di passaggio.
         time -= SeaWarning.DURATION;
-        boolean hunting = automatic && hunt.draw(time, lighting, getWidth(), getHeight(), coast);
+        boolean opening = time < SeaJump.INTERVAL;
+        boolean hunting = !opening && automatic && hunt.draw(time, lighting, getWidth(), getHeight(), coast);
         flight.setVisible(!hunting);
-        if (!hunting) jump.draw(time, getWidth(), getHeight(), coast);
-        SeaJump subject = hunting ? hunt.jump : jump;
-        if (!hunting || hunt.isVisible()) news.follow(subject.focus(), subject.airborne(), subject.scale());
+        if (opening)
+        {
+            var water = flight.getParent();
+            Point2D origin = water.sceneToLocal(warning.origin(coast));
+            jump.opening(time, getWidth(), getHeight(), water.sceneToLocal(localToScene(coast)), origin);
+        }
+        else if (!hunting) jump.draw(time, getWidth(), getHeight(), coast);
         if (losses.isVisible())
         {
             Canvas monster = hunting ? hunt : flight;

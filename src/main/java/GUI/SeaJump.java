@@ -12,6 +12,7 @@ import java.util.Random;
 final class SeaJump
 {
     static final double INTERVAL = 3.35;
+    private static final double TAKEOFF_FRACTION = 0.37;
     private static final double TAKEOFF_TIME = 0.55;
     private static final int ROLL_INTERVAL = 15;
     private static final Color FOAM = Color.web("#f5ffff");
@@ -22,23 +23,6 @@ final class SeaJump
     private final SeaMonster monster;
     private final SoundManager soundManager;
     private double lastTime;
-    private Point2D focus;
-    private boolean airborne;
-    private double scale;
-
-    Point2D focus() { return focus; }
-    boolean airborne() { return airborne; }
-    double scale() { return scale; }
-
-    // La troupe segue la stessa parabola del disegno, compresa la riflessione del morso.
-    private void track(double x, double y, boolean visible)
-    {
-        var transform = g.getTransform();
-        focus = g.getCanvas().localToScene(transform.transform(x, y));
-        airborne = visible;
-        scale = Math.abs(transform.getMxx() * g.getCanvas().getScaleX());
-    }
-
     private int cycle = -1;
     private int side;
     private double position;
@@ -146,7 +130,39 @@ final class SeaJump
             rise = 112 * heightFactor;
         }
 
-        // Il volo e gli spruzzi usano un rettangolo locale, senza cancellare tutto il mare.
+        render(seconds - cycle * INTERVAL, x, y, size, travel, rise);
+    }
+
+    // La traiettoria parte dal centro dei cerchi e si allontana dall'isola.
+    // Il punto di uscita è arretrato rispetto al centro della parabola.
+    void opening(double seconds, double width, double height, Bounds coast, Point2D origin)
+    {
+        cycle = 0;
+        double x = origin.getX();
+        double y = origin.getY();
+        boolean above = y < coast.getMinY();
+        if (above)
+        {
+            side = 0;
+            direction = x < width / 2 ? 1 : -1;
+        }
+        else
+        {
+            side = x < coast.getMinX() ? 2 : 3;
+            direction = side == 2 ? -1 : 1;
+        }
+        double travel = above ? 420 : 238;
+        double rise = above ? 112 : 175;
+        double space = direction == 1 ? width - x : x;
+        double size = Math.min(space / (travel * (0.5 + TAKEOFF_FRACTION) + 115), y / (rise + 98));
+        size = Math.max(0, Math.min(size, height / 435));
+        double center = x + direction * TAKEOFF_FRACTION * travel * size;
+        render(seconds, center, y, size, travel, rise);
+    }
+
+    // Il volo e gli spruzzi usano un rettangolo locale, senza cancellare tutto il mare.
+    private void render(double time, double x, double y, double size, double travel, double rise)
+    {
         double half = Math.ceil((travel / 2 + 150) * size);
         double top = Math.ceil((rise + 138) * size);
         var layer = g.getCanvas();
@@ -157,7 +173,7 @@ final class SeaJump
         g.save();
         g.translate(half, top);
         g.scale(direction * size, size);
-        animate(seconds - cycle * INTERVAL, travel, rise);
+        animate(time, travel, rise);
         g.restore();
     }
 
@@ -169,12 +185,11 @@ final class SeaJump
         double phase = (time - 0.46) / duration;
         double x = (phase - 0.5) * travel;
         double y = 132 - 4 * (rise + 132) * phase * (1 - phase);
-        double takeoff = -0.37 * travel;
+        double takeoff = -TAKEOFF_FRACTION * travel;
         double landing = 0.35 * travel + 16;
         double contact = 0.5 + 0.5 * Math.sqrt((rise - 81) / (rise + 132));
         double impactTime = 0.46 + duration * contact;
 
-        track(Math.max(takeoff, Math.min(landing, x)), Math.min(0, y), phase > 0 && phase < 1 && y < 55);
         shadow(x, y, rise, phase);
         if (time < 0.94)
         {
@@ -225,7 +240,6 @@ final class SeaJump
         g.translate(270, 150);
         double x = -65 + 148 * (phase - 0.5);
         double y = 138 - 148 * 4 * phase * (1 - phase);
-        track(Math.max(-104, Math.min(-16, x)), Math.min(21, y), y < 66);
         if (time < 0.9) bubbles(-78, time);
         if (phase > 0 && phase < 1)
         {

@@ -760,7 +760,11 @@ public final class GameView implements GameObserver
         news = new NewsHelicopter(mapViewport, soundManager);
         // Sopra la città, sotto notifiche e finestre di dialogo.
         rootWithToast.getChildren().add(rootWithToast.getChildren().indexOf(toast), news);
-        sea = new SeaView(dayNight, mapViewport, soundManager, leftPanel, rightPanel, news);
+        sea = new SeaView(dayNight, mapViewport, soundManager, leftPanel, rightPanel);
+        sea.visibleProperty().addListener((observable, previous, active) ->
+        {
+            if (active) news.stop();
+        });
         // Il pannello resta disabilitato anche se termina il cooldown del tick che ha avviato l'incontro.
         rightPanel.disableProperty().bind(sea.visibleProperty());
         // I pannelli restano nel layout anche quando sono nascosti. La mappa non si sposta.

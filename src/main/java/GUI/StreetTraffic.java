@@ -418,6 +418,30 @@ final class StreetTraffic
         return theirs < remaining || theirs == remaining && other.id < v.id;
     }
 
+    // La coda dietro la volante non è un ingorgo. Sospende il timeout anche per chi attende dietro un altro mezzo.
+    private boolean waitingForPolice(Vehicle vehicle)
+    {
+        if (chase == null) return false;
+        Cell next = vehicle.lane.target;
+        // Limite al numero di mezzi per non seguire all'infinito una coda circolare.
+        for (int i = 0; i < vehicles.size(); i++)
+        {
+            if (chase.uses(next)) return true;
+            Vehicle ahead = null;
+            for (Vehicle other : vehicles)
+            {
+                if (other.waiting > 0 && other.lane.cell.equals(next))
+                {
+                    ahead = other;
+                    break;
+                }
+            }
+            if (ahead == null) return false;
+            next = ahead.lane.target;
+        }
+        return false;
+    }
+
     // Il Canvas taglia gradualmente fari, carrozzeria e riflessi al confine della città.
     private void move(Vehicle v, double dt, double pace)
     {
@@ -452,7 +476,8 @@ final class StreetTraffic
         if (blocked(v, next))
         {
             v.speed = 0;
-            v.waiting += dt;
+            if (waitingForPolice(v)) v.waiting = Math.max(v.waiting, dt);
+            else v.waiting += dt;
             return;
         }
         v.waiting = 0;

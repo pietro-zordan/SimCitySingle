@@ -22,6 +22,8 @@ final class PoliceChase
     static final int MIN_ROADS = 7;
     private static final int MAX_ROADS = 15;
     private static final double DELAY = 0.72;
+    private static final double BRAKING = 0.48;
+    private static final double CAPTURE_CHANCE = 0.60;
     private static final Color RUBBER = Color.web("#132333");
     private record Skid(Point2D center, Point2D side, double time) { }
 
@@ -31,6 +33,7 @@ final class PoliceChase
     private final Set<Cell> reserved = new HashSet<>();
     private final ArrayDeque<Skid> tracks = new ArrayDeque<>();
     private final double duration;
+    private final boolean capture;
     private double elapsed;
     private int released;
 
@@ -65,12 +68,13 @@ final class PoliceChase
             lanes.add(new Lane(cell, in, in, step, false));
             best = lanes;
         }
-        return best.isEmpty() ? null : new PoliceChase(best);
+        return best.isEmpty() ? null : new PoliceChase(best, random.nextDouble() < CAPTURE_CHANCE);
     }
 
-    private PoliceChase(List<Lane> path)
+    private PoliceChase(List<Lane> path, boolean capture)
     {
         this.path = path;
+        this.capture = capture;
         for (Lane lane : path) reserved.add(lane.cell);
         driver = new Vehicle(1, path.get(0), Kind.SPORT);
         patrol = new Vehicle(3, path.get(0), Kind.POLICE);
@@ -84,20 +88,28 @@ final class PoliceChase
     {
         if (dt <= 0) return true;
         elapsed += dt;
-        double fade = Math.min(1, (duration + 0.65 - elapsed) / 0.45);
-        if (fade <= 0)
+        double afterStop = elapsed - duration - DELAY;
+        double end = capture ? ArrestScene.DURATION : 0;
+        if (afterStop >= end)
         {
             patrol.pursuing = false;
+            driver.opacity = patrol.opacity = 0;
+            reserved.clear();
             return false;
         }
         double lead = Math.min(duration, elapsed);
-        double behind = Math.max(0, Math.min(elapsed - DELAY, duration - 0.44));
+        double behind = Math.max(0, Math.min(elapsed - DELAY, duration));
         place(driver, lead);
         place(patrol, behind);
+
+        // Se scappa, la sportiva svanisce in velocità prima che la volante raggiunga l'ultima cella.
+        double fade = Math.min(1, (end - afterStop) / 0.45);
         driver.opacity = Math.min(fade, elapsed / 0.18);
+        if (!capture) driver.opacity = Math.min(driver.opacity, Math.max(0, (duration - elapsed) / 0.32));
         patrol.opacity = Math.min(fade, behind / 0.16);
-        patrol.pursuing = patrol.opacity > 0;
-        int clear = (int) (progress(behind) - 0.5);
+        patrol.pursuing = patrol.opacity > 0 && afterStop < 0;
+        // Sul posto servono le ultime due caselle per entrambe le auto e gli agenti.
+        int clear = Math.min(path.size() - 2, (int) (progress(behind) - 0.5));
         while (released < clear) reserved.remove(path.get(released++).cell);
         while (!tracks.isEmpty() && elapsed - tracks.getFirst().time > 0.52) tracks.removeFirst();
         return true;
@@ -112,11 +124,22 @@ final class PoliceChase
     private void place(Vehicle vehicle, double t)
     {
         double distance = progress(t);
+        double brake = 0;
+        if (capture && t > duration - BRAKING)
+        {
+            // Le due auto frenano in successione e si allineano sul rettilineo finale.
+            double u = 1 - (duration - t) / BRAKING;
+            brake = u + u * u * (1 - u);
+            double start = progress(duration - BRAKING);
+            double stop = path.size() - 1 + (vehicle == driver ? 0.66 : 0);
+            distance = start + (stop - start) * brake;
+        }
         int index = (int) distance;
         Lane lane = path.get(index);
         vehicle.lane = lane;
         vehicle.progress = distance - index;
         vehicle.position = lane.point(vehicle.progress);
+        if (brake > 0) vehicle.position = vehicle.position.subtract(lane.out.right.multiply(2.5 * brake));
         if (vehicle != driver) return;
 
         Point2D forward = lane.tangent(vehicle.progress).normalize();
@@ -157,7 +180,10 @@ final class PoliceChase
             previous = mark;
         }
         g.restore();
-        StreetSprites.draw(g, driver, seconds, lights, wet);
-        if (patrol.pursuing) StreetSprites.draw(g, patrol, seconds, lights, wet);
+        if (driver.opacity > 0) StreetSprites.draw(g, driver, seconds, lights, wet);
+        if (patrol.opacity > 0) StreetSprites.draw(g, patrol, seconds, lights, wet);
+        double afterStop = elapsed - duration - DELAY;
+        if (capture && afterStop >= 0)
+            ArrestScene.draw(g, patrol, driver, afterStop);
     }
 }

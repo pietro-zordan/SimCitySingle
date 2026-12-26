@@ -26,14 +26,14 @@ class PoliceChaseTest
         var visited = new ArrayList<Cell>();
         boolean skid = false;
         boolean chasedAroundCorner = false;
-        for (int frame = 0; frame < 200 && chase.advance(0.05); frame++)
+        for (int frame = 0; frame < 250 && chase.advance(0.05); frame++)
         {
             var driver = chase.driver;
             var patrol = chase.patrol;
             assertTrue(road.contains(driver.lane.cell));
             visited.add(driver.lane.cell);
             if (Math.abs(driver.skidAngle) > 10) skid = true;
-            if (patrol.pursuing)
+            if (patrol.pursuing && driver.opacity > 0)
             {
                 assertTrue(visited.contains(patrol.lane.cell));
                 assertTrue(patrol.position.distance(driver.position) > 16);
@@ -43,6 +43,51 @@ class PoliceChaseTest
         assertTrue(skid);
         assertTrue(chasedAroundCorner);
         assertFalse(chase.advance(1));
+    }
+
+    @Test
+    void captureStopsTheSirenWhileBothCarsStayParkedAndEscapeDoesNot()
+    {
+        var road = new ArrayList<Cell>();
+        for (int x = 1; x <= 16; x++) road.add(new Cell(2, x));
+        int arrests = 0, escapes = 0;
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var chase = PoliceChase.find(road, List.of(), 31, new Random(seed));
+            assertNotNull(chase);
+            chase.advance(1);
+            assertTrue(chase.patrol.pursuing);
+            boolean escaped = false;
+            for (int i = 0; i < 130 && chase.patrol.pursuing; i++)
+            {
+                if (chase.driver.opacity == 0) escaped = true;
+                if (!chase.advance(0.05)) break;
+            }
+            if (escaped)
+            {
+                escapes++;
+                assertEquals(0, chase.patrol.opacity);
+            }
+            else
+            {
+                arrests++;
+                var patrol = chase.patrol.position;
+                var driver = chase.driver.position;
+                assertTrue(patrol.distance(driver) > 18);
+                assertTrue(chase.advance(4.5));
+                assertFalse(chase.patrol.pursuing);
+                assertEquals(1, chase.patrol.opacity);
+                assertEquals(1, chase.driver.opacity);
+                assertEquals(driver, chase.driver.position);
+                assertEquals(patrol, chase.patrol.position);
+                assertTrue(chase.uses(chase.patrol.lane.cell));
+                assertTrue(chase.uses(chase.patrol.lane.cell.next(chase.patrol.lane.out.opposite())));
+            }
+            assertFalse(chase.advance(2));
+            assertFalse(chase.patrol.pursuing);
+            assertFalse(road.stream().anyMatch(chase::uses));
+        }
+        assertTrue(arrests > 0 && escapes > 0);
     }
 
     private StreetTraffic city()
@@ -64,7 +109,7 @@ class PoliceChaseTest
     void pursuitEndsBetweenTicksAndDoesNotRepeatImmediately()
     {
         var traffic = city();
-        for (int i = 0; i < 100; i++) traffic.advance(0.1, 90 + i / 10.0, 3250, 0, 0);
+        for (int i = 0; i < 130; i++) traffic.advance(0.1, 90 + i / 10.0, 3250, 0, 0);
         assertNull(traffic.chase());
     }
 

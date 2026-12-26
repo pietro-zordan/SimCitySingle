@@ -239,7 +239,7 @@ public final class GridView
         return cellAt(event.getSceneX(), event.getSceneY());
     }
 
-    // Durante la pioggia resta visibile il lampo senza accendere un nuovo incendio.
+    // La scorciatoia genera il lampo solo se il modello accetta il bersaglio, anche sotto la pioggia.
     Point2D igniteRandomVisibleBuilding(Bounds sceneBounds)
     {
         Bounds area = buildingsCanvas.sceneToLocal(sceneBounds);
@@ -260,7 +260,7 @@ public final class GridView
         if (targets.isEmpty()) return null;
         int index = java.util.concurrent.ThreadLocalRandom.current().nextInt(targets.size());
         CellPosition hit = targets.get(index);
-        if (!dayNight.raining.get() && !controller.igniteFromLightning(hit.row(), hit.column())) return null;
+        if (!controller.igniteFromLightning(hit.row(), hit.column())) return null;
         return getCellCenterInScene(hit.row(), hit.column());
     }
 

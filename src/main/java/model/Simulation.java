@@ -815,7 +815,7 @@ public class Simulation{
                 && tick >= UFO_QUIET_START_TICK && tick <= UFO_QUIET_END_TICK;
     }
 
-    // La pioggia impedisce nuovi inneschi. Per ora fiamme e braci già presenti restano attive.
+    // La pioggia esclude solo il sorteggio degli incendi spontanei. Non spegne le fiamme né blocca i fulmini.
     public void setRaining(boolean raining)
     {
         this.raining = raining;
@@ -824,7 +824,7 @@ public class Simulation{
     // Il fulmine non consuma un turno e non sostituisce un altro evento.
     public boolean igniteFromLightning(int row, int column)
     {
-        if (raining || isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)
+        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)
                 || !grid.isInside(row, column)) return false;
         Fire fire = new Fire(city, grid);
         if (!fire.igniteBuilding(grid.getCell(row, column))) return false;

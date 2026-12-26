@@ -175,6 +175,32 @@ class FireStationTest
     }
 
     @Test
+    void lightningCanStartAFireInTheRainOnlyOnEligibleCells()
+    {
+        Grid grid = street();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        grid.restoreConstruction(new Park(), 2, 3);
+        var plant = new NuclearPlant();
+        plant.setFireProtected(true);
+        grid.restoreConstruction(plant, 2, 4);
+        grid.restoreConstruction(new Residential(), 4, 6);
+        var game = new Controller(grid, new StandardPolicy(), 5000, 120, 0);
+        game.setRaining(true);
+        assertFalse(game.igniteFromLightning(3, 2)); // strada
+        assertFalse(game.igniteFromLightning(2, 3)); // parco
+        assertFalse(game.igniteFromLightning(2, 4)); // centrale protetta
+        assertFalse(game.igniteFromLightning(8, 8)); // cella vuota
+        assertTrue(game.igniteFromLightning(4, 6));
+        game.setRaining(false);
+        game.setRaining(true);
+        assertTrue(game.getCellState(4, 6).onFire());
+        assertEquals(1, game.fireRoutes().size());
+        assertEquals(120, game.getCurrentTick());
+        assertTrue(game.extinguish(4, 6));
+        assertFalse(game.hasFlames());
+    }
+
+    @Test
     void lightningRespectsProtectionAndSavedInterventions()
     {
         var grid = street();

@@ -1,5 +1,6 @@
 package model;
 
+import Events.Tsunami;
 import org.junit.jupiter.api.Test;
 import policies.StandardPolicy;
 
@@ -9,6 +10,37 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class InsuranceManagerTest
 {
+    @Test
+    void portsAreInsuredOnceAndRebuiltOnTheSameCoast()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new Bank(), 10, 10);
+        City city = new City(grid, new StandardPolicy(), 10000);
+        InsuranceManager insurance = new InsuranceManager(city, grid);
+        // Un porto per lato, quindi l'onda ne raggiunge sempre esattamente uno.
+        grid.restoreConstruction(new Port(), 0, 10);
+        assertEquals(1663, insurance.getTsunamiInsuranceCost()); // 1750 meno il 5%, arrotondato
+        grid.restoreConstruction(new Port(), 19, 10);
+        grid.restoreConstruction(new Port(), 10, 0);
+        grid.restoreConstruction(new Port(), 10, 19);
+        assertEquals(4, insurance.getTsunamiInsuranceBuildingCount());
+        assertTrue(insurance.buyTsunamiInsurance());
+        assertEquals(10000 - 6650, city.getBudget());
+        assertFalse(insurance.buyTsunamiInsurance());
+
+        Tsunami wave = new Tsunami(city, grid);
+        wave.start();
+        assertEquals(1, wave.getDestroyedBuildings().size());
+        var damage = wave.getDestroyedBuildings().get(0);
+        insurance.registerTsunamiDamage(wave.getDestroyedBuildings(), wave.getDirection());
+        insurance.startTsunamiReconstruction();
+        assertTrue(grid.isCellReservedForReconstruction(damage.row(), damage.column()));
+        insurance.updateReconstruction();
+        assertSame(damage.construction(), grid.getCell(damage.row(), damage.column()).getConstruction());
+        assertTrue(damage.construction().isTsunamiInsured());
+        assertEquals(0, insurance.getTsunamiInsuranceCost());
+    }
+
     // Verifica che le nuove costruzioni richiedano un'estensione manuale dell'assicurazione.
     @Test
     void newBuildingRequiresManualInsuranceExtension()

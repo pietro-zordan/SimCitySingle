@@ -24,6 +24,7 @@ public class InsuranceManager
     private static final int CONSTRUCTION_COMPANY_COST = 200;
     private static final int POLICE_STATION_COST = 200;
     private static final int WASTE_TREATMENT_COST = 250;
+    private static final int PORT_COST = 1750;
     private static final int MILITARY_BASE_COST = 300;
     private static final int NUCLEAR_FIRE_PROTECTION_COST = 2000;
 
@@ -473,7 +474,7 @@ public class InsuranceManager
                 || type == ConstructionType.POWER_PLANT || type == ConstructionType.WASTE_TREATMENT_PLANT
                 || type == ConstructionType.BANK || type == ConstructionType.CONSTRUCTION_COMPANY
                 || type == ConstructionType.POLICE_STATION || type == ConstructionType.FIRE_STATION
-                || type == ConstructionType.MILITARY_BASE;
+                || type == ConstructionType.MILITARY_BASE || type == ConstructionType.PORT;
     }
 
     // Restituisce il costo base dell'assicurazione per il tipo di costruzione.
@@ -492,6 +493,7 @@ public class InsuranceManager
             case POLICE_STATION, FIRE_STATION ->
                     POLICE_STATION_COST;
             case WASTE_TREATMENT_PLANT -> WASTE_TREATMENT_COST;
+            case PORT -> PORT_COST;
             case MILITARY_BASE -> MILITARY_BASE_COST;
             default -> 0;
         };

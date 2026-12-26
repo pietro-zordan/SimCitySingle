@@ -98,9 +98,9 @@ public final class EventAnimationView
     private int missileTargetColumn = -1;
     private Transition tsunamiTransition;
     private Timeline hackerCodeTimeline;
-    private Timeline missileImpactTimeline;
+    private Transition blastTransition;
     private Timeline missileShieldTimeline;
-    private Timeline explosionTimeline;
+    private BlastView blast;
     private PauseTransition nuclearAudioDuckTransition;
     private TranslateTransition missileTransition;
     private ParallelTransition missileDeflectionTransition;
@@ -1179,48 +1179,14 @@ public final class EventAnimationView
         soundManager.playMissileGridImpactSound();
         gridView.clearExplosion();
 
-        missileImpactTimeline = new Timeline(new KeyFrame(Duration.ZERO,
-                        new AnimationHandler()
-                        {
-                            // Mostra il primo anello dell'esplosione del missile.
-                            @Override
-                            protected void run()
-                            {
-                                gridView.showExplosionRing(missileTargetRow, missileTargetColumn, 0, 1);
-                            }
-                        }
-                ),
-                new KeyFrame(Duration.millis(MISSILE_IMPACT_DELAY),
-                        new AnimationHandler()
-                        {
-                            // Estende l'effetto dell'impatto alle celle circostanti.
-                            @Override
-                            protected void run()
-                            {
-                                gridView.showExplosionRing(missileTargetRow, missileTargetColumn, 1, 1);
-                            }
-                        }
-                ),
-                new KeyFrame(Duration.millis(MISSILE_IMPACT_DURATION),
-                        new AnimationHandler()
-                        {
-                            // Conclude l'animazione dell'impatto.
-                            @Override
-                            protected void run()
-                            {
-                                finishMissileAnimation();
-                            }
-                        }
-                ));
-
-        missileImpactTimeline.play();
+        playBlast(new ExplosionInfo(missileTargetRow, missileTargetColumn, 1),
+                MISSILE_IMPACT_DELAY, MISSILE_IMPACT_DURATION, this::finishMissileAnimation);
     }
 
     // Ripristina lo stato grafico e conclude l'animazione del missile.
     private void finishMissileAnimation()
     {
         gridView.clearExplosion();
-        missileImpactTimeline = null;
         missileAnimationRunning = false;
         missileIntercepted = false;
         missileTargetRow = -1;
@@ -1354,48 +1320,62 @@ public final class EventAnimationView
             startNuclearExplosionAudio();
         }
 
-        explosionTimeline = new Timeline();
+        int duration = (explosion.getRadius() + 2) * EXPLOSION_RING_DELAY;
+        playBlast(explosion, EXPLOSION_RING_DELAY, duration, this::finishExplosionAnimation);
+    }
 
-        for (int radius = 0; radius <= explosion.getRadius(); radius++)
+    // Il missile e le centrali in catena condividono una sola animazione alla volta.
+    private void playBlast(ExplosionInfo hit, int delay, int duration, Runnable finish)
+    {
+        blast = new BlastView(hit, delay, duration);
+        if (missileOverlayHost != null) missileOverlayHost.getChildren().add(blast);
+        blastTransition = new Transition()
         {
-            final int currentRadius = radius;
+            {
+                setCycleDuration(Duration.millis(duration));
+                setInterpolator(Interpolator.LINEAR);
+            }
 
-            KeyFrame frame = new KeyFrame(Duration.millis(radius * EXPLOSION_RING_DELAY),
-                    new AnimationHandler()
-                    {
-                        // Disegna l'anello dell'esplosione al raggio corrente.
-                        @Override
-                        protected void run()
-                        {
-                            if (explosion.isNuclear())
-                            {
-                                DayNightView day = gridView.getDayNight();
-                                day.harbor().blastRing(explosion, currentRadius, day.seconds());
-                            }
-                            gridView.showExplosionRing(explosion.getRow(),
-                                    explosion.getColumn(), currentRadius, explosion.getRadius());
-                        }
-                    }
-            );
-
-            explosionTimeline.getKeyFrames().add(frame);
-        }
-
-        KeyFrame resetFrame = new KeyFrame(Duration.millis((explosion.getRadius() + 2) * EXPLOSION_RING_DELAY),
-                new AnimationHandler()
+            @Override
+            protected void interpolate(double fraction)
+            {
+                try
                 {
-                    // Conclude l'animazione dell'esplosione al termine della sequenza.
-                    @Override
-                    protected void run()
-                    {
-                        finishExplosionAnimation();
-                    }
+                    if (missileViewport != null) blast.align(missileViewport, gridView);
+                    blast.advance(fraction, radius -> {
+                        if (hit.isNuclear())
+                        {
+                            DayNightView day = gridView.getDayNight();
+                            day.harbor().blastRing(hit, radius, day.seconds());
+                        }
+                        gridView.showExplosionRing(hit.getRow(), hit.getColumn(), radius, hit.getRadius());
+                    });
                 }
-        );
+                catch (RuntimeException error)
+                {
+                    recoverAnimation(error);
+                }
+            }
+        };
+        blastTransition.setOnFinished(new AnimationHandler()
+        {
+            @Override
+            protected void run()
+            {
+                clearBlast();
+                finish.run();
+            }
+        });
+        blastTransition.play();
+    }
 
-        explosionTimeline.getKeyFrames().add(resetFrame);
-
-        explosionTimeline.play();
+    private void clearBlast()
+    {
+        if (blastTransition != null) blastTransition.stop();
+        if (blast != null && blast.getParent() instanceof StackPane host)
+            host.getChildren().remove(blast);
+        blastTransition = null;
+        blast = null;
     }
 
     // Riproduce l'audio dell'esplosione nucleare attenuando temporaneamente gli altri effetti.
@@ -1434,7 +1414,6 @@ public final class EventAnimationView
     {
         gridView.clearExplosion();
         explosionAnimationRunning = false;
-        explosionTimeline = null;
 
         if (!pendingExplosions.isEmpty())
         {
@@ -1526,11 +1505,7 @@ public final class EventAnimationView
             missileTransition = null;
         }
 
-        if (missileImpactTimeline != null)
-        {
-            missileImpactTimeline.stop();
-            missileImpactTimeline = null;
-        }
+        clearBlast();
 
         if (missileShieldTimeline != null)
         {
@@ -1542,12 +1517,6 @@ public final class EventAnimationView
         {
             missileDeflectionTransition.stop();
             missileDeflectionTransition = null;
-        }
-
-        if (explosionTimeline != null)
-        {
-            explosionTimeline.stop();
-            explosionTimeline = null;
         }
 
         if (nuclearAudioDuckTransition != null)

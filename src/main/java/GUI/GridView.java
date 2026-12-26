@@ -81,13 +81,10 @@ public final class GridView
             dayNight.wave().land, effectsCanvas);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
-    private Color[][] explosionColors;
-    private double[][] explosionOpacities;
     private boolean hasRenderedFrame;
     private boolean lastRenderedCrisisState;
     private boolean roadPreviewVisible;
     private boolean effectsVisible;
-    private final List<CellPosition> visibleExplosionCells = new ArrayList<>();
 
     private record CellPosition(int row, int column) { }
     private final List<CellPosition> crisisEligibleSparks = new ArrayList<>();
@@ -190,10 +187,7 @@ public final class GridView
         int columns = controller.getNumberOfColumns();
         renderedStates = new Controller.CellState[rows][columns];
         crisisCells = new boolean[rows][columns];
-        explosionColors = new Color[rows][columns];
-        explosionOpacities = new double[rows][columns];
         crisisEligibleSparks.clear();
-        visibleExplosionCells.clear();
         effectsVisible = false;
         effectsCanvas.setVisible(false);
         hasRenderedFrame = false;
@@ -1012,8 +1006,7 @@ public final class GridView
 
         // boolean active = invasion != null || survivors != null || earthquakeActive || roadPreviewVisible
         //         || !crisisVisibleSparks.isEmpty()
-        boolean active = earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty()
-                || !visibleExplosionCells.isEmpty();
+        boolean active = earthquakeActive || roadPreviewVisible || !crisisVisibleSparks.isEmpty();
         if (!active && !effectsVisible)
         {
             return;
@@ -1030,14 +1023,6 @@ public final class GridView
             if (!isEarthquakeCell(cell.row(), cell.column()))
             {
                 drawSpark(gc, cellX(cell.column()), cellY(cell.row()));
-            }
-        }
-
-        for (CellPosition cell : visibleExplosionCells)
-        {
-            if (!isEarthquakeCell(cell.row(), cell.column()))
-            {
-                drawExplosionEffect(gc, cell.row(), cell.column(), cellX(cell.column()), cellY(cell.row()));
             }
         }
 
@@ -1082,15 +1067,6 @@ public final class GridView
         drawSymbol(gc, "✦", SPARK_FONT, SPARK_COLOR, x + CELL_SIZE - 8, y + 9);
     }
 
-    // Disegna l'effetto dell'esplosione con il colore e l'opacità della cella.
-    private void drawExplosionEffect(GraphicsContext gc, int row, int column, double x, double y)
-    {
-        gc.setGlobalAlpha(explosionOpacities[row][column]);
-        gc.setFill(explosionColors[row][column]);
-        gc.fillRect(x, y, CELL_SIZE, CELL_SIZE);
-        gc.setGlobalAlpha(1.0);
-    }
-
     // Disegna gli effetti che devono seguire lo spostamento della cella durante la scossa.
     private void drawCellEffects(GraphicsContext gc, int row, int column, double x, double y)
     {
@@ -1100,11 +1076,6 @@ public final class GridView
             {
                 drawSpark(gc, x, y);
             }
-        }
-
-        if (explosionColors[row][column] != null)
-        {
-            drawExplosionEffect(gc, row, column, x, y);
         }
 
         if (roadPreviewVisible && isRoadPreviewCell(row, column))
@@ -1390,13 +1361,6 @@ public final class GridView
         {
             VehicleImpact.play(canvasLayer, vehicle, dayNight.seconds());
         }
-        double progress = 0;
-        if (maxRadius > 0)
-        {
-            progress = (double) radius / maxRadius;
-        }
-        Color color = Color.YELLOW.interpolate(Color.DARKRED, progress);
-        double opacity = 0.9 - 0.4 * progress;
         boolean crisisActive = controller.getActiveEventType() == EventType.ENERGY_CRISIS;
 
         int startRow = Math.max(0, centerRow - radius);
@@ -1411,42 +1375,15 @@ public final class GridView
                 if (Math.max(Math.abs(row - centerRow), Math.abs(column - centerColumn)) == radius)
                 {
                     renderCell(row, column, controller.getCellState(row, column), crisisActive);
-                    /* Invasione nemica temporaneamente disattivata.
-                    if (invasion != null)
-                    {
-                        // L'invasione disegna e dissolve ogni onda sul proprio fotogramma.
-                        continue;
-                    }
-                    */
-                    if (explosionColors[row][column] == null)
-                    {
-                        visibleExplosionCells.add(new CellPosition(row, column));
-                    }
-                    explosionColors[row][column] = color;
-                    explosionOpacities[row][column] = opacity;
                 }
             }
         }
-        /* Invasione nemica temporaneamente disattivata.
-        if (invasion == null)
-        {
-            drawEffects();
-        }
-        */
-        drawEffects();
     }
 
-    // Rimuove tutti gli anelli dell'esplosione dal livello degli effetti.
+    // Il traffico può ripartire quando è passata l'ultima onda d'urto.
     public void clearExplosion()
     {
-        ensureGridSize();
         dayNight.getCityLife().traffic.endBlast();
-        for (CellPosition cell : visibleExplosionCells)
-        {
-            explosionColors[cell.row()][cell.column()] = null;
-        }
-        visibleExplosionCells.clear();
-        drawEffects();
     }
 
     // Attiva la demolizione e annulla un eventuale trascinamento stradale.

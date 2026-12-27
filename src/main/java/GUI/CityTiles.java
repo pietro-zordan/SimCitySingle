@@ -28,9 +28,14 @@ final class CityTiles
     private static final Color MIDNIGHT = Color.web("#142338");
     private static final Color METAL = Color.web("#859eb0");
     private static final Color AMBER = Color.web("#ffb829");
-    private static final RadialGradient LAMP = new RadialGradient(0, 0, 3, 3, 10, false,
-            CycleMethod.NO_CYCLE, new Stop(0, LIGHT), new Stop(0.4, Color.rgb(255, 203, 86, 0.62)),
-            new Stop(1, Color.rgb(255, 174, 42, 0)));
+    // Entrambe le sfumature terminano dentro la casella, anche lungo la costa.
+    private static final RadialGradient LAMP = new RadialGradient(0, 0, 6, 6, 6, false,
+            CycleMethod.NO_CYCLE, new Stop(0, Color.WHITE), new Stop(0.33, Color.web("#ffe89ac9")),
+            new Stop(0.64, Color.web("#ffc55455")), new Stop(1, Color.web("#ffab3600")));
+    private static final RadialGradient LAMP_POOL = new RadialGradient(0, 0, 11, 11, 11, false,
+            CycleMethod.NO_CYCLE, new Stop(0, Color.web("#ffdb8470")), new Stop(0.52, Color.web("#ffc2592c")),
+            new Stop(0.82, Color.web("#ffb44c09")),
+            new Stop(1, Color.web("#ffac4800")));
 
     static final RadialGradient LODGE_BACKGROUND = new RadialGradient(0, 0, 15, 15, 20, false,
             CycleMethod.NO_CYCLE, new Stop(0, Color.web("#534280")), new Stop(1, Color.web("#191734")));
@@ -413,13 +418,42 @@ final class CityTiles
             if (east) g.fillRect(20, 14.25, 7, 1.5);
         }
 
-        if (hasLamp(row, column))
+        if (hasLamp(row, column)) streetLamp(g, row, false);
+    }
+
+    // Il palo resta sul marciapiede. Il braccio porta la luce verso la carreggiata.
+    private static void streetLamp(GraphicsContext g, int row, boolean lit)
+    {
+        g.save();
+        if (row % 2 != 0)
         {
-            // Il lampione occupa solo l'angolo del marciapiede, non una corsia.
-            box(g, MIDNIGHT, 1, 1, 3, 3);
-            box(g, METAL, 1, 2, 1, 2);
-            box(g, WALL, 2, 1, 2, 2);
+            g.translate(30, 30);
+            g.scale(-1, -1);
         }
+        if (lit)
+        {
+            g.setFill(LAMP_POOL);
+            g.fillOval(0, 0, 22, 22);
+            g.setFill(LAMP);
+            g.fillOval(0, 0, 12, 12);
+            g.setFill(Color.WHITE);
+            g.fillOval(4.65, 4.65, 2.7, 2.7);
+        }
+        else
+        {
+            g.setFill(MIDNIGHT);
+            g.fillOval(0.5, 0.5, 3.5, 3.5);
+            g.setStroke(MIDNIGHT);
+            g.setLineWidth(1.8);
+            g.strokeLine(2, 2, 6, 6);
+            g.setStroke(METAL);
+            g.setLineWidth(0.8);
+            g.strokeLine(2, 1.7, 6, 5.7);
+            g.fillOval(4, 4, 4, 4);
+            g.setFill(WALL);
+            g.fillOval(4.8, 4.8, 2.4, 2.4);
+        }
+        g.restore();
     }
 
     // Copre il pixel di separazione tra due caselle stradali realmente collegate.
@@ -473,12 +507,7 @@ final class CityTiles
             }
             case BANK -> box(g, glow, 6, 22, 18, 2);
             case ROAD -> {
-                if (hasLamp(row, column))
-                {
-                    g.setFill(LAMP);
-                    g.fillRect(0, 0, 13, 13);
-                    box(g, LIGHT, 2, 1, 2, 2);
-                }
+                if (hasLamp(row, column)) streetLamp(g, row, true);
             }
             default -> { }
         }

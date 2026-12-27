@@ -51,23 +51,38 @@ final class Snowflakes extends Canvas
             double radius = 0.8 + d * d * (onMap ? 1.6 : 2.7);
             double sway = Math.sin(seconds * (1.1 + d) + f.phase) * (5 + d * 11);
             double x = (f.x * (w + 24) + (0.45 + d) * wind + sway + 80) % (w + 24) - 12;
-            double y = (f.y * (h + 24) + seconds * (38 + d * 89)) % (h + 24) - 12;
-            g.setGlobalAlpha(intensity * (0.42 + d * 0.56));
-            if (d > 0.955 && !onMap)
+            double flutter = 5 * Math.sin(seconds * 1.5 + f.phase);
+            double y = (f.y * (h + 24) + seconds * (38 + d * 89) + flutter + 5) % (h + 24) - 12;
+            g.setGlobalAlpha(intensity * (0.32 + d * 0.63));
+            if (d > 0.965 && !onMap)
             {
-                // Alcuni cristalli vicini ruotano lentamente con le raffiche.
-                double angle = seconds * 0.56 + f.phase;
-                for (int arm = 0; arm < 3; arm++)
-                {
-                    double dx = 1.9 * radius * Math.cos(angle);
-                    double dy = 1.9 * radius * Math.sin(angle);
-                    g.strokeLine(x - dx, y - dy, x + dx, y + dy);
-                    angle += Math.PI / 3;
-                }
-                radius *= 0.55;
+                // Solo i cristalli vicini hanno rami visibili. Sulla città restano fiocchi piccoli.
+                double angle = seconds * (0.35 + 0.08 * f.phase) + f.phase;
+                crystal(g, x, y, radius * (d > 0.985 ? 2.45 : 1.7), angle, d > 0.985);
+                radius *= 0.45;
             }
             g.fillOval(x - radius, y - radius, radius * 2, radius * 2);
         }
         g.setGlobalAlpha(1);
+    }
+
+    private void crystal(GraphicsContext g, double x, double y, double radius, double angle, boolean branched)
+    {
+        g.beginPath();
+        for (int arm = 0; arm < 6; arm++)
+        {
+            double dx = radius * Math.cos(angle);
+            double dy = radius * Math.sin(angle);
+            g.moveTo(x, y);
+            g.lineTo(x + dx, y + dy);
+            if (branched)
+            {
+                g.moveTo(x + 0.8 * dx - 0.28 * dy, y + 0.8 * dy + 0.28 * dx);
+                g.lineTo(x + 0.53 * dx, y + 0.53 * dy);
+                g.lineTo(x + 0.8 * dx + 0.28 * dy, y + 0.8 * dy - 0.28 * dx);
+            }
+            angle += Math.PI / 3;
+        }
+        g.stroke();
     }
 }

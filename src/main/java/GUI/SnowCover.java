@@ -6,13 +6,17 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import model.ConstructionType;
 
+import java.util.Random;
+
 // Manto legato alle caselle. Si ridisegna solo se cambia la costruzione o una strada vicina.
 final class SnowCover extends Canvas
 {
-    private static final Color ICE = Color.web("#c8e3f4");
+    private static final Color ICE = Color.web("#a6cde6");
     private static final Color SNOW = Color.web("#f5fdff");
-    private static final Color FROST = Color.rgb(222, 243, 255, 0.28);
+    private static final Color POWDER = Color.web("#e1f3ff");
+    private static final Color FROST = Color.rgb(222, 243, 255, 0.21);
     private final GraphicsContext g = getGraphicsContext2D();
+    private final Random texture = new Random(0);
 
     SnowCover()
     {
@@ -24,102 +28,162 @@ final class SnowCover extends Canvas
                boolean north, boolean east, boolean south, boolean west)
     {
         g.clearRect(x, y, 30, 30);
-        if (state != null && state.onFire())
-        {
-            return;
-        }
+        if (state != null && state.onFire()) return;
+
         g.save();
         g.translate(x, y);
-        int variation = (row * 17 + column * 7) % 5;
+        // La stessa casella mantiene i suoi cumuli anche dopo un tick o un ridisegno.
+        texture.setSeed(row * 73856093L ^ column * 19349663L);
         if (state == null || state.empty())
         {
-            g.setFill(ICE);
-            g.fillRect(1, 1, 28, 28);
-            g.setFill(SNOW);
-            g.fillRoundRect(1, 1, 28, 25 + variation * 0.5, 5, 5);
-            g.setFill(ICE);
-            g.fillOval(4 + variation * 4, 17 - variation * 2, 4, 1.5);
-            g.fillOval(8 + variation * 4, 19 - variation * 2, 2, 1);
+            field();
         }
         else if (state.stadium() != null)
         {
             StadiumArt.snow(g, state.stadium());
         }
-        else if (state.displayType() == ConstructionType.ROAD)
-        {
-            road(north, east, south, west, row, column);
-        }
         else
         {
             g.setFill(FROST);
             g.fillRect(1, 1, 28, 28);
-            cap(1, 26, 28, 3);
-            g.fillOval(1, 23 + variation, 9, 5);
-            g.fillOval(19, 26 - variation, 10, 4);
-            roof(state.displayType());
+            if (state.displayType() == ConstructionType.ROAD)
+            {
+                if (!north) curb(0);
+                if (!east) curb(90);
+                if (!south) curb(180);
+                if (!west) curb(270);
+            }
+            else
+            {
+                // Il vento addossa la neve a un lato, lasciando libero l'ingresso.
+                boolean left = texture.nextBoolean();
+                double width = texture.nextDouble(9, 20);
+                drift(left ? 1 : 29 - width, 28, width, texture.nextDouble(3, 7));
+                if (texture.nextBoolean()) drift(left ? 22 : 1, 27, 7, 2.5);
+                roof(state.displayType());
+            }
         }
         g.restore();
+    }
+
+    private void field()
+    {
+        g.setFill(POWDER);
+        g.fillRect(1, 1, 28, 28);
+        g.setFill(SNOW);
+        g.beginPath();
+        g.moveTo(1, 1);
+        g.lineTo(29, 1);
+        g.lineTo(29, texture.nextDouble(12, 26));
+        g.bezierCurveTo(20, 27, 12, 14, 1, texture.nextDouble(18, 28));
+        g.closePath();
+        g.fill();
+        if (texture.nextInt(5) == 0)
+        {
+            // Piccole orme attraversano soltanto alcuni lotti liberi.
+            g.setFill(ICE);
+            double x = texture.nextDouble(6, 14);
+            for (int i = 0; i < 5; i++)
+                g.fillOval(x + 2 * i + (i % 2) * 3, 22 - i * 4, 1.6, 2.3);
+        }
+        else
+        {
+            g.setFill(Color.WHITE);
+            g.fillOval(texture.nextDouble(3, 15), texture.nextDouble(20, 26), 10, 1.5);
+        }
     }
 
     private void roof(ConstructionType type)
     {
         switch (type)
         {
-            case RESIDENTIAL, BANK -> {
-                g.setFill(SNOW);
-                g.fillPolygon(new double[]{2, 15, 28, 22, 16, 11, 7},
-                        new double[]{13, 2, 13, 12, 9, 11, 11}, 7);
-                g.fillOval(5, 10, 5, 4);
-            }
-            case COMMERCIAL -> cap(4, 0, 22, 3);
+            case RESIDENTIAL, BANK -> pitchedRoof();
+            case COMMERCIAL -> drift(texture.nextDouble(2, 10), 4, texture.nextDouble(9, 18), 3.5);
             case PARK -> {
-                cap(3, 7, 11, 6);
-                cap(14, 3, 11, 6);
-                cap(12, 13, 11, 6);
+                branches(9, 14);
+                branches(20, 10);
+                branches(18, 20);
             }
             case INDUSTRIAL -> {
-                cap(18, 3, 6, 3);
-                cap(5, 12, 9, 3);
-                cap(14, 12, 11, 3);
+                drift(18, 5, 6, 3);
+                drift(5, 14, texture.nextDouble(8, 15), 4);
             }
             case NUCLEAR_PLANT -> {
-                cap(3, 6, 13, 2);
-                cap(18, 15, 9, 2);
+                drift(3, 7, 13, 3);
+                drift(18, 17, 9, 3);
             }
-            case POWER_PLANT, CONSTRUCTION_COMPANY -> cap(2, 4, 26, 3);
-            case WASTE_TREATMENT_PLANT -> cap(3, 4, 24, 4);
-            case POLICE_STATION, FIRE_STATION, MILITARY_BASE -> cap(5, 3, 20, 3);
-            case PORT -> cap(4, 4, 11, 2);
+            case POWER_PLANT, CONSTRUCTION_COMPANY, WASTE_TREATMENT_PLANT ->
+                    drift(texture.nextDouble(2, 8), 7, texture.nextDouble(12, 20), 4);
+            case POLICE_STATION, FIRE_STATION, MILITARY_BASE ->
+                    drift(texture.nextDouble(3, 10), 5, texture.nextDouble(10, 17), 3);
+            case PORT -> drift(4, 6, 11, 3);
             case GRASS -> {
-                cap(2, 4, 17, 4);
-                cap(17, 18, 11, 5);
+                drift(2, 8, texture.nextDouble(10, 23), 5);
+                drift(17, 20, 11, 5);
             }
             default -> { } // I simboli di pericolo e della loggia restano scoperti.
         }
     }
 
-    private void cap(int x, int y, int w, int h)
+    private void pitchedRoof()
     {
-        g.setFill(ICE);
-        g.fillRoundRect(x, y + 1, w, h, h, h);
+        g.save();
+        if (texture.nextBoolean())
+        {
+            g.translate(30, 0);
+            g.scale(-1, 1);
+        }
+        double depth = texture.nextDouble(7, 12);
         g.setFill(SNOW);
-        g.fillRoundRect(x, y, w, h, h, h);
-        g.fillOval(x + w * 0.25, y - 1, w * 0.4, h);
+        g.beginPath();
+        g.moveTo(3, 13);
+        g.quadraticCurveTo(5, 9, 14, 3);
+        g.quadraticCurveTo(16, 2, 26, 12);
+        g.quadraticCurveTo(21, 12, 18, depth - 1);
+        g.quadraticCurveTo(16, depth + 2, 13, depth);
+        g.quadraticCurveTo(9, 14, 3, 13);
+        g.fill();
+        g.setFill(POWDER);
+        g.fillPolygon(new double[]{15, 24, 18}, new double[]{4, 11, depth - 2}, 3);
+        g.restore();
     }
 
-    // Gli spazzaneve lasciano libere le corsie e le aperture agli incroci.
-    private void road(boolean north, boolean east, boolean south, boolean west, int row, int column)
+    private void branches(double x, double y)
     {
-        g.setFill(FROST);
-        g.fillRect(1, 1, 28, 28);
-        if (!north) cap(0, 1, 30, 4);
-        if (!south) cap(0, 25, 30, 4);
+        double width = texture.nextDouble(6, 11);
+        drift(x - width / 2, y - 1, width, texture.nextDouble(3, 6));
+        if (texture.nextBoolean()) drift(x - 5, y + 2, 5, 2);
+    }
+
+    // Il bordo azzurro sotto la cresta dà spessore anche sulla neve in ombra.
+    private void drift(double x, double base, double width, double height)
+    {
+        double peak = x + width * texture.nextDouble(0.25, 0.72);
+        double end = x + width;
+        g.setFill(ICE);
+        g.fillOval(x, base - height * 0.55, width, height * 0.55 + 0.9);
         g.setFill(SNOW);
-        if (!west) g.fillRoundRect(0, 0, 4, 30, 4, 4);
-        if (!east) g.fillRoundRect(25, 0, 5, 30, 4, 4);
-        if (CityTiles.hasLamp(row, column))
-        {
-            cap(1, 1, 3, 2);
-        }
+        g.beginPath();
+        g.moveTo(x, base);
+        g.quadraticCurveTo(x, base - height * 0.65, peak - width * 0.18, base - height * 0.65);
+        g.quadraticCurveTo(peak, base - height * 1.35, peak + width * 0.18, base - height * 0.55);
+        g.quadraticCurveTo(end, base - height * 0.55, end, base);
+        g.quadraticCurveTo(peak, base + 0.45, x, base);
+        g.fill();
+    }
+
+    // Banchi discontinui solo sui marciapiedi, senza invadere corsie o incroci.
+    private void curb(int angle)
+    {
+        g.save();
+        g.translate(15, 15);
+        g.rotate(angle);
+        g.translate(-15, -15);
+        double width = texture.nextDouble(10, 26);
+        double start = texture.nextDouble(0, 30 - width);
+        drift(start, 3.5, width, texture.nextDouble(1.8, 3.4));
+        if (start > 7) drift(1, 3, 5, 2);
+        else if (start + width < 22) drift(24, 3, 5, 2);
+        g.restore();
     }
 }

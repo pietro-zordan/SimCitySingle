@@ -27,6 +27,8 @@ final class IslandWater extends Pane
     private final Path surf = new Path();
     private final Path[] waves = {new Path(), new Path(), new Path()};
     private final Path[] breakers = {new Path(), new Path(), new Path(), new Path()};
+    private final Path[] glitter = {new Path(), new Path(), new Path()};
+    private double sunset;
     private double previousTime;
     private double stormOffset;
     private double wind;
@@ -48,6 +50,13 @@ final class IslandWater extends Pane
             path.setStrokeLineCap(StrokeLineCap.ROUND);
             getChildren().add(path);
         }
+        for (Path path : glitter)
+        {
+            path.setFill(null);
+            path.setStrokeLineCap(StrokeLineCap.ROUND);
+            path.setStrokeWidth(1.7);
+            getChildren().add(path);
+        }
         for (Path crest : breakers)
         {
             crest.setStroke(null);
@@ -59,18 +68,30 @@ final class IslandWater extends Pane
         for (var node : getChildren()) node.setManaged(false);
     }
 
-    void update(double width, double height, Bounds island, DayNightView.Lighting light, double time, double snow)
+    void update(double width, double height, Bounds island, DayNightView.Lighting light, double time, double snow, double dusk)
     {
         boolean resized = width != bed.getWidth() || height != bed.getHeight() || !island.equals(coast);
-        if (resized || paletteChanged(light))
+        if (resized || paletteChanged(light) || Math.abs(dusk - sunset) > 0.018)
         {
             palette = light;
+            sunset = dusk;
             coast = island;
             bed.setWidth(width);
             bed.setHeight(height);
             rebuild(width, height, resized);
         }
         double frozen = CoastalIce.amount(snow);
+        double strength = Math.min(1, dusk + light.moon());
+        for (int i = 0; i < glitter.length; i++)
+        {
+            Path path = glitter[i];
+            path.setVisible(strength > 0.01);
+            if (!path.isVisible()) continue;
+            double pulse = 0.5 + 0.5 * Math.sin(time * (1.7 + 0.33 * i) + 2.1 * i);
+            path.setTranslateX(4 * Math.sin(time + i * 2));
+            path.setTranslateY(1.8 * pulse);
+            path.setOpacity(strength * (0.18 + 0.81 * pulse * pulse) * (1 - 0.65 * frozen));
+        }
         ice.update(coast, width, height, frozen, light.lights());
         surf.setOpacity(1 - frozen);
         if (wind == 0) waves(time, frozen);
@@ -158,7 +179,8 @@ final class IslandWater extends Pane
     private boolean paletteChanged(DayNightView.Lighting light)
     {
         if (palette == null) return true;
-        return Math.abs(light.lights() - palette.lights()) > 0.016
+        return Math.abs(light.moon() - palette.moon()) > 0.016
+                || Math.abs(light.lights() - palette.lights()) > 0.016
                 || Math.abs(light.horizon().getBlue() - palette.horizon().getBlue()) > 0.018
                 || Math.abs(light.top().getBlue() - palette.top().getBlue()) > 0.018
                 || Math.abs(light.horizon().getRed() - palette.horizon().getRed()) > 0.018;
@@ -183,7 +205,11 @@ final class IslandWater extends Pane
         double night = palette.lights();
         double dusk = Math.max(0, sky.getRed() - sky.getBlue());
         Color foam = FOAM.interpolate(palette.sky(), night * 0.55);
+        foam = foam.interpolate(Color.web("#fff2ac"), sunset * 0.85)
+                .interpolate(Color.web("#67eaff"), palette.moon() * 0.66);
         surf.setStroke(foam);
+        for (int i = 0; i < glitter.length; i++)
+            glitter[i].setStroke(i == 1 ? FOAM : Color.web("#7cdfff").interpolate(Color.web("#ffe68b"), sunset));
         for (Path path : waves) path.setStroke(foam);
         // Il velo del cielo si fonde con il fondale qui, evitando una seconda superficie a tutto schermo.
         g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
@@ -192,6 +218,8 @@ final class IslandWater extends Pane
                 new Stop(0.55, palette.top().deriveColor(0, 1, 1, 0.68 * night)),
                 new Stop(1, palette.top().deriveColor(0, 1, 0.76, 0.76 * night))));
         g.fillRect(0, 0, w, h);
+        EveningSea.paint(g, w, h, coast, sunset, palette.moon());
+        if (resized) EveningSea.scatter(glitter, w, h, coast);
     }
 
     // I lati possono avere lunghezze diverse durante lo zoom.

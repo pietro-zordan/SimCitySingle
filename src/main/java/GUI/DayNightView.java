@@ -41,18 +41,18 @@ final class DayNightView
         }
     }
 
-    private static final Lighting NIGHT = new Lighting(Color.web("#08152e"), Color.web("#172d50"),
-            Color.web("#39516d"), Color.web("#07172f", 0.48), Color.web("#9de4fc"),
-            Color.web("#101f3c"), 1, 0, 1);
+    private static final Lighting NIGHT = new Lighting(Color.web("#100e36"), Color.web("#274887"),
+            Color.web("#605da9"), Color.web("#10143f", 0.44), Color.web("#86eeff"),
+            Color.web("#121938"), 1, 0, 1);
     private static final Lighting DAWN = new Lighting(Color.web("#698fbd"), Color.web("#e7b5af"),
             Color.web("#ffdfa4"), Color.web("#f5b88a", 0.12), Color.web("#ffdda1"),
             Color.web("#3f3552"), 0.35, 0.55, 0);
     private static final Lighting DAY = new Lighting(Color.web("#3586c9"), Color.web("#8bcdf0"),
             Color.web("#d9edf5"), Color.web("#ffffff", 0), Color.web("#7af4d1"),
             Color.web("#103953"), 0, 1, 0);
-    private static final Lighting SUNSET = new Lighting(Color.web("#46567f"), Color.web("#e78b72"),
-            Color.web("#ffc078"), Color.web("#d96d3c", 0.19), Color.web("#ffc273"),
-            Color.web("#432f49"), 0.48, 0.63, 0);
+    private static final Lighting SUNSET = new Lighting(Color.web("#52286f"), Color.web("#fc6386"),
+            Color.web("#ffbe58"), Color.web("#91698d", 0.09), Color.web("#ffcb77"),
+            Color.web("#392044"), 0.52, 0.82, 0);
 
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();

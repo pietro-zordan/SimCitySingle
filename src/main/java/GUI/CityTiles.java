@@ -21,7 +21,7 @@ final class CityTiles
     private static final Color PANE = Color.web("#365778");
     private static final Color GOLD = Color.web("#ffdb84");
     private static final Color LIGHT = Color.web("#fff5c3");
-    private static final Color STREET = Color.web("#495b68");
+    static final Color STREET = Color.web("#495b68");
     private static final Color TREE = Color.web("#0d624d");
     private static final Color LEAF = Color.web("#67be75");
 

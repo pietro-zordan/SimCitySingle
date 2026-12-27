@@ -101,6 +101,18 @@ class DayNightViewTest
         }
     }
 
+    @Test
+    void asphaltStaysCoolFromLateAfternoonThroughNight()
+    {
+        for (int time = 120; time <= 260; time++)
+        {
+            Color tint = DayNightView.lightingAt(time).tint();
+            Color road = CityTiles.STREET.interpolate(tint, tint.getOpacity());
+            assertTrue(road.getBlue() > road.getGreen() && road.getGreen() > road.getRed(),
+                    "Asphalt at " + time);
+        }
+    }
+
     private double luminance(Color color)
     {
         return 0.2126 * linear(color.getRed()) + 0.7152 * linear(color.getGreen()) + 0.0722 * linear(color.getBlue());

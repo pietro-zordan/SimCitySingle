@@ -2,6 +2,7 @@ package Events;
 
 import model.City;
 import model.Grid;
+import model.FireStation;
 import model.NuclearPlant;
 import model.Park;
 import model.Construction;
@@ -9,7 +10,10 @@ import model.ConstructionType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Random;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class FireTest {
 
@@ -82,6 +86,71 @@ class FireTest {
         fire.burn(grid.getCell(5, 5));
 
         assertSame(nuclearPlant, grid.getCell(5, 5).getConstruction());
+    }
+
+    @Test
+    void parkHasFourChancesToStartTheFireOnlyWithoutStations()
+    {
+        grid.restoreConstruction(new Park(), 5, 5);
+        grid.restoreConstruction(new TestBuilding(), 5, 6);
+        assertEquals(4, countParkStarts(5));
+        grid.restoreConstruction(new FireStation(), 1, 1);
+        assertEquals(1, countParkStarts(3));
+        grid.removeConstruction(1, 1);
+        assertEquals(4, countParkStarts(5));
+    }
+
+    // Prova ogni possibile estrazione una volta, senza dipendere dalla fortuna.
+    private int countParkStarts(int choices)
+    {
+        int starts = 0;
+        for (int i = 0; i < choices; i++)
+        {
+            Random random = mock(Random.class);
+            when(random.nextInt(choices)).thenReturn(i);
+            Fire event = new Fire(city, grid, random);
+            event.start();
+            verify(random).nextInt(choices);
+            assertEquals(1, event.getPendingCells().size());
+            if (event.isCellOnFire(5, 5)) starts++;
+        }
+        return starts;
+    }
+
+    @Test
+    void spreadBurnsUnprotectedParkBelowNinetyAndRemovesItNextTick()
+    {
+        grid.restoreConstruction(new TestBuilding(), 5, 5);
+        grid.restoreConstruction(new Park(), 5, 6);
+        grid.restoreConstruction(new TestBuilding(), 5, 4);
+        Random random = mock(Random.class);
+        when(random.nextInt(100)).thenReturn(89);
+        Fire event = new Fire(city, grid, random);
+        assertTrue(event.igniteBuilding(grid.getCell(5, 5)));
+        event.updateOfOneTick();
+        assertTrue(event.isCellOnFire(5, 6));
+        assertFalse(event.isCellOnFire(5, 4));
+        event.updateOfOneTick();
+        assertTrue(grid.getCell(5, 6).isEmpty());
+        assertFalse(grid.getCell(5, 4).isEmpty());
+    }
+
+    @Test
+    void spreadHasAnExactCutoffAndRevertsToNormalWithAStation()
+    {
+        grid.restoreConstruction(new Park(), 5, 5);
+        Random random = mock(Random.class);
+        when(random.nextInt(100)).thenReturn(90, 50, 49);
+        Fire event = new Fire(city, grid, random);
+        event.willItBurn(grid.getCell(5, 5));
+        assertTrue(event.getQueuedCells().isEmpty());
+        grid.restoreConstruction(new FireStation(), 1, 1);
+        event = new Fire(city, grid, random);
+        event.willItBurn(grid.getCell(5, 5));
+        assertTrue(event.getQueuedCells().isEmpty());
+        event = new Fire(city, grid, random);
+        event.willItBurn(grid.getCell(5, 5));
+        assertEquals(1, event.getQueuedCells().size());
     }
 
     // L'incendio elimina il bonus di felicità del parco e si esaurisce se non ci sono vicini.

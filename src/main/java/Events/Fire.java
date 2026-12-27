@@ -6,6 +6,7 @@ import model.Grid;
 import model.FireStation;
 import model.EnergyManager.Position;
 import model.NuclearPlant;
+import model.Park;
 import model.Road;
 
 import java.util.ArrayList;
@@ -22,7 +23,9 @@ import java.util.Set;
 public class Fire extends Event{
 
     private final Grid grid;
-    private final Random random = new Random();
+    private static final int UNPROTECTED_PARK_WEIGHT = 4;
+    private static final int UNPROTECTED_PARK_SPREAD = 90;
+    private final Random random;
     private int generation;
     // Le fiamme vicine si vedranno solo al prossimo tick, anche se il mezzo è già arrivato.
     private final Set<Cell> queued = new LinkedHashSet<>();
@@ -38,14 +41,21 @@ public class Fire extends Event{
 
     // Inizializza l'incendio e il valore necessario per il suo avvio casuale.
     public Fire(City city, Grid grid) {
+        this(city, grid, new Random());
+    }
+
+    Fire(City city, Grid grid, Random random) {
         super(city);
         this.grid = grid;
-        launchNumber=25; //25
+        this.random = random;
+        launchNumber = 25;
     }
-    //Fornisce una lista delle celle con un edificio bruciabili (diverse da road)
-    private List<Cell> getBurnableCells()
+
+    // Senza caserme ogni parco ha quattro possibilità di estrazione, gli altri edifici una.
+    private List<Cell> ignitionChoices()
     {
-        List<Cell> burnableCells = new ArrayList<>();
+        List<Cell> choices = new ArrayList<>();
+        boolean noStations = grid.getFireStationCount() == 0;
 
         for (int row = 0; row < grid.getNumberOfRows(); row++)
         {
@@ -53,17 +63,15 @@ public class Fire extends Event{
             {
                 Cell cell = grid.getCell(row, column);
 
-                if (isBurnable(cell))
-                {
-                    burnableCells.add(cell);
-                }
+                if (!isBurnable(cell)) continue;
+                int weight = 1;
+                if (noStations && cell.getConstruction() instanceof Park) weight = UNPROTECTED_PARK_WEIGHT;
+                for (int i = 0; i < weight; i++) choices.add(cell);
             }
         }
 
-        return burnableCells;
+        return choices;
     }
-
-
 
     /* Distrugge la costruzione presente nella cella
        e prova a propagare l'incendio alle celle vicine. */
@@ -103,16 +111,24 @@ public class Fire extends Event{
         }
     }
 
-    // La probabilità è identica per tutte le diramazioni della stessa ondata.
+    // Probabilità di base per gli edifici della stessa ondata.
     public int spreadPercent()
     {
-        return Math.max(0, 50 - 10 * generation * grid.getFireStationCount());
+        return spreadPercent(false);
+    }
+
+    private int spreadPercent(boolean park)
+    {
+        int stations = grid.getFireStationCount();
+        if (park && stations == 0) return UNPROTECTED_PARK_SPREAD;
+        return Math.max(0, 50 - 10 * generation * stations);
     }
 
     public void willItBurn(Cell cell)
     {
         if (!isBurnable(cell) || !involvedCells.add(cell)) return;
-        if (random.nextInt(100) < spreadPercent())
+        int chance = spreadPercent(cell.getConstruction() instanceof Park);
+        if (random.nextInt(100) < chance)
         {
             queued.add(cell);
         }
@@ -296,19 +312,16 @@ public class Fire extends Event{
     @Override
     public boolean canStart()
     {
-        return super.canStart() && !getBurnableCells().isEmpty();
+        return super.canStart() && !ignitionChoices().isEmpty();
     }
 
-    //Sceglie casualmente la cella da cui far partire l'evento e la mette nella lista cellsToBurnNextTick
+    // Si sceglie sempre un solo focolaio e la frequenza degli incendi resta invariata.
     @Override
     public void start()
     {
-        List<Cell> burnableCells = getBurnableCells();
-
-        int selectedCell = random.nextInt(burnableCells.size());
-
-        Cell startCell = burnableCells.get(selectedCell);
-
+        List<Cell> candidates = ignitionChoices();
+        if (candidates.isEmpty()) return;
+        Cell startCell = candidates.get(random.nextInt(candidates.size()));
         cellsToBurnNextTick.add(startCell);
         involvedCells.add(startCell);
     }

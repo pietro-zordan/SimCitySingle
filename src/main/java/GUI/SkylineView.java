@@ -76,11 +76,6 @@ final class SkylineView extends Pane
         getChildren().addAll(getChildren().indexOf(water) + 1, java.util.List.of(lightning, manual));
     }
 
-    void setAtSea(boolean active)
-    {
-        water.setAtSea(active);
-    }
-
     Canvas flight() { return aircraft; }
     Canvas flock() { return flock; }
 

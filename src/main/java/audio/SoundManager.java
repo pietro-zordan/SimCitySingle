@@ -27,6 +27,7 @@ public class SoundManager
     private double rainIntensity;
     private final AudioTrack seaTheme;
     private final AudioTrack monsterTheme;
+    private final AudioTrack seaBubbles;
     private final AudioTrack seaBreach;
     private final AudioTrack seaPlunge;
     private boolean atSea;
@@ -92,6 +93,7 @@ public class SoundManager
         seaTheme.setVolume(0.35);
         monsterTheme = loadClip("sea_monster.wav");
         monsterTheme.setVolume(0.45);
+        seaBubbles = loadClip("sea_bubbles.wav");
         seaBreach = loadClip("sea_breach.wav");
         seaPlunge = loadClip("sea_plunge.wav");
         achievementSound = loadClip("achievement.wav");
@@ -463,9 +465,7 @@ public class SoundManager
             seaTheme.stop();
             monsterTheme.stop();
         }
-        setSnowIntensity(0);
-        setRainIntensity(0);
-        thunder.stop();
+        // Il meteo della città continua anche durante l'incontro.
         policeSiren.stop();
         stopSite();
         atSea = true;
@@ -484,6 +484,13 @@ public class SoundManager
         seaPlunge.stop();
         // La traccia corretta riparte dal prossimo aggiornamento dell'orologio.
     }
+
+    public void playSeaBubbles(double balance)
+    {
+        seaBubbles.play(0.68, balance, 1);
+    }
+
+    public void stopSeaBubbles() { seaBubbles.stop(); }
 
     public void playSeaBreach()
     {
@@ -517,7 +524,7 @@ public class SoundManager
     // Il tuono arriva dal lato della scarica. Le scariche lontane sono più basse e più deboli.
     public void playThunder(double strength, double balance)
     {
-        if (!atSea && !eventAudible() && !thunder.isPlaying())
+        if (!eventAudible() && !thunder.isPlaying())
         {
             thunder.play(0.68 * strength, balance, 0.86 + 0.20 * strength);
         }
@@ -710,6 +717,7 @@ public class SoundManager
     {
         setNewsRotor(0);
         policeSiren.stop();
+        stopSeaBubbles();
         if (atSea) stopSea();
         achievementSound.stop();
         tickAdvanceSound.stop();

@@ -126,7 +126,7 @@ final class DayNightView
                 {
                     var rescue = brigade.draw(seconds);
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
-                    cityLife.traffic.allowChase(!brigade.isVisible());
+                    cityLife.traffic.allowChase(!atSea && !brigade.isVisible());
                     double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get(), weather.fog());
                     PoliceChase chase = cityLife.traffic.chase();
                     if (chase != null && chase.patrol.pursuing)
@@ -190,7 +190,7 @@ final class DayNightView
 
     private boolean weatherAllowed()
     {
-        return !atSea && soundManager != null && controls.isVisible() && !blackout.isVisible();
+        return soundManager != null && controls.isVisible() && !blackout.isVisible();
     }
 
     WeatherEffects effects() { return effects; }
@@ -387,8 +387,7 @@ final class DayNightView
     void setAtSea(boolean active)
     {
         atSea = active;
-        skyline.setAtSea(active);
-        redrawSky();
+        if (!active) updatePalette();
     }
 
     Rectangle getShade() { return shade; }

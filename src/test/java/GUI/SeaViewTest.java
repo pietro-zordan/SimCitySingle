@@ -9,6 +9,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class SeaViewTest
 {
     @Test
+    void controlsFadeDuringTheSecondHalfOfTheWarning()
+    {
+        assertEquals(1, SeaView.warningOpacity(0.8));
+        assertEquals(0.5, SeaView.warningOpacity(1.35), 1e-8);
+        assertEquals(0, SeaView.warningOpacity(SeaWarning.DURATION));
+    }
+
+    @Test
     void manualSeaStaysOpenUntilABlockingScene()
     {
         assertFalse(SeaView.shouldClose(false, false, false));

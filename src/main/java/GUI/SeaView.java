@@ -2,7 +2,13 @@ package GUI;
 
 import audio.SoundManager;
 import javafx.animation.AnimationTimer;
-import javafx.beans.binding.BooleanBinding;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.util.Duration;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
@@ -17,6 +23,10 @@ final class SeaView extends Pane
     private final SeaJump jump;
     private final SoundManager soundManager;
     private boolean automatic;
+    private boolean bubbling;
+    private final DoubleProperty panelOpacity = new SimpleDoubleProperty(1);
+    private final Timeline returnPanels = new Timeline(new KeyFrame(Duration.millis(620),
+            new KeyValue(panelOpacity, 1, Interpolator.EASE_BOTH)));
     private final SeaHunt hunt;
     private final SeaWarning warning;
     private int eaten;
@@ -81,10 +91,17 @@ final class SeaView extends Pane
         return gameOver || invitation || blockingAnimation;
     }
 
-    // Durante il preavviso i comandi restano visibili, ma il turno è già bloccato.
-    BooleanBinding panelsVisible()
+    // Restano nel layout anche durante la dissolvenza, senza spostare la città.
+    void bindPanel(Pane panel)
     {
-        return visibleProperty().not().or(warning.visibleProperty());
+        panel.opacityProperty().bind(panelOpacity);
+        panel.visibleProperty().bind(panelOpacity.greaterThan(0));
+    }
+
+    static double warningOpacity(double time)
+    {
+        double t = Math.max(0, Math.min(1, (time - 0.9) / (SeaWarning.DURATION - 0.9)));
+        return 1 - t * t * (3 - 2 * t);
     }
 
     // L'evento termina dopo tre salti. La scorciatoia manuale resta disponibile senza scadenza.
@@ -99,7 +116,11 @@ final class SeaView extends Pane
     void setActive(boolean active)
     {
         if (active == isVisible()) return;
-        if (active) warning.begin();
+        if (active)
+        {
+            warning.begin();
+            bubbling = false;
+        }
         setManaged(active);
         setVisible(active);
         if (active)
@@ -116,6 +137,8 @@ final class SeaView extends Pane
         else
         {
             timer.stop();
+            if (panelOpacity.get() < 1) returnPanels.playFromStart();
+            soundManager.stopSeaBubbles();
             automatic = false;
             hunt.reset();
             losses.setVisible(false);
@@ -143,11 +166,25 @@ final class SeaView extends Pane
         if (time < SeaWarning.DURATION)
         {
             warning.draw(time, coast);
+            if (!bubbling)
+            {
+                bubbling = true;
+                double x = sceneToLocal(warning.origin(coast)).getX();
+                soundManager.playSeaBubbles((x / getWidth() - 0.5) * 1.4);
+            }
+            if (time >= 0.9)
+            {
+                returnPanels.stop();
+                panelOpacity.set(warningOpacity(time));
+            }
             return;
         }
         if (warning.isVisible())
         {
+            returnPanels.stop();
+            panelOpacity.set(0);
             warning.setVisible(false);
+            soundManager.stopSeaBubbles();
             lighting.setAtSea(true);
             soundManager.startSea(automatic);
         }

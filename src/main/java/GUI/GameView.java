@@ -773,10 +773,9 @@ public final class GameView implements GameObserver
         // Il pannello resta disabilitato anche se termina il cooldown del tick che ha avviato l'incontro.
         rightPanel.disableProperty().bind(sea.visibleProperty());
         // I pannelli restano nel layout anche quando sono nascosti. La mappa non si sposta.
-        var panelsVisible = sea.panelsVisible();
         for (Pane panel : List.of(leftPanel, rightPanel, bottomPanel))
         {
-            panel.visibleProperty().bind(panelsVisible);
+            sea.bindPanel(panel);
         }
         dayNight.start(soundManager);
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);

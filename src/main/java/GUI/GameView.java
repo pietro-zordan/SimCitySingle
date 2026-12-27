@@ -795,6 +795,7 @@ public final class GameView implements GameObserver
         news = new NewsHelicopter(mapViewport, soundManager);
         // Sopra la città, sotto le finestre di dialogo.
         rootWithToast.getChildren().add(rootWithToast.getChildren().indexOf(gameOverView.getView()), news);
+        rootWithToast.getChildren().add(rootWithToast.getChildren().indexOf(news), background.matchDisplay.finale);
         sea = new SeaView(dayNight, mapViewport, soundManager, leftPanel, rightPanel);
         sea.visibleProperty().addListener((observable, previous, active) ->
         {

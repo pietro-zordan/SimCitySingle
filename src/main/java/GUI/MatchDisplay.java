@@ -23,6 +23,7 @@ final class MatchDisplay extends Canvas
     private static final Font SCORE = Font.font("Monospaced", FontWeight.BOLD, 27);
     private static final Font TITLE = Font.font("System", FontWeight.BOLD, 13);
     private final GraphicsContext g = getGraphicsContext2D();
+    final CityFireworks finale = new CityFireworks();
     private MapViewport viewport;
     private double lastShowTime = -1;
     private int lastGame = -1, lastScore = -1;
@@ -69,10 +70,13 @@ final class MatchDisplay extends Canvas
             setOpacity(Math.min(1, Math.min(t * 3, (VictoryFireworks.DURATION - t) * 2)));
             g.clearRect(0, 0, WIDTH, HEIGHT);
             VictoryFireworks.draw(g, t, lastShowTime, sound);
+            finale.setOpacity(getOpacity());
+            finale.draw(coast.getCenterX(), coast.getMinY() - scale * (HEIGHT - 104), scale, t);
             lastShowTime = t;
             lastTitle = null;
             return;
         }
+        finale.setVisible(false);
         if (lastShowTime >= 0) sound.stopFireworks();
         lastShowTime = -1;
         double time = finalScore ? MatchCalendar.DURATION : calendar.matchTime();
@@ -91,6 +95,7 @@ final class MatchDisplay extends Canvas
 
     private void hide(SoundManager sound)
     {
+        finale.setVisible(false);
         if (lastShowTime >= 0 && sound != null) sound.stopFireworks();
         lastShowTime = -1;
         setVisible(false);

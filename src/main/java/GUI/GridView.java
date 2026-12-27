@@ -33,6 +33,7 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
@@ -203,6 +204,9 @@ public final class GridView
         canvasLayer.setMinSize(width, height);
         canvasLayer.setPrefSize(width, height);
         canvasLayer.setMaxSize(width, height);
+        // Anche un effetto non gestito dal layout può allargare il Group dello zoom.
+        // Limita i detriti dei veicoli alla griglia per non far scattare le barre di scorrimento.
+        canvasLayer.setClip(new Rectangle(width, height));
 
         // Le celle vuote sono già visibili anche prima del primo aggiornamento del modello.
         for (int row = 0; row < rows; row++)

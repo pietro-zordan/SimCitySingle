@@ -24,7 +24,7 @@ class AmbienceTest
     @Test
     void fiveMinuteCycleSwitchesWithTheSkyWithoutOverlap()
     {
-        double[] boundaries = {291, 16.5, 141, 181.5};
+        double[] boundaries = {285, 22.5, 141, 181.5};
         Ambience[] phases = Ambience.values();
         for (int i = 0; i < phases.length; i++)
         {

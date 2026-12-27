@@ -29,11 +29,36 @@ final class EveningSea
             new Stop(0.48, Color.web("#0858a4")), new Stop(0.76, Color.web("#06316e")),
             new Stop(1, Color.web("#060b32")));
 
+    private static final Color VIOLET = Color.web("#7c4cce");
+    private static final Color FLAMINGO = Color.web("#ff709e");
+    private static final Color APRICOT = Color.web("#ffad6e");
+    private static final Color PEARL = Color.web("#fff1b1");
+    private static final Color LAGOON = Color.web("#0ac3c9");
+    private static final Color INDIGO = Color.web("#26196d");
+
     private EveningSea() { }
 
-    static void paint(GraphicsContext g, double w, double h, Bounds island, double sunset, double moon)
+    // Il primo chiarore è lilla. La fascia dorata si allarga finché il mare torna turchese.
+    private static LinearGradient dawnLight(double moon, double dawn)
     {
-        if (sunset + moon < 0.01) return;
+        double morning = moon > 0 ? 0 : Math.min(1, (1 - dawn) * 1.5);
+        double gold = 0.11 + 0.05 * morning;
+        Color lilac = Color.web("#bda0ff");
+        Color sky = Color.web("#77deff");
+        return new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, FLAMINGO.interpolate(VIOLET, moon).interpolate(lilac, morning)),
+                new Stop(0.055, APRICOT.interpolate(FLAMINGO, moon).interpolate(ROSE, morning)),
+                new Stop(gold, PEARL.interpolate(FLAMINGO, moon).interpolate(Color.web("#fffaff"), morning)),
+                new Stop(gold + 0.065, APRICOT.interpolate(FLAMINGO, moon).interpolate(ROSE, morning)),
+                new Stop(0.30, FLAMINGO.interpolate(lilac, morning)),
+                new Stop(0.47, VIOLET.interpolate(sky, morning)),
+                new Stop(0.71, Color.web("#2263bd").interpolate(LAGOON, morning)),
+                new Stop(1, INDIGO.interpolate(Color.web("#114fa8"), morning)));
+    }
+
+    static void paint(GraphicsContext g, double w, double h, Bounds island, double sunset, double moon, double dawn)
+    {
+        if (sunset + moon + dawn < 0.01) return;
         g.save();
         if (moon > 0)
         {
@@ -47,21 +72,32 @@ final class EveningSea
             g.setFill(SUNSET);
             g.fillRect(0, 0, w, h);
         }
+        if (dawn > 0)
+        {
+            g.setGlobalAlpha(dawn * (1.48 - 0.62 * dawn));
+            g.setFill(dawnLight(moon, dawn));
+            g.fillRect(0, 0, w, h);
+        }
         // Piccole onde sovrapposte, più fitte nella fascia luminosa all'orizzonte.
-        Color highlight = ICE.interpolate(GLOW, sunset);
-        Color ripple = LILAC.interpolate(ROSE, sunset);
+        Color highlight = ICE.interpolate(GLOW, sunset).interpolate(PEARL, dawn);
+        Color ripple = LILAC.interpolate(ROSE, sunset + dawn);
         var random = new Random(506);
         int count = Math.min(540, (int) (w * h / 3400));
         for (int i = 0; i < count; i++)
         {
             double x = random.nextDouble() * w;
             double y = random.nextDouble() * h;
-            if (i % 3 == 0) y = h * 0.17 - x * h / w * 0.115 + y * 0.12 - 0.06 * h;
+            if (i % 3 == 0)
+            {
+                double line = 0.17 - x / w * 0.115;
+                line += dawn * (0.12 - line);
+                y = h * line + y * 0.12 - 0.06 * h;
+            }
             double width = (4 + 56 * Math.pow(random.nextDouble(), 3)) * Math.min(1.6, w / 1300);
             double alpha = 0.12 + random.nextDouble() * 0.42;
             if (island.contains(x, y)) continue;
             boolean bright = i % 3 == 0;
-            double warmth = bright ? sunset : sunset * Math.max(0, 1 - y / h);
+            double warmth = (dawn + sunset) * (bright ? 1 : Math.max(0, 1 - y / h));
             g.setGlobalAlpha(alpha * (warmth + moon * 0.53));
             g.setFill(bright ? highlight : ripple);
             g.fillRoundRect(x, y, width, bright ? 2.5 : 1.65, 3, 3);

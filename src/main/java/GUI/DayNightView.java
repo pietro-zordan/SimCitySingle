@@ -44,9 +44,9 @@ final class DayNightView
     private static final Lighting NIGHT = new Lighting(Color.web("#100e36"), Color.web("#274887"),
             Color.web("#605da9"), Color.web("#10143f", 0.44), Color.web("#86eeff"),
             Color.web("#121938"), 1, 0, 1);
-    private static final Lighting DAWN = new Lighting(Color.web("#698fbd"), Color.web("#e7b5af"),
-            Color.web("#ffdfa4"), Color.web("#f5b88a", 0.12), Color.web("#ffdda1"),
-            Color.web("#3f3552"), 0.35, 0.55, 0);
+    private static final Lighting DAWN = new Lighting(Color.web("#6446a0"), Color.web("#ff95bb"),
+            Color.web("#ffd181"), Color.web("#726bb2", 0.13), Color.web("#ffe09a"),
+            Color.web("#372653"), 0.52, 0.91, 0);
     private static final Lighting DAY = new Lighting(Color.web("#3586c9"), Color.web("#8bcdf0"),
             Color.web("#d9edf5"), Color.web("#ffffff", 0), Color.web("#7af4d1"),
             Color.web("#103953"), 0, 1, 0);

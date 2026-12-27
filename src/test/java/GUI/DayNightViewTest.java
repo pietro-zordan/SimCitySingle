@@ -102,9 +102,43 @@ class DayNightViewTest
     }
 
     @Test
-    void asphaltStaysCoolFromLateAfternoonThroughNight()
+    void dawnTakesThirtySecondsToPeakAndFortyFiveToReachDaylight()
     {
-        for (int time = 120; time <= 260; time++)
+        assertEquals(0, DayCycle.blend(270, PERIOD).weight(DayCycle.Phase.DAWN), 1e-9);
+        assertEquals(0.5, DayCycle.blend(285, PERIOD).weight(DayCycle.Phase.DAWN), 1e-9);
+        assertEquals(1, DayCycle.blend(300, PERIOD).weight(DayCycle.Phase.DAWN), 1e-9);
+        assertEquals(0.5, DayCycle.blend(322.5, PERIOD).weight(DayCycle.Phase.DAWN), 1e-9);
+        assertEquals(0, DayCycle.blend(345, PERIOD).weight(DayCycle.Phase.DAWN), 1e-9);
+        double previous = 1;
+        for (int time = 270; time <= 345; time++)
+        {
+            double lights = DayNightView.lightingAt(time).lights();
+            assertTrue(lights <= previous && previous - lights < 0.03);
+            previous = lights;
+        }
+        assertEquals(0, previous, 1e-9);
+    }
+
+    @Test
+    void sunriseClearsTheLeftPanelAndJoinsTheDayOrbit()
+    {
+        double start = DayCycle.sun(0).progress();
+        var previous = SkylineView.sunrise(1400, 900, start);
+        assertTrue(previous.x() - previous.radius() > 310);
+        for (int i = 1; i <= 450; i++)
+        {
+            var sun = SkylineView.sunrise(1400, 900, DayCycle.sun(i / 10.0).progress());
+            assertTrue(sun.x() >= previous.x() && sun.x() - previous.x() < 3);
+            assertTrue(sun.y() + sun.radius() < 145);
+            previous = sun;
+        }
+        assertEquals(SkylineView.orbit(1400, 900, DayCycle.sun(45).progress() - start), previous);
+    }
+
+    @Test
+    void asphaltStaysCoolThroughSunsetNightAndDawn()
+    {
+        for (int time = 120; time <= 345; time++)
         {
             Color tint = DayNightView.lightingAt(time).tint();
             Color road = CityTiles.STREET.interpolate(tint, tint.getOpacity());

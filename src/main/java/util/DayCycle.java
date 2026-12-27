@@ -4,9 +4,10 @@ package util;
 public final class DayCycle
 {
     public static final double SECONDS = 300;
-    public static final double DAWN_START = 0.04;
+    // 30 secondi di prima luce e altri 45 per arrivare al giorno pieno.
+    public static final double DAWN_START = 0;
     public static final double DAWN = 0.10;
-    public static final double DAY = 0.21;
+    public static final double DAY = 0.25;
     public static final double LATE_DAY = 0.50;
     public static final double SUNSET = 0.64;
     public static final double NIGHT = 0.77;
@@ -14,13 +15,13 @@ public final class DayCycle
     private static final double SUN_RISE = DAWN - 0.025;
     private static final double SUN_SET = SUNSET + 0.045;
     private static final double MOON_RISE = SUN_SET + 0.015;
-    private static final double MOON_SET = DAWN_START + 0.025;
+    private static final double MOON_SET = SUN_RISE - 0.01;
     private static final double ASTRO_FADE = 0.025;
 
     public enum Phase { NIGHT, DAWN, DAY, DUSK }
 
-    private static final double[] TIMES = {0, DAWN_START, DAWN, DAY, LATE_DAY, SUNSET, NIGHT, 1};
-    private static final Phase[] PHASES = {Phase.NIGHT, Phase.NIGHT, Phase.DAWN, Phase.DAY,
+    private static final double[] TIMES = {DAWN_START, DAWN, DAY, LATE_DAY, SUNSET, NIGHT, 1};
+    private static final Phase[] PHASES = {Phase.NIGHT, Phase.DAWN, Phase.DAY,
             Phase.DAY, Phase.DUSK, Phase.NIGHT, Phase.NIGHT};
 
     public record Blend(Phase from, Phase to, double progress)

@@ -15,7 +15,8 @@ final class WaterfrontLife
 {
     enum Scene
     {
-        GULLS(5, 23, 18), PLANE(49, 74, 22), METEOR(203, 273, 1.65);
+        GULLS(5, 23, 18), PLANE(49, 74, 22),
+        METEOR(203, (1 + DayCycle.DAWN_START - DayCycle.DAWN) * DayCycle.SECONDS - 2, 1.65);
 
         final double earliest;
         final double latest;

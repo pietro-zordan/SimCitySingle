@@ -99,7 +99,7 @@ final class DayNightView
             }
             else if (controls != null && controls.isVisible() && !blackout.isVisible())
             {
-                skyline.moveBoats(seconds);
+                skyline.moveTraffic(seconds);
             }
             // Evita di ricalcolare lo stile CSS dell'intera interfaccia a ogni fotogramma.
             if (lastPaletteFrame == 0 || now - lastPaletteFrame >= PALETTE_INTERVAL)

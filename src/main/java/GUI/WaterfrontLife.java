@@ -80,38 +80,42 @@ final class WaterfrontLife
         return null;
     }
 
-    void draw(GraphicsContext g, double w, double h, double seconds,
-              double snow, RainWeather.Frame rain)
+    void drawMeteor(GraphicsContext g, double w, double h, double clear)
     {
-        Scene scene = sceneAt(seconds);
-        if (scene == null || scene == Scene.PLANE) return;
-        double clear = 1 - Math.max(snow, rain.clouds());
-        double opacity = Math.min(1, Math.min(progress, 1 - progress) * 9);
-        opacity *= clear;
-        if (opacity <= 0) return;
-
+        if (clear <= 0) return;
         g.save();
-        g.setGlobalAlpha(opacity);
+        g.setGlobalAlpha(fade() * clear);
         g.setLineCap(StrokeLineCap.ROUND);
         double scale = Math.max(0.55, Math.min(1.35, Math.min(w / 1250, h / 860)));
-        if (scene == Scene.METEOR)
-        {
-            meteor(g, w, h, scale);
-        }
-        else
-        {
-            double x = progress * (w + 180) - 90;
-            if (direction < 0) x = w - x;
-            double y = h * (0.32 - 0.17 * progress) + 10 * Math.sin(seconds);
-            g.translate(x, y);
-            g.scale(direction * scale, scale);
-            gulls(g, seconds);
-        }
+        meteor(g, w, h, scale);
         g.restore();
     }
 
-    private void gulls(GraphicsContext g, double time)
+    private double fade()
     {
+        return Math.min(1, Math.min(progress, 1 - progress) * 9);
+    }
+
+    record Flock(double x, double y, int direction, double opacity)
+    {
+        double anchorX() { return direction > 0 ? 130 : 20; }
+    }
+
+    // Lo stormo sorvola il terzo superiore della città, in entrambe le direzioni.
+    Flock flock(double w, double h, double time)
+    {
+        double x = progress * (w + 280) - 140;
+        double y = h * (0.43 - 0.20 * progress) + 10 * Math.sin(time);
+        return new Flock(direction > 0 ? x : w - x, y, direction, fade());
+    }
+
+    void drawGulls(GraphicsContext g, double time, Flock route)
+    {
+        g.clearRect(0, 0, g.getCanvas().getWidth(), g.getCanvas().getHeight());
+        g.save();
+        g.translate(route.anchorX(), 50);
+        g.scale(route.direction(), 1);
+        g.setLineCap(StrokeLineCap.ROUND);
         for (int i = 0; i < 5; i++)
         {
             g.save();
@@ -137,6 +141,7 @@ final class WaterfrontLife
             g.fillOval(3, -1.2, 2.4, 1.4);
             g.restore();
         }
+        g.restore();
     }
 
     record Flight(double x, double y, double angle) { }
@@ -152,7 +157,7 @@ final class WaterfrontLife
                 Math.toDegrees(Math.atan2(dy, dx)));
     }
 
-    void drawPlane(GraphicsContext g, double time)
+    void drawPlane(GraphicsContext g, boolean blink)
     {
         g.clearRect(0, 0, g.getCanvas().getWidth(), g.getCanvas().getHeight());
         g.save();
@@ -184,7 +189,7 @@ final class WaterfrontLife
         g.fillOval(-9, -14, 3, 3);
         g.setFill(Color.LIGHTGREEN);
         g.fillOval(-9, 11, 3, 3);
-        if (time % 1.7 < 0.23)
+        if (blink)
         {
             g.setFill(Color.WHITE);
             g.fillOval(-10, 10, 4, 4);

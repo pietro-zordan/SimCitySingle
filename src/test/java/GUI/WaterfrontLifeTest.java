@@ -49,6 +49,29 @@ class WaterfrontLifeTest
     }
 
     @Test
+    void flockCrossesTheCityInBothDirectionsAndMovesBetweenSkyUpdates()
+    {
+        var life = new WaterfrontLife(32);
+        var directions = new java.util.HashSet<Integer>();
+        for (int day = 0; day < 20; day++)
+        {
+            double start = day * DayCycle.SECONDS + 5;
+            while (start < day * DayCycle.SECONDS + 24 && life.sceneAt(start) == null) start += 0.05;
+            double mid = start + WaterfrontLife.Scene.GULLS.duration / 2;
+            assertEquals(WaterfrontLife.Scene.GULLS, life.sceneAt(mid));
+            var a = life.flock(1400, 900, mid);
+            assertEquals(700, a.x(), 5);
+            assertTrue(a.y() > 250 && a.y() < 350);
+            assertEquals(1, a.opacity());
+            directions.add(a.direction());
+            life.sceneAt(mid + 1.0 / 60);
+            var b = life.flock(1400, 900, mid + 1.0 / 60);
+            assertEquals(1680.0 / 18 / 60, (b.x() - a.x()) * a.direction(), 1e-6);
+        }
+        assertEquals(java.util.Set.of(-1, 1), directions);
+    }
+
+    @Test
     void nosePointsAlongTheFlightPathInBothDirections()
     {
         var life = new WaterfrontLife(32);

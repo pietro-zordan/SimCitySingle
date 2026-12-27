@@ -30,6 +30,9 @@ final class SkylineView extends Pane
     final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
     private final Canvas disc = new Canvas();
     private final Canvas aircraft = new Canvas(220, 42);
+    private final Canvas flock = new Canvas(150, 100);
+    private boolean beacon;
+    private double lastWingFrame = Double.NEGATIVE_INFINITY;
     private final Rotate heading = new Rotate(0, 195, 21);
     private final Canvas passing = new Canvas();
     private final GraphicsContext g = passing.getGraphicsContext2D();
@@ -51,6 +54,9 @@ final class SkylineView extends Pane
         aircraft.setMouseTransparent(true);
         aircraft.setVisible(false);
         aircraft.getTransforms().add(heading);
+        flock.setManaged(false);
+        flock.setMouseTransparent(true);
+        flock.setVisible(false);
         passing.setManaged(false);
         getChildren().addAll(water, frame, wave.sea, disc, boats.trail, boats, harbor, passing);
     }
@@ -67,6 +73,7 @@ final class SkylineView extends Pane
     }
 
     Canvas flight() { return aircraft; }
+    Canvas flock() { return flock; }
 
     void follow(MapViewport viewport)
     {
@@ -97,14 +104,17 @@ final class SkylineView extends Pane
         drawSky(w, h);
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
-        drawPassages(w, h, coast);
+        var scene = life.sceneAt(time);
+        moveFlights(scene, w, h);
+        drawPassages(w, h, coast, scene == WaterfrontLife.Scene.METEOR);
     }
 
-    void moveBoats(double time)
+    void moveTraffic(double time)
     {
         this.time = time;
         boats.move(time);
         harbor.moveShip(time);
+        moveFlights(life.sceneAt(time), getWidth(), getHeight());
     }
 
     record Orbit(double x, double y, double radius) { }
@@ -222,25 +232,53 @@ final class SkylineView extends Pane
         pen.restore();
     }
 
-    // Si aggiorna soltanto la fascia interessata dal passaggio. A riposo il livello resta nascosto.
-    private void drawPassages(double w, double h, Bounds coast)
+    // La posizione segue ogni fotogramma. Cambiano solo le ali e il lampeggiante.
+    private void moveFlights(WaterfrontLife.Scene scene, double w, double h)
     {
-        WaterfrontLife.Scene scene = life.sceneAt(time);
-        boolean flying = scene == WaterfrontLife.Scene.PLANE;
         double clear = 1 - Math.max(snow, rain.clouds());
-        aircraft.setVisible(flying && clear > 0 && aircraft.getParent() != null);
-        if (aircraft.isVisible())
+        boolean flying = scene == WaterfrontLife.Scene.PLANE && clear > 0 && aircraft.getParent() != null;
+        if (flying)
         {
             var route = life.flight(w, h);
-            var position = aircraft.getParent().sceneToLocal(localToScene(route.x(), route.y()));
-            aircraft.relocate(position.getX() - 195, position.getY() - 21);
+            position(aircraft, route.x(), route.y(), 195, 21);
             heading.setAngle(route.angle());
             aircraft.setOpacity(clear);
-            life.drawPlane(aircraft.getGraphicsContext2D(), time);
+            boolean blink = time % 1.7 < 0.23;
+            if (!aircraft.isVisible() || blink != beacon)
+            {
+                beacon = blink;
+                life.drawPlane(aircraft.getGraphicsContext2D(), blink);
+            }
         }
-        if (flying) scene = null;
+        aircraft.setVisible(flying);
+
+        boolean birds = scene == WaterfrontLife.Scene.GULLS && clear > 0 && flock.getParent() != null;
+        if (birds)
+        {
+            var route = life.flock(w, h, time);
+            position(flock, route.x(), route.y(), route.anchorX(), 50);
+            flock.setOpacity(clear * route.opacity());
+            if (!flock.isVisible() || time < lastWingFrame || time - lastWingFrame >= 1.0 / 30)
+            {
+                lastWingFrame = time;
+                life.drawGulls(flock.getGraphicsContext2D(), time, route);
+            }
+        }
+        flock.setVisible(birds);
+    }
+
+    private void position(Canvas sprite, double x, double y, double anchorX, double anchorY)
+    {
+        var point = sprite.getParent().sceneToLocal(localToScene(x, y));
+        sprite.setTranslateX(point.getX() - anchorX);
+        sprite.setTranslateY(point.getY() - anchorY);
+    }
+
+    // Il livello largo quanto la finestra serve solo per il meteo e la meteora.
+    private void drawPassages(double w, double h, Bounds coast, boolean meteor)
+    {
         boolean weather = rain.clouds() > 0 || rain.rainbow() > 0;
-        passing.setVisible(scene != null || weather);
+        passing.setVisible(meteor || weather);
         if (!passing.isVisible()) return;
 
         double height = Math.ceil(h * 0.56);
@@ -253,7 +291,7 @@ final class SkylineView extends Pane
         g.save();
         if (rain.clouds() > 0) rainClouds(lighting, w, h, time, rain.clouds());
         if (rain.rainbow() > 0 && lighting.sun() > 0) rainbow(coast, rain.rainbow() * lighting.sun());
-        if (scene != null) life.draw(g, w, h, time, snow, rain);
+        if (meteor) life.drawMeteor(g, w, h, 1 - Math.max(snow, rain.clouds()));
         g.restore();
     }
 

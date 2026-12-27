@@ -165,6 +165,18 @@ final class WeatherCycle
         return manual;
     }
 
+    // Il bagliore è soltanto visivo. Non anticipa il fulmine, il tuono o il danno.
+    Strike charging(double time)
+    {
+        if (clearing) return null;
+        for (Strike strike : strikes)
+        {
+            double remaining = strike.time - time;
+            if (remaining > 0 && remaining < 0.75) return strike;
+        }
+        return null;
+    }
+
     Strike flash(double time)
     {
         if (clearing) return null;

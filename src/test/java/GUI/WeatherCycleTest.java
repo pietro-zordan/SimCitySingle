@@ -37,6 +37,39 @@ class WeatherCycleTest
     }
 
     @Test
+    void glowPrecedesTheSameStrikeWithoutTriggeringItsThunder()
+    {
+        var cycle = new WeatherCycle(new Random(10));
+        cycle.toggle(STORM, 0);
+        cycle.update(5.35);
+        var bolt = cycle.flash(5.35);
+        assertNotNull(bolt);
+        assertNull(cycle.charging(bolt.time() - 0.8));
+        assertSame(bolt, cycle.charging(bolt.time() - 0.5));
+        assertNull(cycle.flash(bolt.time() - 0.5));
+        assertNull(cycle.thunder(bolt.time() - 0.5));
+        assertNull(cycle.charging(bolt.time()));
+        assertSame(bolt, cycle.flash(bolt.time()));
+        assertSame(bolt, cycle.thunder(bolt.thunderTime()));
+        assertNull(cycle.thunder(bolt.thunderTime()));
+    }
+
+    @Test
+    void clearingTheStormDuringTheGlowCancelsTheStrike()
+    {
+        var cycle = new WeatherCycle(new Random(42));
+        cycle.toggle(STORM, 0);
+        double time = 3.2;
+        while (time < 5.4 && cycle.charging(time) == null) time += 0.05;
+        var upcoming = cycle.charging(time);
+        assertNotNull(upcoming);
+        cycle.toggle(STORM, time);
+        assertNull(cycle.charging(time));
+        assertNull(cycle.flash(upcoming.time()));
+        assertNull(cycle.thunder(upcoming.thunderTime()));
+    }
+
+    @Test
     void threeStrikesHaveSeparateDelayedThunder()
     {
         var cycle = new WeatherCycle(new Random(123));

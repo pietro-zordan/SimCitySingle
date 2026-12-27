@@ -116,6 +116,7 @@ final class DayNightView
             {
                 lastWeatherFrame = now;
                 effects.draw(controls, seconds, weather, lighting.lights());
+                skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
                 cityLife.setVisible(trafficVisible || siteVisible);
@@ -171,6 +172,7 @@ final class DayNightView
     SkylineView attach(Pane gameRoot, Pane blackout)
     {
         this.blackout = blackout;
+        effects.attachReflections(skyline);
         skyRain.widthProperty().bind(gameRoot.widthProperty());
         skyRain.heightProperty().bind(gameRoot.heightProperty());
         skyFlakes.widthProperty().bind(gameRoot.widthProperty());
@@ -345,7 +347,7 @@ final class DayNightView
     {
         if (controls != null && controls.isVisible() && !blackout.isVisible())
         {
-            skyline.draw(lighting, seconds, snow.cover(), rain);
+            skyline.draw(lighting, seconds, snow.cover(), rain, weather.type() == WeatherCycle.Type.STORM);
         }
     }
 

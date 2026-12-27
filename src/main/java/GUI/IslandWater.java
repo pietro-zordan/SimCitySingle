@@ -35,6 +35,10 @@ final class IslandWater extends Pane
     private final Canvas bed = new Canvas();
     private final Path surf = new Path();
     private final Path[] waves = {new Path(), new Path(), new Path()};
+    private final Path[] breakers = {new Path(), new Path(), new Path(), new Path()};
+    private double previousTime;
+    private double stormOffset;
+    private double wind;
     private final CoastalIce ice = new CoastalIce();
     private Bounds coast;
     private DayNightView.Lighting palette;
@@ -52,6 +56,13 @@ final class IslandWater extends Pane
             path.setStrokeWidth(2.2);
             path.setStrokeLineCap(StrokeLineCap.ROUND);
             getChildren().add(path);
+        }
+        for (Path crest : breakers)
+        {
+            crest.setStroke(null);
+            crest.setFill(FOAM);
+            crest.setVisible(false);
+            getChildren().add(crest);
         }
         getChildren().add(ice);
         for (var node : getChildren()) node.setManaged(false);
@@ -78,16 +89,85 @@ final class IslandWater extends Pane
         double frozen = CoastalIce.amount(snow);
         ice.update(coast, width, height, frozen, light.lights());
         surf.setOpacity(1 - frozen);
-        // Le creste si muovono a velocità diverse senza ripercorrere tutte le curve.
-        double tide = Math.sin(time * 1.65) * 3.8 * (1 - frozen);
+        if (wind == 0) waves(time, frozen);
+    }
+
+    // Integra solo la velocità aggiuntiva. Nessun salto di fase quando torna il sereno.
+    void moveStorm(double time, double amount)
+    {
+        double dt = Math.max(0, Math.min(0.1, time - previousTime));
+        previousTime = time;
+        if (atSea) amount = 0;
+        if (wind == 0 && amount == 0) return;
+        wind = amount;
+        stormOffset += dt * wind * 1.65;
+        for (int i = 0; i < breakers.length; i++)
+        {
+            Path crest = breakers[i];
+            crest.setVisible(wind > 0);
+            double phase = (time * (0.36 + i * 0.044) + i * 0.25) % 1;
+            double foam = Math.sin(Math.PI * phase);
+            crest.setOpacity(wind * foam * foam * 0.92);
+            crest.setTranslateX((phase - 0.5) * 55);
+            crest.setTranslateY(7 * phase - 4 * foam);
+        }
+        if (coast != null && wind > 0) waves(time, 0);
+    }
+
+    private void waves(double time, double frozen)
+    {
+        double clock = time + stormOffset;
+        double tide = Math.sin(clock * 1.65) * (3.8 + 5.2 * wind) * (1 - frozen);
         surf.setScaleX(1 + tide / Math.max(1, coast.getWidth()));
         surf.setScaleY(1 + tide / Math.max(1, coast.getHeight()));
         for (int i = 0; i < waves.length; i++)
         {
-            double phase = time * (1.25 + 0.15 * i) + i * 2.1;
-            waves[i].setTranslateX(4 * Math.sin(phase));
-            waves[i].setTranslateY(2.2 * Math.cos(phase));
+            double phase = clock * (1.25 + 0.15 * i) + i * 2.1;
+            waves[i].setTranslateX((4 + 5 * wind) * Math.sin(phase));
+            waves[i].setTranslateY((2.2 + 2.5 * wind) * Math.cos(phase));
             waves[i].setOpacity((0.58 + 0.30 * Math.sin(phase)) * (1 - 0.4 * frozen));
+        }
+    }
+
+    // Una schiuma inclinata dal vento, con la punta ricurva e due spruzzi staccati.
+    private void whitecaps(double w, double h)
+    {
+        for (Path crest : breakers) crest.getElements().clear();
+        Random random = new Random(211);
+        int count = Math.min(260, (int) (w * h / 8100));
+        for (int i = 0; i < count; i++)
+        {
+            double x = w * random.nextDouble();
+            double y = h * random.nextDouble();
+            if (coast.intersects(x - 54, y - 18, 108, 36)) continue;
+            double r = random.nextDouble(0.58, 1.21);
+            double height = r * random.nextDouble(0.6, 1.15);
+            var path = breakers[i % breakers.length].getElements();
+            if (i % 3 == 0)
+            {
+                // Schiuma già rotta, lunga e bassa.
+                path.addAll(new MoveTo(x - 21 * r, y),
+                        new QuadCurveTo(x - 9 * r, y + 3 * height, x - 3 * r, y - 2 * height),
+                        new QuadCurveTo(x + 6 * r, y + height, x + 17 * r, y - 3 * height),
+                        new QuadCurveTo(x + 4 * r, y + 4 * height, x - 3 * r, y + height),
+                        new QuadCurveTo(x - 13 * r, y + 5 * height, x - 21 * r, y), new ClosePath());
+            }
+            else
+            {
+                path.addAll(new MoveTo(x - 18 * r, y + 3 * height),
+                        new QuadCurveTo(x - 7 * r, y + 2 * height, x, y - 4 * height),
+                        new QuadCurveTo(x + 5 * r, y - 8 * height, x + 12 * r, y - 5 * height),
+                        new QuadCurveTo(x + 3 * r, y - 3 * height, x + 16 * r, y + height),
+                        new QuadCurveTo(x + 9 * r, y + 2 * height, x + 4 * r, y - height),
+                        new QuadCurveTo(x - 4 * r, y + 4 * height, x - 18 * r, y + 3 * height), new ClosePath());
+            }
+            for (int drop = 0; drop < i % 3; drop++)
+            {
+                double cx = x + (11 + drop * 5) * r;
+                double cy = y - (9 - drop * 2) * height;
+                path.addAll(new MoveTo(cx - 2 * r, cy), new QuadCurveTo(cx, cy - 3 * r, cx + 2 * r, cy),
+                        new QuadCurveTo(cx, cy + 2 * r, cx - 2 * r, cy), new ClosePath());
+            }
         }
     }
 
@@ -114,6 +194,7 @@ final class IslandWater extends Pane
         }
         outline(g, unit, 26, BANDS.length, resized);
         texture(g, w, h, resized);
+        if (resized) whitecaps(w, h);
 
         // Il velo della città desaturerebbe la costa. Sole e luna sono su un livello separato.
         if (atSea)

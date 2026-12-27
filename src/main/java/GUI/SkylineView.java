@@ -42,6 +42,10 @@ final class SkylineView extends Pane
     private DayNightView.Lighting lighting = DayNightView.lightingAt(0);
     private double time;
     private double snow;
+    private boolean thunderstorm;
+    private double sunSide;
+    private static final double[] RAY_SLOPES = {-0.43, -0.32, -0.23, -0.05, 0.14, 0.25, 0.41};
+    private static final double[] RAY_WIDTHS = {0.034, 0.018, 0.095, 0.128, 0.023, 0.076, 0.025};
     private RainWeather.Frame rain = RainWeather.CLEAR;
 
     SkylineView()
@@ -67,6 +71,11 @@ final class SkylineView extends Pane
         getChildren().addAll(getChildren().indexOf(boats.trail), java.util.List.of(hunt, flight));
     }
 
+    void addReflections(Canvas lightning, Canvas manual)
+    {
+        getChildren().addAll(getChildren().indexOf(water) + 1, java.util.List.of(lightning, manual));
+    }
+
     void setAtSea(boolean active)
     {
         water.setAtSea(active);
@@ -84,15 +93,22 @@ final class SkylineView extends Pane
     @Override
     protected void layoutChildren()
     {
-        draw(lighting, time, snow, rain);
+        draw(lighting, time, snow, rain, thunderstorm);
     }
 
-    void draw(DayNightView.Lighting light, double seconds, double snow, RainWeather.Frame rain)
+    void moveStorm(double seconds, double storm)
+    {
+        water.moveStorm(seconds, storm);
+    }
+
+    void draw(DayNightView.Lighting light, double seconds, double snow, RainWeather.Frame rain, boolean storm)
     {
         this.lighting = light;
         this.time = seconds;
         this.snow = snow;
+        this.thunderstorm = storm;
         this.rain = rain;
+        if (!storm || rain.rainbow() == 0) sunSide = 0;
         double w = getWidth();
         double h = getHeight();
         if (viewport == null || w <= 0 || h <= 0) return;
@@ -290,7 +306,12 @@ final class SkylineView extends Pane
         g.clearRect(0, 0, w, height);
         g.save();
         if (rain.clouds() > 0) rainClouds(lighting, w, h, time, rain.clouds());
-        if (rain.rainbow() > 0 && lighting.sun() > 0) rainbow(coast, rain.rainbow() * lighting.sun());
+        if (rain.rainbow() > 0 && lighting.sun() > 0)
+        {
+            double sun = rain.rainbow() * lighting.sun();
+            if (thunderstorm) sunbeams(w, h, sun);
+            rainbow(coast, sun);
+        }
         if (meteor) life.drawMeteor(g, w, h, 1 - Math.max(snow, rain.clouds()));
         g.restore();
     }
@@ -317,6 +338,69 @@ final class SkylineView extends Pane
             g.lineTo(w + unit * 5, -1);
             g.closePath();
             g.fill();
+        }
+        g.restore();
+    }
+
+    // La schiarita resta dietro la città. La luce entra dal lato del sole.
+    private void sunbeams(double w, double h, double strength)
+    {
+        if (sunSide == 0)
+        {
+            double arc = DayCycle.sun(time).progress() - DAWN_OFFSET;
+            Orbit sun = orbit(w, h, arc < 0 ? arc + 1 : arc);
+            sunSide = sun.x() < w * 0.5 ? 1 : -1;
+        }
+        double x = w * (0.5 - sunSide * 0.265);
+        g.save();
+        g.translate(x, 0);
+        g.scale(sunSide, 1);
+        g.setGlobalAlpha(strength);
+        double radius = h * 0.24;
+        g.setFill(new RadialGradient(0, 0, 0, 0, radius, false, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#fffbd7cf")), new Stop(1, Color.web("#fff9c600"))));
+        g.fillRect(-radius, 0, radius * 2, radius);
+        for (int i = 0; i < RAY_SLOPES.length; i++)
+        {
+            double slope = RAY_SLOPES[i] + 0.06 * Math.sin(time * 0.57 + i * 0.16);
+            double length = h * (0.39 + 0.12 * Math.cos(i * 2.4));
+            double half = RAY_WIDTHS[i] * length;
+            g.setFill(new LinearGradient(0, 0, 0, length, false, CycleMethod.NO_CYCLE,
+                    new Stop(0, Color.web("#fffce494")), new Stop(0.55, Color.web("#fff7c43d")),
+                    new Stop(1, Color.web("#fff9d400"))));
+            g.beginPath();
+            g.moveTo(slope * 60 - half * 0.12, 0);
+            g.lineTo(slope * 60 + half * 0.12, 0);
+            g.lineTo(slope * (60 + length) + half, length);
+            g.lineTo(slope * (60 + length) - half, length);
+            g.fill();
+        }
+        // Restano due lembi di nuvola, con il bordo controluce ai lati del varco.
+        g.scale(h / 900, h / 900);
+        g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#7d9bb4")), new Stop(0.82, Color.web("#d1e4ec")),
+                new Stop(1, Color.web("#fff4d1"))));
+        for (int side : new int[]{-1, 1})
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                double r = 28 + 12 * Math.sin(i * 2.4 + side);
+                double cx = side * (55 + i * 36 + 10 * Math.sin(time * 0.55));
+                g.setGlobalAlpha(strength * (0.85 - i * 0.14));
+                g.fillOval(cx - 1.4 * r, -r * 1.2, 2.8 * r, 2.1 * r);
+            }
+        }
+        // Scintillii sul tratto di mare illuminato.
+        g.setFill(Color.web("#fffee0"));
+        for (int i = 0; i < 14; i++)
+        {
+            double t = time * 1.6 + i * 4.3;
+            double px = 56 * Math.sin(i * 9.2) + 6 * Math.sin(t);
+            double py = 63 + (i * 73 % 202);
+            double size = 1.4 + 2.1 * Math.pow(Math.sin(t), 4);
+            g.setGlobalAlpha(strength * size / 4);
+            g.fillOval(px - size, py - 0.8, size * 2, 1.6);
+            g.fillOval(px - 0.7, py - size * 1.3, 1.4, size * 2.6);
         }
         g.restore();
     }

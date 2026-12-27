@@ -297,11 +297,15 @@ public final class GameView implements GameObserver
         toast.setStyle(
                 "-fx-background-color: rgba(0,0,0,0.75);"
                         + "-fx-text-fill: white;"
-                        + "-fx-padding: 12 24 12 24;"
+                        + "-fx-padding: 5 16;"
                         + "-fx-background-radius: 8;"
                         + "-fx-font-size: 14px;"
         );
 
+        toast.setWrapText(true);
+        toast.setTextAlignment(TextAlignment.CENTER);
+        toast.setAlignment(Pos.CENTER);
+        toast.setMaxSize(580, 46);
         toast.setVisible(false);
         toast.setMouseTransparent(true);
 
@@ -686,11 +690,19 @@ public final class GameView implements GameObserver
             });
         }
 
-        VBox gridColumn = new VBox(4, mapViewport.getView());
+        // Usa lo spazio già riservato sopra l'isola. Il testo non ridimensiona la mappa.
+        double headroom = mapViewport.isExpanded() ? 156 : 108;
+        var achievement = achievementNotificationView.getView();
+        StackPane notices = new StackPane(achievement, toast);
+        notices.setMouseTransparent(true);
+        notices.setMinSize(0, headroom);
+        notices.setPrefSize(0, headroom);
+        notices.setMaxHeight(headroom);
+        StackPane.setAlignment(achievement, Pos.TOP_CENTER);
+        StackPane.setAlignment(toast, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(toast, new Insets(0, 0, 4, 0));
+        VBox gridColumn = new VBox(notices, mapViewport.getView());
         gridColumn.setAlignment(Pos.CENTER);
-        // Sposta solo la colonna della città verso il basso. Il pannello degli strumenti
-        // occupa già parte dello spazio sotto l'isola.
-        gridColumn.setPadding(new Insets(mapViewport.isExpanded() ? 156 : 108, 0, 0, 0));
 
         HBox centralContent = new HBox(leftPanel, sideGap(), gridColumn, sideGap(), rightPanel);
 
@@ -719,7 +731,7 @@ public final class GameView implements GameObserver
         gameRoot.setBottom(bottomPanel);
 
         StackPane rootWithToast = new StackPane(fitGameToWindow(mapViewport),
-                toast, achievementNotificationView.getView(), gameOverView.getView(), invitationView.getView());
+                gameOverView.getView(), invitationView.getView());
 
         // Il lettore delle lettere e l'icona d'angolo restano sopra al gioco.
         mailboxView.attachTo(rootWithToast);
@@ -727,11 +739,6 @@ public final class GameView implements GameObserver
         // Il buio dell'incontro UFO copre anche i pannelli laterali.
         ufoEncounterView = new UfoEncounterView(controller, gridView, mapViewport, soundManager);
         rootWithToast.getChildren().add(ufoEncounterView.getView());
-
-        StackPane.setAlignment(achievementNotificationView.getView(), Pos.TOP_CENTER);
-        StackPane.setMargin(achievementNotificationView.getView(), Insets.EMPTY);
-
-        StackPane.setAlignment(toast, Pos.CENTER);
 
         StackPane.setAlignment(gameOverView.getView(), Pos.CENTER);
 
@@ -758,8 +765,8 @@ public final class GameView implements GameObserver
         rootWithToast.getChildren().add(1, dayNight.getSkyFlakes());
         rootWithToast.getChildren().add(2, dayNight.getSkyRain());
         news = new NewsHelicopter(mapViewport, soundManager);
-        // Sopra la città, sotto notifiche e finestre di dialogo.
-        rootWithToast.getChildren().add(rootWithToast.getChildren().indexOf(toast), news);
+        // Sopra la città, sotto le finestre di dialogo.
+        rootWithToast.getChildren().add(rootWithToast.getChildren().indexOf(gameOverView.getView()), news);
         sea = new SeaView(dayNight, mapViewport, soundManager, leftPanel, rightPanel);
         sea.visibleProperty().addListener((observable, previous, active) ->
         {

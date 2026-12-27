@@ -27,6 +27,7 @@ public class SoundManager
     private double rainIntensity;
     private final AudioTrack seaTheme;
     private final AudioTrack monsterTheme;
+    private final AudioTrack stadiumWave;
     private final AudioTrack seaBubbles;
     private final AudioTrack seaBreach;
     private final AudioTrack seaPlunge;
@@ -93,6 +94,7 @@ public class SoundManager
         seaTheme.setVolume(0.35);
         monsterTheme = loadClip("sea_monster.wav");
         monsterTheme.setVolume(0.45);
+        stadiumWave = loadClip("stadium_wave.wav");
         seaBubbles = loadClip("sea_bubbles.wav");
         seaBreach = loadClip("sea_breach.wav");
         seaPlunge = loadClip("sea_plunge.wav");
@@ -465,6 +467,7 @@ public class SoundManager
             seaTheme.stop();
             monsterTheme.stop();
         }
+        stadiumWave.stop();
         // Il meteo della città continua anche durante l'incontro.
         policeSiren.stop();
         stopSite();
@@ -484,6 +487,13 @@ public class SoundManager
         seaPlunge.stop();
         // La traccia corretta riparte dal prossimo aggiornamento dell'orologio.
     }
+
+    public void playStadiumWave(double pitch)
+    {
+        if (siteAudible()) stadiumWave.play(0.43, 0, pitch);
+    }
+
+    public void stopStadiumWave() { stadiumWave.stop(); }
 
     public void playSeaBubbles(double balance)
     {
@@ -691,6 +701,7 @@ public class SoundManager
 
     public void stopAmbience()
     {
+        stadiumWave.stop();
         policeSiren.stop();
         setFireBrigade(0, false);
         setSnowIntensity(0);
@@ -717,6 +728,7 @@ public class SoundManager
     {
         setNewsRotor(0);
         policeSiren.stop();
+        stadiumWave.stop();
         stopSeaBubbles();
         if (atSea) stopSea();
         achievementSound.stop();

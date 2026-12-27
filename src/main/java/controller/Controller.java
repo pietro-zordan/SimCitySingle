@@ -22,6 +22,8 @@ public final class Controller
     private final Grid grid;
     private final City city;
     private final Simulation simulation;
+    private final MatchCalendar calendar = new MatchCalendar();
+
     private final AchievementManager achievementManager;
     private final AchievementChecker achievementChecker;
     private final CopyOnWriteArrayList<GameObserver> observers = new CopyOnWriteArrayList<>();
@@ -905,10 +907,14 @@ public final class Controller
         return simulation.getActiveTsunamiAdvancementLength();
     }
 
+    public MatchCalendar matchCalendar() { return calendar; }
+
     // Crea i dati necessari per salvare lo stato attuale della partita.
     public Progress createProgress()
     {
-        return Progress.fromGame(grid, city, simulation);
+        Progress progress = Progress.fromGame(grid, city, simulation);
+        progress.saveCalendar(calendar);
+        return progress;
     }
 
     /** Fornisce alla vista la casella di posta della partita corrente. */

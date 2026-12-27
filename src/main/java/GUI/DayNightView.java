@@ -2,6 +2,7 @@ package GUI;
 
 import audio.SoundManager;
 import util.DayCycle;
+import model.MatchCalendar;
 import controller.Controller;
 import javafx.animation.AnimationTimer;
 import javafx.beans.property.BooleanProperty;
@@ -79,6 +80,8 @@ final class DayNightView
     private long lastWeatherFrame;
     private long lastPulse;
     private double seconds;
+    private double resumedAt;
+    private MatchCalendar calendar;
     private boolean atSea;
     private SoundManager soundManager;
 
@@ -91,7 +94,7 @@ final class DayNightView
             {
                 startedAt = now;
             }
-            seconds = (now - startedAt) / 1_000_000_000.0;
+            seconds = resumedAt + (now - startedAt) / 1_000_000_000.0;
             if (lastFrame == 0 || now - lastFrame >= FRAME_INTERVAL)
             {
                 lastFrame = now;
@@ -118,6 +121,8 @@ final class DayNightView
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
+                calendar.update(seconds, cityLife.match.hasOpenStadium());
+                cityLife.match.advance(calendar.matchTime(), calendar.fixture(), trafficVisible, soundManager);
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
                 cityLife.setVisible(trafficVisible || siteVisible);
                 // La linea della scossa ridisegna anche i lotti vuoti. Tieni i lavori sopra di essa.
@@ -401,9 +406,14 @@ final class DayNightView
 
     CityLife getCityLife() { return cityLife; }
 
-    void start(SoundManager soundManager)
+    void start(SoundManager soundManager, MatchCalendar calendar)
     {
         this.soundManager = soundManager;
+        this.calendar = calendar;
+        resumedAt = calendar.seconds();
+        seconds = resumedAt;
+        if (resumedAt > 0) weather.suspend(resumedAt);
+        apply(lightingAt(seconds));
         startedAt = 0;
         lastFrame = 0;
         lastPaletteFrame = 0;

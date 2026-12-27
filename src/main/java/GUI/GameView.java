@@ -777,7 +777,7 @@ public final class GameView implements GameObserver
         {
             sea.bindPanel(panel);
         }
-        dayNight.start(soundManager);
+        dayNight.start(soundManager, controller.matchCalendar());
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract));
         gameScene.addEventFilter(KeyEvent.ANY, event ->

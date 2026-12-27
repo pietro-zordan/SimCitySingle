@@ -23,6 +23,7 @@ final class CityLife extends Canvas
     private static final Color SMOKE = Color.web("#677c90");
     private final GraphicsContext g = getGraphicsContext2D();
     private final SnowTracks tracks = new SnowTracks();
+    final StadiumMatch match = new StadiumMatch();
     final CityDetails details = new CityDetails();
     final StreetTraffic traffic = new StreetTraffic(new Random());
     final RebuildSite site = new RebuildSite(traffic);
@@ -45,6 +46,7 @@ final class CityLife extends Canvas
         tracks.clear();
         buildings.clear();
         stadiums.clear();
+        match.clear();
         details.clearParks();
         site.clear();
         traffic.reset(step, (int) Math.round(height / step), (int) Math.round(width / step));
@@ -69,6 +71,7 @@ final class CityLife extends Canvas
         traffic.updateRoad(cell, road);
         traffic.trips.updateBuilding(cell, usable && !road && state.displayType() != ConstructionType.GRASS);
         buildings.remove(cell);
+        match.updateCell(cell, x, y, usable ? state.stadium() : null);
         stadiums.remove(cell);
         if (usable && state.stadium() != null && state.stadium().row() == 1 && state.stadium().column() == 1
                 && state.stadium().work() < model.Stadium.BUILD_TICKS)
@@ -117,12 +120,13 @@ final class CityLife extends Canvas
         }
         boolean active = details.update(time, snow);
         boolean prints = tracks.update(time, snow, vehicles, traffic.chase());
-        painted = prints || hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
+        painted = match.active() || prints || hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
         double balance = Double.NaN;
         if (!painted) return balance;
 
         if (prints) tracks.draw(g, time, snow);
         drawMachinery(time);
+        match.draw(g);
         for (Building building : buildings.values())
         {
             switch (building.type)

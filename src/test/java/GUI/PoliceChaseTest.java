@@ -96,9 +96,10 @@ class PoliceChaseTest
         traffic.reset(31, 20, 20);
         for (int row = 2; row < 20; row += 3)
             for (int col = 0; col < 20; col++) traffic.updateRoad(new Cell(row, col), true);
-        for (int i = 0; i < 900; i++)
+        for (int i = 0; i < 1100; i++)
         {
             var normal = traffic.advance(0.1, i / 10.0, 3250, 0, 0);
+            if (i < 450) assertNull(traffic.chase());
             for (var vehicle : normal) assertFalse(vehicle.pursuing);
             if (traffic.chase() != null && traffic.chase().patrol.pursuing) return traffic;
         }
@@ -109,7 +110,7 @@ class PoliceChaseTest
     void pursuitEndsBetweenTicksAndDoesNotRepeatImmediately()
     {
         var traffic = city();
-        for (int i = 0; i < 130; i++) traffic.advance(0.1, 90 + i / 10.0, 3250, 0, 0);
+        for (int i = 0; i < 130; i++) traffic.advance(0.1, 110 + i / 10.0, 3250, 0, 0);
         assertNull(traffic.chase());
     }
 

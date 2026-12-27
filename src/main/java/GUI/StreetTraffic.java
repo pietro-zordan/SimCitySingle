@@ -568,11 +568,11 @@ final class StreetTraffic
             if (!chase.advance(dt)) chase = null;
             return;
         }
-        if (Double.isNaN(nextChase)) nextChase = seconds + random.nextDouble(35, 75);
+        if (Double.isNaN(nextChase)) nextChase = seconds + random.nextDouble(45, 95);
         if (seconds < nextChase || blastCenter != null) return;
         var clear = deliveries.isEmpty() ? connected : connected.stream().filter(c -> !deliveries.contains(c)).toList();
         chase = PoliceChase.find(clear, vehicles, step, random);
-        nextChase = seconds + (chase == null ? random.nextDouble(8, 16) : random.nextDouble(55, 110));
+        nextChase = seconds + (chase == null ? random.nextDouble(8, 16) : random.nextDouble(75, 145));
     }
 
     List<Vehicle> advance(double dt, double seconds, int population, double night, double weather)

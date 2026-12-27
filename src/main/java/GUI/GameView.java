@@ -305,7 +305,6 @@ public final class GameView implements GameObserver
         toast.setWrapText(true);
         toast.setTextAlignment(TextAlignment.CENTER);
         toast.setAlignment(Pos.CENTER);
-        toast.setMaxSize(580, 46);
         toast.setVisible(false);
         toast.setMouseTransparent(true);
 
@@ -550,27 +549,27 @@ public final class GameView implements GameObserver
         {
             String groupText = militaryRemovals == 1 ? " terrorist group!" : " terrorist groups!";
 
-            showToast("Military base eliminated " + militaryRemovals + groupText);
+            showToast("Military base eliminated " + militaryRemovals + groupText, true);
         }
         else if (controller.wasTerroristicGroupCreated())
         {
-            showToast("Warning: a terrorist group has appeared!");
+            showToast("Warning: a terrorist group has appeared!", true);
         }
         else if (policeTerroristRemovals > 0 && controller.getRemovedCriminalActivities() > 0)
         {
-            showToast("Criminal activity and terrorist group eliminated by the police!");
+            showToast("Criminal activity and terrorist group eliminated by the police!", true);
         }
         else if (policeTerroristRemovals > 0)
         {
-            showToast("Terrorist group eliminated by the police!");
+            showToast("Terrorist group eliminated by the police!", true);
         }
         else if (controller.getRemovedCriminalActivities() > 0)
         {
-            showToast("Criminal activity eliminated by the police!");
+            showToast("Criminal activity eliminated by the police!", true);
         }
         else if (criminalActivityCreated)
         {
-            showToast("Warning: criminal activity has appeared!");
+            showToast("Warning: criminal activity has appeared!", true);
         }
     }
 
@@ -700,7 +699,6 @@ public final class GameView implements GameObserver
         notices.setMaxHeight(headroom);
         StackPane.setAlignment(achievement, Pos.TOP_CENTER);
         StackPane.setAlignment(toast, Pos.BOTTOM_CENTER);
-        StackPane.setMargin(toast, new Insets(0, 0, 4, 0));
         VBox gridColumn = new VBox(notices, mapViewport.getView());
         gridColumn.setAlignment(Pos.CENTER);
 
@@ -1651,8 +1649,17 @@ public final class GameView implements GameObserver
     // nasconda prematuramente il messaggio più recente.
     private void showToast(String message)
     {
+        showToast(message, false);
+    }
+
+    private void showToast(String message, boolean compact)
+    {
         toastHidePause.stop();
 
+        // Gli avvisi di sicurezza occupano una sola riga tra obiettivi e mappa.
+        toast.setWrapText(!compact);
+        toast.setMaxSize(compact ? Label.USE_PREF_SIZE : 580, compact ? 32 : 46);
+        StackPane.setMargin(toast, new Insets(0, 0, compact ? 16 : 4, 0));
         toast.setText(message);
         toast.setVisible(true);
 

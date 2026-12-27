@@ -12,6 +12,9 @@ import java.util.Random;
 // Un solo mezzo per partita, fuori dal layout. La telecamera non modifica lo zoom della mappa.
 final class NewsHelicopter extends Canvas
 {
+    // Sospende le riprese per tutti gli eventi, compreso il suono del rotore.
+    private static final boolean ENABLED = false;
+
     private final MapViewport viewport;
     private final SoundManager sound;
     private final Random random = new Random();
@@ -53,6 +56,7 @@ final class NewsHelicopter extends Canvas
     // Un sorteggio all'inizio dell'evento, mai a ogni aggiornamento della GUI.
     void report(Controller controller, GridView grid)
     {
+        if (!ENABLED) return;
         EventType type = controller.getActiveEventType();
         if (previous != type)
         {

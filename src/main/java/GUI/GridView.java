@@ -414,9 +414,8 @@ public final class GridView
             }
             else if (state.stadium() != null)
             {
-                int remaining = model.Stadium.BUILD_TICKS - state.stadium().work();
-                message = remaining == 0 ? "Stadio · +150 €/tick di base\n+3000 felicità · +2400 inquinamento\n" + controller.matchCalendar().status()
-                        : "Stadio in costruzione · " + remaining + " tick all'apertura";
+                if (state.stadium().work() == model.Stadium.BUILD_TICKS)
+                    message = controller.matchCalendar().status();
             }
             else if (state.type() == ConstructionType.PORT)
             {

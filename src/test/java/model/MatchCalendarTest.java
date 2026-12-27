@@ -93,4 +93,41 @@ class MatchCalendarTest
         assertFalse(calendar.friendlyActive());
         assertEquals(1, calendar.matchTime());
     }
+
+    @Test
+    void skippingOfficialMatchPersistsWithoutShiftingTheNextOne()
+    {
+        Controller controller = new Controller();
+        var calendar = controller.matchCalendar();
+        calendar.update(20, true);
+        assertEquals("Partita stasera", calendar.status());
+        calendar.update(MatchCalendar.EVENING, true);
+        assertEquals("", calendar.status());
+        calendar.skipMatch();
+        assertEquals("Partita tra 7 giorni", calendar.status());
+        calendar = controller.createProgress().restoreController().matchCalendar();
+        calendar.update(MatchCalendar.EVENING + 15, true);
+        assertEquals(-1, calendar.matchTime());
+        calendar.update(MatchCalendar.EVENING + MatchCalendar.WEEK, true);
+        assertEquals(0, calendar.matchTime());
+    }
+
+    @Test
+    void leavingAFriendlyDoesNotSkipTheOfficialGame()
+    {
+        Controller controller = new Controller();
+        var calendar = controller.matchCalendar();
+        calendar.update(20, true);
+        assertTrue(calendar.startFriendly(true));
+        calendar.update(36, true);
+        calendar.skipMatch();
+        calendar = controller.createProgress().restoreController().matchCalendar();
+        assertEquals(-1, calendar.matchTime());
+        assertEquals("Partita stasera", calendar.status());
+        assertTrue(calendar.startFriendly(true));
+        assertEquals(1, calendar.fixture());
+        calendar.skipMatch();
+        calendar.update(MatchCalendar.EVENING, true);
+        assertEquals(0, calendar.matchTime());
+    }
 }

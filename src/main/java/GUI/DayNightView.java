@@ -83,6 +83,7 @@ final class DayNightView
     private double resumedAt;
     private MatchCalendar calendar;
     private boolean atSea;
+    private boolean decidingTick;
     private SoundManager soundManager;
 
     private final AnimationTimer timer = new AnimationTimer()
@@ -90,6 +91,7 @@ final class DayNightView
         @Override
         public void handle(long now)
         {
+            if (decidingTick) return;
             if (startedAt == 0)
             {
                 startedAt = now;
@@ -421,6 +423,26 @@ final class DayNightView
         lastFrame = 0;
         lastPaletteFrame = 0;
         timer.start();
+    }
+
+    void pauseForTickChoice()
+    {
+        decidingTick = true;
+        soundManager.stopStadiumWave();
+    }
+
+    void resumeAfterTickChoice(boolean skip)
+    {
+        if (skip)
+        {
+            calendar.skipMatch();
+            cityLife.match.cancel();
+            skyline.matchDisplay.update(calendar, cityLife.match, false, soundManager);
+        }
+        resumedAt = seconds;
+        startedAt = 0;
+        lastWeatherFrame = lastFrame = 0;
+        decidingTick = false;
     }
 
     void stop()

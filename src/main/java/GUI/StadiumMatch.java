@@ -57,6 +57,12 @@ final class StadiumMatch
     boolean active() { return elapsed >= 0; }
     boolean finished() { return finished; }
 
+    void cancel()
+    {
+        elapsed = -1;
+        finished = false;
+    }
+
     void advance(double time, int game, boolean visible, SoundManager sound)
     {
         boolean ready = visible && hasOpenStadium();

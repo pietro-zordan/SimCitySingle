@@ -12,6 +12,7 @@ public final class MatchCalendar
     private double firstKickoff;
     private double friendlyStart;
     private int friendlies;
+    private int skippedRound;
     private static final double EVENING_HOLD = DURATION + 16;
 
     public double seconds() { return seconds; }
@@ -20,11 +21,14 @@ public final class MatchCalendar
     public double friendlyStart() { return friendlyStart; }
     public int friendlies() { return friendlies; }
 
-    public void restore(double elapsed, double kickoff, double friendly, int count)
+    public int skippedRound() { return skippedRound; }
+
+    public void restore(double elapsed, double kickoff, double friendly, int count, int skipped)
     {
         seconds = Double.isFinite(elapsed) && elapsed > 0 ? elapsed : 0;
         firstKickoff = Double.isFinite(kickoff) && kickoff >= EVENING ? kickoff : 0;
-        if (count > 0 && friendly >= 0 && friendly <= seconds)
+        skippedRound = skipped;
+        if (count > 0 && (friendly == -1 || friendly >= 0 && friendly <= seconds))
         {
             friendlies = count;
             friendlyStart = friendly;
@@ -53,7 +57,7 @@ public final class MatchCalendar
 
     private boolean friendlyEvening()
     {
-        if (friendlies == 0 || seconds - friendlyStart >= EVENING_HOLD) return false;
+        if (friendlies == 0 || friendlyStart < 0 || seconds - friendlyStart >= EVENING_HOLD) return false;
         // Il calcio d'inizio ufficiale ha la precedenza anche se l'amichevole è partita da poco.
         return firstKickoff == 0 || seconds < firstKickoff || seconds - (seconds - firstKickoff) % WEEK < friendlyStart;
     }
@@ -69,11 +73,19 @@ public final class MatchCalendar
         return seconds + (EVENING - friendlyStart % DayCycle.SECONDS) * t * t * (3 - 2 * t);
     }
 
+    // Saltare la partita non cambia la data della prossima giornata di campionato.
+    public void skipMatch()
+    {
+        if (friendlyActive()) friendlyStart = -1;
+        else if (matchTime() >= 0) skippedRound = fixture() + 1;
+    }
+
     // -1 fra due partite. Caricando a gara iniziata si riparte dalla stessa azione.
     public double matchTime()
     {
         if (friendlyActive()) return seconds - friendlyStart;
         if (firstKickoff == 0 || seconds < firstKickoff) return -1;
+        if (skippedRound == fixture() + 1) return -1;
         double elapsed = (seconds - firstKickoff) % WEEK;
         return elapsed < DURATION ? elapsed : -1;
     }
@@ -93,14 +105,12 @@ public final class MatchCalendar
 
     public String status()
     {
-        if (friendlyActive()) return "Amichevole in corso";
-        if (matchTime() >= 0) return "Partita in corso";
-        if (firstKickoff == 0) return "Partita ogni 7 giorni";
+        if (firstKickoff == 0 || matchTime() >= 0) return "";
         double next = firstKickoff;
-        if (seconds > next) next += WEEK * Math.ceil((seconds - next) / WEEK);
+        if (seconds >= next) next += WEEK * (1 + Math.floor((seconds - next) / WEEK));
         long days = (long) (next / DayCycle.SECONDS) - (long) (seconds / DayCycle.SECONDS);
         if (days == 0) return "Partita stasera";
         if (days == 1) return "Partita domani sera";
-        return "Partita fra " + days + " giorni";
+        return "Partita tra " + days + " giorni";
     }
 }

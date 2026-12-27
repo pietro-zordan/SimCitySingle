@@ -31,6 +31,9 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.beans.binding.BooleanExpression;
 import javafx.scene.control.Button;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
@@ -351,15 +354,42 @@ public final class GameView implements GameObserver
         );
     }
 
+    // Il dialogo si apre prima di occupare il turno. Chiudendolo si torna alla stessa azione.
+    private void confirmMatchSkip()
+    {
+        var day = gridView.getDayNight();
+        ButtonType watch = new ButtonType("Keep watching", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType skip = new ButtonType("Next Tick", ButtonBar.ButtonData.YES);
+        var dialog = new Alert(Alert.AlertType.WARNING,
+                "If you press Next Tick, you’ll miss the rest of the match.", watch, skip);
+        dialog.initOwner(nextTurnButton.getScene().getWindow());
+        dialog.setTitle("Match in progress");
+        dialog.setHeaderText("Warning");
+        dialog.setOnHidden(event ->
+        {
+            boolean advance = !closed && dialog.getResult() == skip;
+            day.resumeAfterTickChoice(advance);
+            if (advance) advanceTickInBackground();
+        });
+        day.pauseForTickChoice();
+        dialog.show();
+    }
+
     // Il modello lavora su un solo thread; durante il calcolo la GUI non puo modificarlo.
     private void advanceTickInBackground()
     {
         if (closed || tickInProgress || sea.isVisible() || gameRoot.isDisabled() || nextTurnButton.isDisabled()
                 || blockingAnimation() || controller.isGameOver() || controller.isFreemasonryInvitationPending()
-                || !tickGate.tryStart())
+                || tickGate.isBusy())
         {
             return;
         }
+        if (controller.matchCalendar().matchTime() >= 0 && gridView.getDayNight().getCityLife().match.hasOpenStadium())
+        {
+            confirmMatchSkip();
+            return;
+        }
+        if (!tickGate.tryStart()) return;
 
         tickInProgress = true;
         nextTurnButton.setDisable(true);

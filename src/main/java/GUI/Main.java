@@ -281,7 +281,7 @@ public class Main
 
         GridPane shortcuts = new GridPane();
         shortcuts.setHgap(20);
-        shortcuts.setVgap(6);
+        shortcuts.setVgap(4);
         shortcuts.setPadding(new Insets(4, 12, 4, 12));
 
         addSection(shortcuts, 0, "In partita · ripremi per disattivare il mostro o il meteo");
@@ -294,12 +294,15 @@ public class Main
         addShortcut(shortcuts, 7, "Riavvia l'audio senza uscire dalla partita", "⌘ + ⇧ + R");
 
         addShortcut(shortcuts, 8, "Tsunami dal molo (provoca danni)", "⌘ + ⇧ + U");
-        addSection(shortcuts, 9, "Mappa espansa");
-        addShortcut(shortcuts, 10, "Zoom avanti e indietro", "+ / − o rotellina");
-        addShortcut(shortcuts, 11, "Sposta la visuale", "←  ↑  ↓  →");
+        addShortcut(shortcuts, 9, "Avvia un’amichevole allo stadio", "⌘ + ⇧ + G");
+        addShortcut(shortcuts, 10, "Lancia i fuochi d’artificio", "⌘ + ⇧ + B");
 
-        addSection(shortcuts, 12, "Menu iniziale");
-        addShortcut(shortcuts, 13, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
+        addSection(shortcuts, 11, "Mappa espansa");
+        addShortcut(shortcuts, 12, "Zoom avanti e indietro", "+ / − o rotellina");
+        addShortcut(shortcuts, 13, "Sposta la visuale", "←  ↑  ↓  →");
+
+        addSection(shortcuts, 14, "Menu iniziale");
+        addShortcut(shortcuts, 15, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
 
         dialog.getDialogPane().setContent(shortcuts);
         dialog.getDialogPane().setMinWidth(420);
@@ -323,7 +326,7 @@ public class Main
         Label combination = new Label(keys);
         combination.setStyle("-fx-background-color: #fff7e8; -fx-text-fill: #7d561f;"
                 + "-fx-border-color: #e5c995; -fx-background-radius: 6;"
-                + "-fx-border-radius: 6; -fx-padding: 5 12; -fx-font-size: 15px;");
+                + "-fx-border-radius: 6; -fx-padding: 3 12; -fx-font-size: 15px;");
 
         combination.setMaxWidth(Double.MAX_VALUE);
         combination.setAlignment(Pos.CENTER);

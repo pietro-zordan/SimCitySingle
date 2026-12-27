@@ -26,6 +26,7 @@ final class MatchDisplay extends Canvas
     final CityFireworks finale = new CityFireworks();
     private MapViewport viewport;
     private double lastShowTime = -1;
+    private double manualStart = Double.NEGATIVE_INFINITY;
     private int lastGame = -1, lastScore = -1;
     private String lastTitle;
 
@@ -39,15 +40,35 @@ final class MatchDisplay extends Canvas
 
     void follow(MapViewport viewport) { this.viewport = viewport; }
 
+    // Usa il tempo della scena senza avviare o modificare una partita.
+    void launchFireworks(double now)
+    {
+        if (lastShowTime < 0 && now - manualStart >= VictoryFireworks.DURATION)
+            manualStart = now;
+    }
+
+    static double fireworksTime(double now, double manualStart, double victoryTime)
+    {
+        double manualTime = now - manualStart;
+        if (manualTime >= 0 && manualTime < VictoryFireworks.DURATION) return manualTime;
+        if (victoryTime < 0 || victoryTime >= VictoryFireworks.DURATION) return -1;
+        // Se la vittoria è arrivata durante il lancio manuale, basta un solo spettacolo.
+        double victoryStart = now - victoryTime;
+        if (victoryStart < manualStart + VictoryFireworks.DURATION) return -1;
+        return victoryTime;
+    }
+
     void update(MatchCalendar calendar, StadiumMatch match, boolean visible, SoundManager sound)
     {
         int game = calendar.fixture();
         FootballMatch teams = FootballMatch.at(game);
         double after = calendar.sinceWhistle();
         boolean finalScore = match.finished() && after >= 0;
-        boolean show = finalScore && teams.homeWins() && after >= 2;
-        double end = teams.homeWins() ? 2 + VictoryFireworks.DURATION : 4;
-        if (!visible || viewport == null || !(match.active() || finalScore && after < end))
+        double victoryTime = finalScore && teams.homeWins() ? after - 2 : -1;
+        double t = fireworksTime(calendar.seconds(), manualStart, victoryTime);
+        boolean show = t >= 0;
+        double end = teams.homeWins() ? 2 : 4;
+        if (!visible || viewport == null || !(show || match.active() || finalScore && after < end))
         {
             if (isVisible()) hide(sound);
             return;
@@ -66,7 +87,6 @@ final class MatchDisplay extends Canvas
         setVisible(true);
         if (show)
         {
-            double t = after - 2;
             setOpacity(Math.min(1, Math.min(t * 3, (VictoryFireworks.DURATION - t) * 2)));
             g.clearRect(0, 0, WIDTH, HEIGHT);
             VictoryFireworks.draw(g, t, lastShowTime, sound);
@@ -81,7 +101,6 @@ final class MatchDisplay extends Canvas
         lastShowTime = -1;
         double time = finalScore ? MatchCalendar.DURATION : calendar.matchTime();
         double fade = finalScore ? (end - after) * 2 : time * 2;
-        if (finalScore && teams.homeWins()) fade = (2 - after) * 2;
         setOpacity(Math.min(1, fade));
         int score = MatchArt.goals(time, game);
         String title = calendar.friendlyActive() ? "AMICHEVOLE" : "IN CAMPO";

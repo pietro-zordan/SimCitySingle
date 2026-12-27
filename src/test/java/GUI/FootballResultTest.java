@@ -52,4 +52,15 @@ class FootballResultTest
         match.advance(-1, 1, true, null);
         assertFalse(match.finished());
     }
+
+    @Test
+    void manualFireworksDoNotRequireAMatchAndDoNotReplayOnOverlappingVictory()
+    {
+        assertEquals(-1, MatchDisplay.fireworksTime(10, Double.NEGATIVE_INFINITY, -1));
+        assertEquals(2, MatchDisplay.fireworksTime(12, 10, -1));
+        assertEquals(9, MatchDisplay.fireworksTime(19, 10, 1));
+        assertEquals(-1, MatchDisplay.fireworksTime(10 + VictoryFireworks.DURATION, 10, -1));
+        assertEquals(-1, MatchDisplay.fireworksTime(22, 10, 4));
+        assertEquals(1, MatchDisplay.fireworksTime(40, 10, 1));
+    }
 }

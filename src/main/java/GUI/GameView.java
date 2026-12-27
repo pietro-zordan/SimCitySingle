@@ -831,6 +831,12 @@ public final class GameView implements GameObserver
                 KeyCombination.SHIFT_DOWN), this::toggleSeaMonster);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.G, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::startFriendly);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), () ->
+        {
+            if (canInteract() && !sea.isVisible() && dayNight.getLights().isVisible())
+                background.matchDisplay.launchFireworks(dayNight.seconds());
+        });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.U, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::triggerPortTsunami);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,

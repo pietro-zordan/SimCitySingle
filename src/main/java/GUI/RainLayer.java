@@ -4,6 +4,9 @@ import controller.Controller;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
 import javafx.scene.image.WritableImage;
 import model.ConstructionType;
 
@@ -15,13 +18,19 @@ import java.util.Random;
 final class RainLayer extends Canvas
 {
     private static final Color WATER = Color.web("#c8ecff");
-    private static final Color AMBER = Color.web("#ffcd78");
+    private static final Color AMBER = Color.web("#ffdc89");
+    private static final Color GLINT = Color.web("#fffbd7");
+    private static final RadialGradient MIST = new RadialGradient(0, 0, 0.5, 0.5, 0.5, true,
+            CycleMethod.NO_CYCLE, new Stop(0, GLINT), new Stop(0.16, Color.web("#ffe490b5")),
+            new Stop(0.42, Color.web("#ffbc5560")), new Stop(0.72, Color.web("#ffad421e")),
+            new Stop(1, Color.web("#ffad4200")));
+    private boolean halosPainted;
     private static final Color PUDDLE = Color.web("#72b1d0");
     private static final int DEPTHS = 10;
     private static final int ANGLES = 7;
     private final WritableImage[][] streaks = new WritableImage[ANGLES][DEPTHS];
     private record Drop(double x, double y, double depth) { }
-    private record Road(double x, double y, boolean lamp, double phase) { }
+    private record Road(double x, double y, boolean lamp, int direction, double phase) { }
     private record Cell(int row, int column) { }
     private final Map<Cell, Road> roads = new HashMap<>();
     private final boolean onMap;
@@ -68,6 +77,7 @@ final class RainLayer extends Canvas
     // Aggiorna i riflessi solo quando la griglia ridisegna una casella.
     void updateRoad(double x, double y, int row, int column, Controller.CellState state)
     {
+        halosPainted = false;
         Cell key = new Cell(row, column);
         if (state == null || state.empty() || state.onFire() || state.displayType() != ConstructionType.ROAD)
         {
@@ -75,18 +85,40 @@ final class RainLayer extends Canvas
             return;
         }
         boolean lamp = state.powered() && CityTiles.hasLamp(row, column);
-        roads.put(key, new Road(x, y, lamp, (row * 0.673 + column * 0.377) % 1));
+        roads.put(key, new Road(x, y, lamp, row % 2 == 0 ? 1 : -1, (row * 0.673 + column * 0.377) % 1));
     }
 
     void resetGrid(double width, double height)
     {
+        halosPainted = false;
         roads.clear();
         setWidth(width);
         setHeight(height);
     }
 
+    // Pioggia e nebbia si escludono. Gli aloni riusano lo stesso livello della strada.
+    void fog(double amount, double lights)
+    {
+        setVisible(amount > 0 && lights > 0);
+        if (!isVisible()) return;
+        setOpacity(amount * Math.sqrt(lights));
+        if (halosPainted) return;
+        GraphicsContext g = getGraphicsContext2D();
+        g.clearRect(0, 0, getWidth(), getHeight());
+        g.setFill(MIST);
+        for (Road road : roads.values())
+        {
+            if (!road.lamp) continue;
+            double offset = 15 - road.direction * 9;
+            g.fillOval(road.x + offset - 17, road.y + offset - 17, 34, 34);
+        }
+        halosPainted = true;
+    }
+
     void draw(double time, RainWeather.Frame rain, double lights)
     {
+        halosPainted = false;
+        setOpacity(1);
         double width = getWidth();
         double height = getHeight();
         setVisible(width > 0 && height > 0 && (rain.drops() > 0 || onMap && rain.wet() > 0));
@@ -167,12 +199,24 @@ final class RainLayer extends Canvas
             }
             if (road.lamp && lights > 0)
             {
-                g.setFill(AMBER);
-                for (int i = 0; i < 5; i++)
+                // La luce parte dalla lampada e si frammenta sul selciato bagnato.
+                int sign = road.direction;
+                double startX = road.x + 15 - sign * 9;
+                double startY = road.y + 15 - sign * 9;
+                double shimmer = Math.sin(time * 3.4 + road.phase * 17);
+                double strength = lights * rain.wet() * (0.66 + 0.34 * road.phase);
+                g.setGlobalAlpha(strength * 0.49);
+                g.setFill(MIST);
+                g.fillOval(startX + 4 * sign - 6, startY + 9 * sign - 13, 12, 26);
+                for (int i = 0; i < 7; i++)
                 {
-                    double offset = Math.sin(i * 5 + time * 4 + road.phase * 15);
-                    g.setGlobalAlpha(rain.wet() * lights * (0.85 - i * 0.14));
-                    g.fillRect(road.x + 5 + offset, road.y + 8 + i * 3, 3 + i, 1.6);
+                    double ripple = Math.sin(i * 4.2 + shimmer * 2 + road.phase * 9);
+                    double width = 2.4 + i * 0.53 + ripple;
+                    double cx = startX + sign * (1.3 + i * 0.74 + ripple);
+                    double cy = startY + sign * (3 + i * (2.1 + 0.7 * road.phase) + 0.38 * shimmer);
+                    g.setFill(i < 2 ? GLINT : AMBER);
+                    g.setGlobalAlpha(strength * (0.79 - 0.095 * i) * (0.86 + ripple * 0.14));
+                    g.fillOval(cx - width / 2, cy, width, i % 2 == 0 ? 1.55 : 0.95);
                 }
             }
         }

@@ -22,6 +22,13 @@ final class StreetSprites
     private static final LinearGradient BEAM = new LinearGradient(6, 0, 21, 0, false, CycleMethod.NO_CYCLE,
             new Stop(0, Color.web("#ffeda0", 0.75)), new Stop(1, Color.TRANSPARENT));
 
+    private static final LinearGradient FOG_BEAM = new LinearGradient(7, 0, 37, 0, false, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.web("#fffdea")), new Stop(0.23, Color.web("#ffeebcc4")),
+            new Stop(0.65, Color.web("#fff1c945")), new Stop(1, Color.web("#fff9d900")));
+    private static final LinearGradient REFLECTION = new LinearGradient(7, 0, 27, 0, false, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.web("#ffffed")), new Stop(0.47, Color.web("#fff1aab2")),
+            new Stop(1, Color.web("#ffe98700")));
+
     private static final Color BLUE = Color.web("#0879e5");
     private static final Color TEAL = Color.web("#00c7be");
     private static final Color GOLD = Color.web("#ffb81f");
@@ -33,7 +40,7 @@ final class StreetSprites
 
     private StreetSprites() { }
 
-    static void draw(GraphicsContext g, StreetTraffic.Vehicle v, double time, double lights, double wet)
+    static void draw(GraphicsContext g, StreetTraffic.Vehicle v, double time, double lights, double wet, double fog)
     {
         Point2D point = v.position;
         Point2D direction = v.lane.tangent(v.progress);
@@ -41,7 +48,7 @@ final class StreetSprites
         g.translate(point.getX(), point.getY());
         g.rotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())) + v.skidAngle);
         g.setGlobalAlpha(v.opacity);
-        if (!v.bike) lighting(g, v.opacity, lights, wet, v.kind.halfLength - 7.5);
+        if (!v.bike) lighting(g, v.opacity, lights, wet, fog, v.kind.halfLength - 7.5);
         body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing);
         g.restore();
     }
@@ -59,7 +66,7 @@ final class StreetSprites
         }
     }
 
-    private static void lighting(GraphicsContext g, double opacity, double lights, double wet, double extra)
+    private static void lighting(GraphicsContext g, double opacity, double lights, double wet, double fog, double extra)
     {
         double headlights = Math.max(lights, wet * 0.62);
         if (headlights > 0)
@@ -76,18 +83,41 @@ final class StreetSprites
             g.fill();
             g.restore();
         }
-        if (wet > 0)
+        if (fog > 0 || wet > 0)
         {
-            g.setGlobalAlpha(opacity * wet * 0.62);
+            g.save();
+            g.translate(extra, 0);
             for (int side = -1; side <= 1; side += 2)
             {
-                g.setFill(TAIL);
-                g.fillOval(-14 - extra, side * 2 - 0.65, 8, 1.3);
-                g.setFill(LAMP);
-                g.fillOval(7 + extra, side * 2 - 0.8, 9, 1.6);
-                g.setFill(SHINE);
-                g.fillOval(-11 - extra, side * 4 - 0.6, 6, 1.2);
+                g.save();
+                g.scale(1, side);
+                if (fog > 0)
+                {
+                    // I due fasci si sovrappongono appena in lontananza.
+                    g.setGlobalAlpha(opacity * fog * 0.86);
+                    g.setFill(FOG_BEAM);
+                    g.beginPath();
+                    g.moveTo(6, 1.3);
+                    g.lineTo(37, -2.2);
+                    g.lineTo(37, 11);
+                    g.lineTo(6, 3.1);
+                    g.closePath();
+                    g.fill();
+                    g.setFill(LAMP);
+                    g.fillOval(6, 1.2, 4, 1.9);
+                }
+                if (wet > 0)
+                {
+                    g.setGlobalAlpha(opacity * wet * 0.86);
+                    g.setFill(REFLECTION);
+                    g.fillOval(6, 1.1, 21, 2.35);
+                    g.fillOval(9, 3.9, 12, 0.85);
+                    g.setFill(TAIL);
+                    g.fillOval(-18 - 2 * extra, 1.3, 11, 1.6);
+                }
+                g.restore();
             }
+            g.restore();
         }
 
         g.setGlobalAlpha(opacity * 0.38);

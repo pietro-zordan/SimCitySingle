@@ -173,7 +173,7 @@ final class PoliceChase
             tracks.addLast(new Skid(vehicle.position.subtract(forward.multiply(6)), side, elapsed));
     }
 
-    void draw(GraphicsContext g, double seconds, double lights, double wet)
+    void draw(GraphicsContext g, double seconds, double lights, double wet, double fog)
     {
         g.save();
         g.setStroke(RUBBER);
@@ -199,8 +199,8 @@ final class PoliceChase
             previous = mark;
         }
         g.restore();
-        if (driver.opacity > 0) StreetSprites.draw(g, driver, seconds, lights, wet);
-        if (patrol.opacity > 0) StreetSprites.draw(g, patrol, seconds, lights, wet);
+        if (driver.opacity > 0) StreetSprites.draw(g, driver, seconds, lights, wet, fog);
+        if (patrol.opacity > 0) StreetSprites.draw(g, patrol, seconds, lights, wet, fog);
         double afterStop = elapsed - duration - DELAY;
         if (capture && afterStop >= 0)
             ArrestScene.draw(g, patrol, driver, afterStop);

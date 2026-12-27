@@ -101,7 +101,7 @@ final class CityLife extends Canvas
     }
 
     // Restituisce la posizione stereo di un singolo passaggio sul bagnato, se presente.
-    double draw(double time, double lights, RainWeather.Frame rain, double snow, double dry)
+    double draw(double time, double lights, RainWeather.Frame rain, double snow, double dry, double fog)
     {
         double dt = Math.min(0.1, Math.max(0, time - previous));
         previous = time;
@@ -130,7 +130,7 @@ final class CityLife extends Canvas
         g.setGlobalAlpha(1);
         for (StreetTraffic.Vehicle v : vehicles)
         {
-            StreetSprites.draw(g, v, time, lights, rain.wet());
+            StreetSprites.draw(g, v, time, lights, rain.wet(), fog);
             if (!v.bike && v.waiting == 0 && v.opacity >= 0.9 && rain.drops() > 0.55
                     && time >= nextSplash && v.beyond == 0 && v.progress < 0.18)
             {
@@ -140,7 +140,7 @@ final class CityLife extends Canvas
             }
         }
         if (site.active()) site.draw(g, time, lights);
-        if (traffic.chase() != null) traffic.chase().draw(g, time, lights, rain.wet());
+        if (traffic.chase() != null) traffic.chase().draw(g, time, lights, rain.wet(), fog);
         if (active) details.draw(g, time, dry, lights);
         return balance;
     }

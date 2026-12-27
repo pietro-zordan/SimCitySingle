@@ -126,7 +126,7 @@ final class DayNightView
                     var rescue = brigade.draw(seconds);
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
                     cityLife.traffic.allowChase(!brigade.isVisible());
-                    double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get());
+                    double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get(), weather.fog());
                     PoliceChase chase = cityLife.traffic.chase();
                     if (chase != null && chase.patrol.pursuing)
                         soundManager.setPoliceChase(chase.patrol.opacity,
@@ -231,12 +231,16 @@ final class DayNightView
         {
             skyRain.setVisible(false);
         }
-        if (rain.wet() == 0 && rain.drops() == 0)
+        Lighting base = rainLight(winterLight(lightingAt(time), snow.clouds()), rain.clouds());
+        apply(atmosphere(base, weather.storm(), weather.fog()));
+        if (weather.fog() > 0 && lights.isVisible())
+        {
+            mapRain.fog(weather.fog(), lighting.lights());
+        }
+        else if (rain.wet() == 0 && rain.drops() == 0)
         {
             mapRain.setVisible(false);
         }
-        Lighting base = rainLight(winterLight(lightingAt(time), snow.clouds()), rain.clouds());
-        apply(atmosphere(base, weather.storm(), weather.fog()));
         if (soundManager != null)
         {
             soundManager.setSnowIntensity(snow.flakes());

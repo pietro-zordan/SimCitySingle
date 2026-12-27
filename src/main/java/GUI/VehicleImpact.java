@@ -52,7 +52,7 @@ final class VehicleImpact extends Transition
             g.rotate(125 * u);
             g.scale(1 - u * u, 1 - u * u);
             g.translate(-vehicle.position.getX(), -vehicle.position.getY());
-            StreetSprites.draw(g, vehicle, time, 0, 0);
+            StreetSprites.draw(g, vehicle, time, 0, 0, 0);
             g.restore();
         }
 

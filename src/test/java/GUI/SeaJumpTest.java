@@ -92,14 +92,59 @@ class SeaJumpTest
             jump.opening(0.55, 1400, 900, coast, origin);
             boolean above = origin.getY() < coast.getMinY();
             double travel = above ? 420 : 238;
-            double rise = above ? 112 : 175;
-            double scale = layer.getWidth() / (travel + 300);
+            double scale = SeaJump.monsterScale(1400, 900);
+            assertEquals(scale, layer.getWidth() / (travel + 300), 0.005);
             double center = layer.getLayoutX() + layer.getWidth() / 2;
             double direction = origin.getX() < 700 ? -1 : 1;
             if (above) direction = -direction;
             // Le dimensioni del Canvas sono arrotondate al pixel superiore.
             assertEquals(origin.getX(), center - direction * 0.37 * travel * scale, 1);
-            assertEquals(origin.getY(), layer.getLayoutY() + (rise + 138) * scale, 1.5);
+            double waterline = layer.getLayoutY() + layer.getHeight() - Math.ceil(56 * scale);
+            assertEquals(origin.getY(), waterline, 1);
         }
+    }
+
+    @Test
+    void shallowOpeningStillSplashesAndUsesTheSameScaleAsAHighJump()
+    {
+        var audio = mock(SoundManager.class);
+        var coast = new BoundingBox(421, 144, 558, 558);
+        var layer = new Canvas();
+        var jump = new SeaJump(layer.getGraphicsContext2D(), audio);
+        var origin = new Point2D(640, 90);
+        jump.opening(0.6, 1400, 900, coast, origin);
+        double first = layer.getWidth() / (420 + 300);
+        jump.opening(2.4, 1400, 900, coast, origin);
+        verify(audio).playSeaBreach();
+        verify(audio).playSeaPlunge(false);
+        jump.draw(14 * SeaJump.INTERVAL + 1.4, 1400, 900, coast);
+        double rolling = layer.getWidth() / (238 + 300);
+        assertEquals(first, rolling, 0.005);
+        assertEquals(first, SeaJump.monsterScale(1400, 900), 0.005);
+    }
+
+    @Test
+    void huntKeepsTheJumpScaleEvenNearTheTopOfTheWindow()
+    {
+        var sea = mock(DayNightView.class);
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        var coast = new BoundingBox(430, 60, 619, 619);
+        var order = new model.PortTrade.Order(java.util.Map.of(model.Product.CLOTHING, 50));
+        when(sea.harbor()).thenReturn(harbor);
+        when(sea.seconds()).thenReturn(6.0);
+        when(market.ready()).thenReturn(true);
+        when(market.approach(0, 7)).thenReturn(order, (model.PortTrade.Order) null);
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        for (double t : new double[]{0, 6})
+            harbor.draw(1400, 900, coast, coast, t, 0, 0);
+
+        var hunt = new SeaHunt(mock(SoundManager.class), loss -> {});
+        assertTrue(hunt.draw(0.7, sea, 1400, 900, coast));
+        double scale = SeaJump.monsterScale(1400, 900);
+        assertEquals(scale, Math.abs(hunt.getScaleX()));
+        assertEquals(scale, hunt.getScaleY());
     }
 }

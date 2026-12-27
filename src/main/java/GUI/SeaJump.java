@@ -85,61 +85,61 @@ final class SeaJump
         direction = random.nextBoolean() ? 1 : -1;
     }
 
-    // Le distanze sono espresse nelle stesse coordinate del disegno (240 x 140).
-    // Ridimensionare la finestra modifica la scala senza ricominciare il salto.
+    // La taglia dipende solo dalla finestra e resta la stessa anche durante il morso.
+    static double monsterScale(double width, double height)
+    {
+        return Math.min(width / 1700, height / 1200);
+    }
+
+    // Dove il mare è stretto si accorcia la traiettoria, mantenendo libero il bordo della città.
+    private static double sideTravel(double channel, double size)
+    {
+        return Math.max(60, Math.min(238, channel / size - 200));
+    }
+
     void draw(double seconds, double width, double height, Bounds coast)
     {
         int current = (int) (seconds / INTERVAL);
-        if (cycle != current)
-        {
-            chooseJump(current);
-            // Se la griglia arriva quasi al bordo, usa un canale laterale più largo.
-            if (side == 0 && coast.getMinY() < 120) side = 2;
-            if (side == 1 && height - coast.getMaxY() < 120) side = 3;
-        }
+        double size = monsterScale(width, height);
+        if (cycle != current) chooseJump(current);
+        if (side == 0 && coast.getMinY() < 210 * size) side = 2;
+        if (side == 1 && height - coast.getMaxY() < 210 * size) side = 3;
+
         double x;
         double y;
-        double size;
         double travel;
         double rise;
         if (side >= 2)
         {
-            double channel = coast.getMinX();
-            size = Math.min(channel / 438, height / 435);
+            double channel = side == 2 ? coast.getMinX() : width - coast.getMaxX();
             x = side == 2 ? channel / 2 : width - channel / 2;
             rise = isAcrobatic(cycle) ? 254 : 192 * heightFactor;
-            travel = 238;
+            travel = sideTravel(channel, size);
             double top = (rise + 112) * size;
             y = top + position * (height - top - 48 * size);
         }
         else
         {
-            // In basso il volo resta da un solo lato del pulsante.
             boolean bottom = side == 1;
             double channel = bottom ? height - coast.getMaxY() : coast.getMinY();
             double span = bottom ? width / 2 - Math.min(87, width * 0.26) : width;
-            size = Math.min(channel / 240, span / 620);
             double clearance = 294 * size;
             x = clearance + position * (span - 2 * clearance);
-            if (bottom && position > 0.5)
-            {
-                x = width - x;
-            }
+            if (bottom && position > 0.5) x = width - x;
             y = (bottom ? height : channel) - 30 * size;
             travel = 420;
-            rise = 112 * heightFactor;
+            rise = Math.min(112 * heightFactor, channel / size - 120);
         }
-
         render(seconds - cycle * INTERVAL, x, y, size, travel, rise);
     }
 
-    // La traiettoria parte dal centro dei cerchi e si allontana dall'isola.
-    // Il punto di uscita è arretrato rispetto al centro della parabola.
+    // Una parabola più bassa conserva il centro delle bolle anche vicino al bordo superiore.
     void opening(double seconds, double width, double height, Bounds coast, Point2D origin)
     {
         cycle = 0;
         double x = origin.getX();
         double y = origin.getY();
+        double size = monsterScale(width, height);
         boolean above = y < coast.getMinY();
         if (above)
         {
@@ -151,11 +151,10 @@ final class SeaJump
             side = x < coast.getMinX() ? 2 : 3;
             direction = side == 2 ? -1 : 1;
         }
-        double travel = above ? 420 : 238;
-        double rise = above ? 112 : 175;
         double space = direction == 1 ? width - x : x;
-        double size = Math.min(space / (travel * (0.5 + TAKEOFF_FRACTION) + 115), y / (rise + 98));
-        size = Math.max(0, Math.min(size, height / 435));
+        double travel = Math.min(above ? 420 : 238, Math.max(60,
+                (space / size - 115) / (0.5 + TAKEOFF_FRACTION)));
+        double rise = Math.min(above ? 112 : 175, Math.max(24, y / size - 88));
         double center = x + direction * TAKEOFF_FRACTION * travel * size;
         render(seconds, center, y, size, travel, rise);
     }
@@ -177,7 +176,7 @@ final class SeaJump
         g.restore();
     }
 
-    // La pendenza della parabola orienta il muso. La prospettiva avvicina il mostro a metà volo.
+    // La pendenza della parabola orienta il muso senza ingrandire il corpo.
     private void animate(double time, double travel, double rise)
     {
         boolean acrobatic = isAcrobatic(cycle);
@@ -187,7 +186,9 @@ final class SeaJump
         double y = 132 - 4 * (rise + 132) * phase * (1 - phase);
         double takeoff = -TAKEOFF_FRACTION * travel;
         double landing = 0.35 * travel + 16;
-        double contact = 0.5 + 0.5 * Math.sqrt((rise - 81) / (rise + 132));
+        // Anche per un salto basso il tuffo ricade nella seconda metà del volo.
+        double contactHeight = Math.min(81, rise * 0.8);
+        double contact = 0.5 + 0.5 * Math.sqrt((rise - contactHeight) / (rise + 132));
         double impactTime = 0.46 + duration * contact;
 
         shadow(x, y, rise, phase);
@@ -198,14 +199,12 @@ final class SeaJump
         if (phase > 0 && phase < 1)
         {
             double pitch = Math.toDegrees(Math.atan(4 * (rise + 132) * (2 * phase - 1) / travel));
-            double scale = 0.79 + 0.28 * Math.sin(Math.PI * phase);
             g.save();
             g.beginPath();
             g.rect(-420, -380, 840, 380);
             g.clip();
             g.translate(x, y);
             g.rotate(0.78 * pitch);
-            g.scale(scale, scale);
             double roll = acrobatic ? rollAngle(phase) : 0;
             monster.draw(phase, roll);
             g.restore();

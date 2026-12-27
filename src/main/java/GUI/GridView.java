@@ -802,8 +802,15 @@ public final class GridView
         if (previous != null && previous.onFire() && !state.onFire() && !state.empty() && state.type() == previous.type())
             showDetail(CityDetails.Kind.SMOKE, row, column);
         if (previous != null && previous.stadium() != null)
-            buildingsCanvas.getGraphicsContext2D().clearRect(cellX(column), cellY(row),
-                    previous.stadium().column() == 2 ? 30 : 31, previous.stadium().row() == 2 ? 30 : 31);
+        {
+            // Le parti interne dello stadio comprendono anche il pixel fra due celle.
+            double width = previous.stadium().column() == 2 ? CELL_SIZE : CELL_SIZE + view.getHgap();
+            double height = previous.stadium().row() == 2 ? CELL_SIZE : CELL_SIZE + view.getVgap();
+            double x = cellX(column), y = cellY(row);
+            buildingsCanvas.getGraphicsContext2D().clearRect(x, y, width, height);
+            dayNight.getSnowCover().getGraphicsContext2D().clearRect(x, y, width, height);
+            dayNight.getLights().getGraphicsContext2D().clearRect(x, y, width, height);
+        }
         renderedStates[row][column] = state;
         crisisCells[row][column] = affected;
         drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), state, affected);

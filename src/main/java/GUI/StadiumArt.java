@@ -1,10 +1,16 @@
 package GUI;
 
+import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
 import model.Stadium;
+import java.util.function.Consumer;
 
 // Un unico disegno 92 × 92. Ogni casella conserva la propria porzione anche durante una scossa.
 final class StadiumArt
@@ -22,24 +28,49 @@ final class StadiumArt
     private static final int SCALE = 2;
     private static final Image[] STAGES = new Image[Stadium.BUILD_TICKS + 1];
 
-    private static Image image(int work)
+    private static final Image[] SNOW = new Image[Stadium.BUILD_TICKS + 1];
+    private static Image floodlights;
+    private static final int[] TOWER_X = {9, 83};
+    private static final int[] TOWER_Y = {7, 73};
+
+    // Il meteo e il ciclo giorno/notte regolano l'opacità dei livelli già disegnati.
+    private static Image render(Consumer<GraphicsContext> paint)
     {
-        if (STAGES[work] == null)
-        {
-            Canvas canvas = new Canvas(92 * SCALE, 92 * SCALE);
-            GraphicsContext g = canvas.getGraphicsContext2D();
-            g.scale(SCALE, SCALE);
-            draw(g, work);
-            STAGES[work] = canvas.snapshot(null, null);
-        }
-        return STAGES[work];
+        Canvas canvas = new Canvas(92 * SCALE, 92 * SCALE);
+        GraphicsContext g = canvas.getGraphicsContext2D();
+        g.scale(SCALE, SCALE);
+        paint.accept(g);
+        SnapshotParameters parameters = new SnapshotParameters();
+        parameters.setFill(Color.TRANSPARENT);
+        return canvas.snapshot(parameters, null);
     }
 
     static void tile(GraphicsContext g, Stadium.Section part)
     {
+        int work = part.work();
+        if (STAGES[work] == null) STAGES[work] = render(gc -> draw(gc, work));
+        section(g, part, STAGES[work]);
+    }
+
+    static void snow(GraphicsContext g, Stadium.Section part)
+    {
+        int work = part.work();
+        if (SNOW[work] == null) SNOW[work] = render(gc -> snowCover(gc, work));
+        section(g, part, SNOW[work]);
+    }
+
+    static void lights(GraphicsContext g, Stadium.Section part)
+    {
+        if (part.work() < Stadium.BUILD_TICKS) return;
+        if (floodlights == null) floodlights = render(StadiumArt::night);
+        section(g, part, floodlights);
+    }
+
+    private static void section(GraphicsContext g, Stadium.Section part, Image image)
+    {
         int width = part.column() == 2 ? 30 : 31;
         int height = part.row() == 2 ? 30 : 31;
-        g.drawImage(image(part.work()), part.column() * 31 * SCALE, part.row() * 31 * SCALE,
+        g.drawImage(image, part.column() * 31 * SCALE, part.row() * 31 * SCALE,
                 width * SCALE, height * SCALE, 0, 0, width, height);
     }
 
@@ -188,16 +219,21 @@ final class StadiumArt
         Color dark = Color.web("#40b950");
         for (int i = 0; i < 10; i++)
             box(g, i % 2 == 0 ? light : dark, 21 + i * 5, 28, 5, 30);
-        g.setStroke(WHITE);
+        markings(g, WHITE);
+    }
+
+    private static void markings(GraphicsContext g, Color paint)
+    {
+        g.setStroke(paint);
         g.setLineWidth(1);
         g.strokeRect(23.5, 29.5, 45, 27);
         g.strokeLine(46, 30, 46, 56);
         g.strokeOval(41.5, 38.5, 9, 9);
-        box(g, WHITE, 45, 42, 2, 2);
+        box(g, paint, 45, 42, 2, 2);
         for (int x : new int[]{23, 61}) g.strokeRect(x + 0.5, 35.5, 7, 15);
         for (int x : new int[]{20, 69})
         {
-            box(g, WHITE, x, 39, 3, 8);
+            box(g, paint, x, 39, 3, 8);
             box(g, WALL, x + 1, 40, 1, 6);
         }
     }
@@ -210,9 +246,9 @@ final class StadiumArt
         box(g, INK, 34, 74, 24, 12);
         box(g, RED, 35, 75, 22, 3);
         for (int x = 38; x <= 50; x += 6) box(g, GLASS, x, 80, 4, 5);
-        for (int x : new int[]{9, 83})
+        for (int x : TOWER_X)
         {
-            for (int y : new int[]{7, 73})
+            for (int y : TOWER_Y)
             {
                 box(g, INK, x - 1, y, 3, 10);
                 box(g, INK, x - 6, y - 4, 12, 8);
@@ -230,6 +266,91 @@ final class StadiumArt
             g.fillOval(x - 3, 83, 7, 7);
             g.setFill(Color.web("#5bce72"));
             g.fillOval(x - 3, 82, 6, 6);
+        }
+    }
+
+    // La neve segue il perimetro del cantiere, poi la copertura e i bordi del campo.
+    private static void snowCover(GraphicsContext g, int work)
+    {
+        Color ice = Color.web("#c8e3f4");
+        Color snow = Color.web("#f5fdff");
+        box(g, Color.web("#dbf4ff", 0.30), 1, 1, 90, 90);
+        g.setFill(ice);
+        g.fillRoundRect(1, 1, 90, 10, 6, 6);
+        g.fillRoundRect(1, 74, 15, 17, 7, 7);
+        g.fillRoundRect(76, 74, 15, 17, 7, 7);
+        g.setFill(snow);
+        for (int x = 1; x < 82; x += 8)
+            g.fillOval(x, 1, 10, 7 + x % 4);
+        for (int x : new int[]{1, 77})
+            g.fillOval(x, 80, 14, 10);
+        if (work < 2) return;
+
+        // Una sola cornice lascia visibili le gradinate e le linee di gioco.
+        g.setStroke(ice);
+        g.setLineWidth(6);
+        g.strokeRoundRect(7, 14, 78, 60, 28, 28);
+        g.setStroke(snow);
+        g.setLineWidth(4);
+        g.strokeRoundRect(7, 12, 78, 60, 28, 28);
+        for (int x = 18; x < 74; x += 7)
+        {
+            g.fillOval(x, 11, 8, 3 + x % 3);
+            g.fillOval(x, 70, 8, 2 + x % 3);
+        }
+        if (work >= 4)
+        {
+            for (int x = 21; x < 68; x += 5)
+            {
+                g.fillOval(x, 27, 6, 1.5 + x % 3 * 0.4);
+                g.fillOval(x, 57, 6, 1.5 + x % 2);
+            }
+        }
+        if (work < Stadium.BUILD_TICKS) return;
+        for (int x : TOWER_X)
+            for (int y : TOWER_Y)
+            {
+                g.clearRect(x - 6, y - 4, 12, 8);
+                g.fillRoundRect(x - 6, y - 5, 12, 2, 2, 2);
+            }
+        for (int x : new int[]{16, 24, 68, 76})
+            g.fillOval(x - 3, 82, 6, 3.5);
+        g.fillRoundRect(35, 74, 22, 2, 2, 2);
+    }
+
+    private static void night(GraphicsContext g)
+    {
+        for (int x : TOWER_X)
+            for (int y : TOWER_Y)
+                floodlight(g, x, y);
+        // Il prato resta leggibile sotto la tinta notturna, anche con la neve.
+        box(g, Color.web("#66ffc3", 0.15), 20, 28, 52, 30);
+        markings(g, Color.web("#d6ffff", 0.72));
+    }
+
+    // Orienta ogni fascio dalla torre verso il centro del campo.
+    private static void floodlight(GraphicsContext g, int x, int y)
+    {
+        g.save();
+        g.translate(x, y);
+        g.rotate(Math.toDegrees(Math.atan2(43 - y, 46 - x)));
+        g.setFill(new LinearGradient(0, 0, 54, 0, false, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#65eaff", 0.92)),
+                new Stop(0.30, Color.web("#1684ff", 0.46)),
+                new Stop(0.68, Color.web("#47afff", 0.13)),
+                new Stop(1, Color.web("#4faaff", 0))));
+        g.fillPolygon(new double[]{0, 0, 55, 55}, new double[]{-3, 3, 16, -16}, 4);
+        g.restore();
+
+        g.setFill(new RadialGradient(0, 0, x, y, 15, false, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#c9ffff")), new Stop(0.36, Color.web("#2198ff", 0.95)),
+                new Stop(1, Color.web("#165bff", 0))));
+        g.fillOval(x - 15, y - 15, 30, 30);
+        box(g, Color.web("#1477fb"), x - 5, y - 3, 10, 6);
+        for (int i = -4; i <= 2; i += 3)
+        {
+            box(g, Color.LIGHTCYAN, x + i, y - 2, 2, 2);
+            box(g, Color.LIGHTCYAN, x + i, y + 1, 2, 2);
         }
     }
 

@@ -461,6 +461,10 @@ final class DayNightView
         {
             CityTiles.fire(g);
         }
+        else if (state.stadium() != null)
+        {
+            StadiumArt.lights(g, state.stadium());
+        }
         else if (state.powered())
         {
             CityTiles.lights(g, state.displayType(), row, column);

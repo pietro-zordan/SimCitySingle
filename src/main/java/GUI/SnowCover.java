@@ -41,6 +41,10 @@ final class SnowCover extends Canvas
             g.fillOval(4 + variation * 4, 17 - variation * 2, 4, 1.5);
             g.fillOval(8 + variation * 4, 19 - variation * 2, 2, 1);
         }
+        else if (state.stadium() != null)
+        {
+            StadiumArt.snow(g, state.stadium());
+        }
         else if (state.displayType() == ConstructionType.ROAD)
         {
             road(north, east, south, west, row, column);

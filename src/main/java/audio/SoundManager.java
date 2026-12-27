@@ -636,6 +636,11 @@ public class SoundManager
     // Usa il tempo del paesaggio. Al massimo un riproduttore ambientale alla volta.
     public void updateAmbience(double seconds, double period)
     {
+        updateAmbience(seconds, period, seconds);
+    }
+
+    public void updateAmbience(double seconds, double period, double skyTime)
+    {
         if (atSea)
         {
             lastSeaTime = seconds;
@@ -646,7 +651,7 @@ public class SoundManager
         double gain = 0;
         for (Ambience phase : Ambience.values())
         {
-            double phaseGain = phase.gain(seconds, period);
+            double phaseGain = phase.gain(skyTime, period);
             if (phaseGain > 0)
             {
                 selected = phase;

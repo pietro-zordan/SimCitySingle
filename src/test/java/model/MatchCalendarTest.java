@@ -52,4 +52,45 @@ class MatchCalendarTest
         assertEquals(0, old.seconds());
         assertEquals(-1, old.matchTime());
     }
+
+    @Test
+    void friendlyChangesOnlyTheSkyAndSurvivesSaving()
+    {
+        Controller controller = new Controller();
+        var calendar = controller.matchCalendar();
+        calendar.update(20, false);
+        assertFalse(calendar.startFriendly(false));
+        calendar.update(20, true);
+        double kickoff = calendar.firstKickoff();
+        assertTrue(calendar.startFriendly(true));
+        calendar.update(23, true);
+        assertFalse(calendar.startFriendly(true));
+        assertEquals(MatchCalendar.EVENING + 3, calendar.skyTime());
+        calendar = controller.createProgress().restoreController().matchCalendar();
+        assertEquals(3, calendar.matchTime());
+        assertEquals(23, calendar.seconds());
+        calendar.update(90, true);
+        assertEquals(90, calendar.skyTime());
+        assertEquals(kickoff, calendar.firstKickoff());
+        calendar.update(kickoff, true);
+        assertEquals(0, calendar.matchTime());
+        assertFalse(calendar.startFriendly(true));
+        calendar.update(kickoff + 450, true);
+        assertTrue(calendar.startFriendly(true));
+        calendar.update(kickoff + MatchCalendar.WEEK, true);
+        assertEquals(0, calendar.matchTime());
+        assertEquals(1, calendar.fixture());
+        assertFalse(calendar.friendlyActive());
+    }
+
+    @Test
+    void officialKickoffKeepsPriority()
+    {
+        var calendar = new MatchCalendar();
+        calendar.update(MatchCalendar.EVENING - 5, true);
+        assertTrue(calendar.startFriendly(true));
+        calendar.update(MatchCalendar.EVENING + 1, true);
+        assertFalse(calendar.friendlyActive());
+        assertEquals(1, calendar.matchTime());
+    }
 }

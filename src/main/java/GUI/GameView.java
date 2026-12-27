@@ -798,6 +798,8 @@ public final class GameView implements GameObserver
         mapViewport.installKeyboardShortcuts(gameScene);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSeaMonster);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.G, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), this::startFriendly);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.U, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::triggerPortTsunami);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.M, KeyCombination.META_DOWN,
@@ -844,6 +846,16 @@ public final class GameView implements GameObserver
         EventType event = controller.getActiveEventType();
         return event == EventType.MISSILE_ATTACK || event == EventType.EARTHQUAKE
                 || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
+    }
+
+    private void startFriendly()
+    {
+        if (!canInteract() || tickGate.isBusy() || sea.isVisible()) return;
+        var day = gridView.getDayNight();
+        boolean ready = day.getCityLife().match.hasOpenStadium();
+        if (!ready) showToast("Serve uno stadio completato.");
+        else if (!day.getLights().isVisible()) showToast("Attendi la fine dell'evento in corso.");
+        else controller.matchCalendar().startFriendly(true);
     }
 
     // Avvia lo stesso tsunami degli eventi casuali, compresi danni, animazione e assicurazione.

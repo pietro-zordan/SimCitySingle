@@ -41,6 +41,7 @@ final class SkylineView extends Pane
     private static final double DAWN_OFFSET = DayCycle.sun(0).progress();
     private DayNightView.Lighting lighting = DayNightView.lightingAt(0);
     private double time;
+    double skyTime;
     private double snow;
     private boolean thunderstorm;
     private double sunSide;
@@ -145,8 +146,8 @@ final class SkylineView extends Pane
 
     private void drawSky(double w, double h)
     {
-        DayCycle.Celestial sun = DayCycle.sun(time);
-        DayCycle.Celestial moon = DayCycle.moon(time);
+        DayCycle.Celestial sun = DayCycle.sun(skyTime);
+        DayCycle.Celestial moon = DayCycle.moon(skyTime);
         boolean night = moon.visibility() > sun.visibility();
         DayCycle.Celestial astro = night ? moon : sun;
         double progress = astro.progress() - DAWN_OFFSET;
@@ -342,7 +343,7 @@ final class SkylineView extends Pane
     {
         if (sunSide == 0)
         {
-            double arc = DayCycle.sun(time).progress() - DAWN_OFFSET;
+            double arc = DayCycle.sun(skyTime).progress() - DAWN_OFFSET;
             Orbit sun = orbit(w, h, arc < 0 ? arc + 1 : arc);
             sunSide = sun.x() < w * 0.5 ? 1 : -1;
         }

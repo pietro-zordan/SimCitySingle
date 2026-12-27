@@ -95,6 +95,7 @@ final class DayNightView
                 startedAt = now;
             }
             seconds = resumedAt + (now - startedAt) / 1_000_000_000.0;
+            calendar.update(seconds, cityLife.match.hasOpenStadium());
             if (lastFrame == 0 || now - lastFrame >= FRAME_INTERVAL)
             {
                 lastFrame = now;
@@ -121,7 +122,6 @@ final class DayNightView
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
-                calendar.update(seconds, cityLife.match.hasOpenStadium());
                 cityLife.match.advance(calendar.matchTime(), calendar.fixture(), trafficVisible, soundManager);
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
                 cityLife.setVisible(trafficVisible || siteVisible);
@@ -238,7 +238,8 @@ final class DayNightView
         {
             skyRain.setVisible(false);
         }
-        Lighting base = rainLight(winterLight(lightingAt(time), snow.clouds()), rain.clouds());
+        skyline.skyTime = calendar.skyTime();
+        Lighting base = rainLight(winterLight(lightingAt(skyline.skyTime), snow.clouds()), rain.clouds());
         apply(atmosphere(base, weather.storm(), weather.fog()));
         if (weather.fog() > 0 && lights.isVisible())
         {
@@ -254,7 +255,7 @@ final class DayNightView
             soundManager.setRainIntensity(rain.drops());
             var thunder = weather.thunder(time);
             if (thunder != null) soundManager.playThunder(thunder.strength(), thunder.x() * 2 - 1);
-            soundManager.updateAmbience(time, CYCLE_SECONDS);
+            soundManager.updateAmbience(time, CYCLE_SECONDS, skyline.skyTime);
         }
     }
 
@@ -413,7 +414,8 @@ final class DayNightView
         resumedAt = calendar.seconds();
         seconds = resumedAt;
         if (resumedAt > 0) weather.suspend(resumedAt);
-        apply(lightingAt(seconds));
+        skyline.skyTime = calendar.skyTime();
+        apply(lightingAt(skyline.skyTime));
         startedAt = 0;
         lastFrame = 0;
         lastPaletteFrame = 0;

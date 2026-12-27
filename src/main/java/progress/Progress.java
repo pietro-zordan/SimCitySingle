@@ -25,6 +25,8 @@ public class Progress
     private int currentTick;
     private double gameSeconds;
     private double firstKickoff;
+    private double friendlyStart;
+    private int friendlies;
     private int lastPolicyChangeTick;
     private PolicyType policyType;
     private int budget;
@@ -182,6 +184,8 @@ public class Progress
     {
         gameSeconds = calendar.seconds();
         firstKickoff = calendar.firstKickoff();
+        friendlyStart = calendar.friendlyStart();
+        friendlies = calendar.friendlies();
     }
 
     // Restituisce il tick della partita salvata.
@@ -314,7 +318,7 @@ public class Progress
         Controller controller = new Controller(restoredGrid,
                 restoredPolicy, budget, currentTick, lastPolicyChangeTick, tsunamiInsuranceActive, achievementManager);
 
-        controller.matchCalendar().restore(gameSeconds, firstKickoff);
+        controller.matchCalendar().restore(gameSeconds, firstKickoff, friendlyStart, friendlies);
         controller.restoreBankruptcyState(criticalTicks);
         controller.restoreTrade(trade);
         controller.setSeaMonsterDisabled(seaMonsterDisabled);

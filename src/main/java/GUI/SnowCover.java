@@ -14,6 +14,7 @@ final class SnowCover extends Canvas
     private static final Color ICE = Color.web("#a6cde6");
     private static final Color SNOW = Color.web("#f5fdff");
     private static final Color POWDER = Color.web("#e1f3ff");
+    private static final Color PACKED = Color.rgb(204, 230, 245, 0.46);
     private static final Color FROST = Color.rgb(222, 243, 255, 0.21);
     private final GraphicsContext g = getGraphicsContext2D();
     private final Random texture = new Random(0);
@@ -44,10 +45,11 @@ final class SnowCover extends Canvas
         }
         else
         {
-            g.setFill(FROST);
-            g.fillRect(1, 1, 28, 28);
-            if (state.displayType() == ConstructionType.ROAD)
+            boolean road = state.displayType() == ConstructionType.ROAD;
+            if (road)
             {
+                g.setFill(PACKED);
+                g.fillRect(0, 0, 30, 30);
                 if (!north) curb(0);
                 if (!east) curb(90);
                 if (!south) curb(180);
@@ -55,6 +57,8 @@ final class SnowCover extends Canvas
             }
             else
             {
+                g.setFill(FROST);
+                g.fillRect(1, 1, 28, 28);
                 // Il vento addossa la neve a un lato, lasciando libero l'ingresso.
                 boolean left = texture.nextBoolean();
                 double width = texture.nextDouble(9, 20);
@@ -64,6 +68,15 @@ final class SnowCover extends Canvas
             }
         }
         g.restore();
+    }
+
+    // La neve compatta continua anche sul pixel che unisce due tratti di asfalto.
+    void roadSeam(double x, double y, double width, double height, boolean connected)
+    {
+        g.clearRect(x, y, width, height);
+        if (!connected) return;
+        g.setFill(PACKED);
+        g.fillRect(x, y, width, height);
     }
 
     private void field()

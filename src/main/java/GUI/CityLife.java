@@ -22,6 +22,7 @@ final class CityLife extends Canvas
     private static final Color STEAM = Color.web("#eaf9ff");
     private static final Color SMOKE = Color.web("#677c90");
     private final GraphicsContext g = getGraphicsContext2D();
+    private final SnowTracks tracks = new SnowTracks();
     final CityDetails details = new CityDetails();
     final StreetTraffic traffic = new StreetTraffic(new Random());
     final RebuildSite site = new RebuildSite(traffic);
@@ -41,6 +42,7 @@ final class CityLife extends Canvas
 
     void reset(double width, double height, double step)
     {
+        tracks.clear();
         buildings.clear();
         stadiums.clear();
         details.clearParks();
@@ -63,6 +65,7 @@ final class CityLife extends Canvas
         boolean usable = state != null && !state.empty() && !state.onFire();
         details.updatePark(cell, x, y, usable && state.displayType() == ConstructionType.PARK);
         boolean road = usable && state.displayType() == ConstructionType.ROAD;
+        if (!road) tracks.erase(cell);
         traffic.updateRoad(cell, road);
         traffic.trips.updateBuilding(cell, usable && !road && state.displayType() != ConstructionType.GRASS);
         buildings.remove(cell);
@@ -113,10 +116,12 @@ final class CityLife extends Canvas
             g.clearRect(0, 0, getWidth(), getHeight());
         }
         boolean active = details.update(time, snow);
-        painted = hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
+        boolean prints = tracks.update(time, snow, vehicles, traffic.chase());
+        painted = prints || hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
         double balance = Double.NaN;
         if (!painted) return balance;
 
+        if (prints) tracks.draw(g, time, snow);
         drawMachinery(time);
         for (Building building : buildings.values())
         {

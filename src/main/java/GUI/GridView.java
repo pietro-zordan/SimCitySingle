@@ -860,7 +860,9 @@ public final class GridView
             gap = view.getVgap();
             gc.clearRect(x, y, CELL_SIZE, gap);
         }
-        if (isRoad(row, column) && isRoad(nextRow, nextColumn))
+        boolean connected = isRoad(row, column) && isRoad(nextRow, nextColumn);
+        dayNight.getSnowCover().roadSeam(x, y, horizontal ? gap : CELL_SIZE, horizontal ? CELL_SIZE : gap, connected);
+        if (connected)
         {
             CityTiles.roadSeam(gc, x, y, gap, horizontal, coast(row, column));
         }

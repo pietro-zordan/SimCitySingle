@@ -23,6 +23,7 @@ final class SkylineView extends Pane
     private static final Color MOON = Color.web("#e7faff");
     private static final Color[] RAINBOW = {Color.web("#ff6967"), Color.web("#ffac48"), Color.web("#fff475"),
             Color.web("#62f59b"), Color.web("#5acaff"), Color.web("#9470ff"), Color.web("#e797ff")};
+    final MatchDisplay matchDisplay = new MatchDisplay();
     final TsunamiWave wave = new TsunamiWave();
     final HarborView harbor = new HarborView();
     final CoastFrame frame = new CoastFrame();
@@ -63,7 +64,7 @@ final class SkylineView extends Pane
         flock.setMouseTransparent(true);
         flock.setVisible(false);
         passing.setManaged(false);
-        getChildren().addAll(water, frame, wave.sea, disc, boats.trail, boats, harbor, passing);
+        getChildren().addAll(water, frame, wave.sea, disc, boats.trail, boats, harbor, passing, matchDisplay);
     }
 
     // Il mostro emerge dietro gli scafi, lasciando intatti il cielo e il pontile.
@@ -83,6 +84,7 @@ final class SkylineView extends Pane
     void follow(MapViewport viewport)
     {
         this.viewport = viewport;
+        matchDisplay.follow(viewport);
         wave.follow(viewport);
     }
 

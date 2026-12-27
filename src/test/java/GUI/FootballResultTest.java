@@ -1,0 +1,55 @@
+package GUI;
+
+import model.FootballMatch;
+import model.MatchCalendar;
+import model.Stadium;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class FootballResultTest
+{
+    @Test
+    void fireworksAgreeWithFinalScoreAgainstEveryOpponent()
+    {
+        String[] names = {"LAballers", "MilanFottBall", "TokyoPlayers"};
+        for (int team = 0; team < names.length; team++)
+        {
+            int wins = 0, draws = 0, losses = 0;
+            for (int i = team; i < 9; i += 3)
+            {
+                var game = FootballMatch.at(i);
+                assertEquals(names[team], game.opponent());
+                int total = MatchArt.goals(MatchCalendar.DURATION, i);
+                int home = game.homeGoals(total);
+                int away = total - home;
+                assertEquals(home > away, game.homeWins());
+                if (home > away) wins++;
+                else if (home == away) draws++;
+                else losses++;
+            }
+            assertEquals(1, wins);
+            assertEquals(1, draws);
+            assertEquals(1, losses);
+        }
+    }
+
+    @Test
+    void onlyCompleteMatchesHaveAFinalScore()
+    {
+        var match = new StadiumMatch();
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                match.updateCell(new StreetTraffic.Cell(r, c), 31*c, 31*r, new Stadium.Section(r, c, 5));
+        match.advance(-1, 0, true, null);
+        assertFalse(match.finished());
+        match.advance(47.9, 0, true, null);
+        assertFalse(match.finished());
+        match.advance(-1, 0, true, null);
+        assertTrue(match.finished());
+        match.advance(43, 1, true, null);
+        match.updateCell(new StreetTraffic.Cell(1, 1), 31, 31, null);
+        match.advance(-1, 1, true, null);
+        assertFalse(match.finished());
+    }
+}

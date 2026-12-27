@@ -78,6 +78,13 @@ public final class MatchCalendar
         return elapsed < DURATION ? elapsed : -1;
     }
 
+    public double sinceWhistle()
+    {
+        if (friendlyEvening()) return seconds - friendlyStart - DURATION;
+        if (firstKickoff == 0 || seconds < firstKickoff) return -1;
+        return (seconds - firstKickoff) % WEEK - DURATION;
+    }
+
     public int fixture()
     {
         if (friendlyEvening()) return friendlies - 1;

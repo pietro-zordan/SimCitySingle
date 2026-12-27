@@ -1,5 +1,6 @@
 package GUI;
 
+import model.FootballMatch;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
@@ -31,15 +32,12 @@ final class MatchArt
     {
         if (time < GOAL) return 0;
         int shots = 1 + (int) ((time - GOAL) / ATTACK);
-        return shots == 3 && lastShotSaved(fixture) ? 2 : shots;
+        return shots == 3 && FootballMatch.at(fixture).lastShotSaved() ? 2 : shots;
     }
-
-    // Stesso risultato dopo un caricamento, con alternanza di vittorie e pareggi.
-    private static boolean lastShotSaved(int fixture) { return fixture % 3 == 1; }
 
     static double sinceGoal(double time, int fixture)
     {
-        if (time >= ATTACK * 2 && lastShotSaved(fixture)) return -1;
+        if (time >= ATTACK * 2 && FootballMatch.at(fixture).lastShotSaved()) return -1;
         return time % ATTACK - GOAL;
     }
 
@@ -50,14 +48,14 @@ final class MatchArt
         double fade = Math.min(1, Math.min(time, model.MatchCalendar.DURATION - time) * 1.8);
         g.setGlobalAlpha(fade);
         double wave = sinceGoal(time, fixture);
-        boolean redStarts = fixture % 2 != 0;
-        boards(g, goals(time, fixture), wave, redStarts);
+        FootballMatch match = FootballMatch.at(fixture);
+        boards(g, goals(time, fixture), wave, match);
         crowd(g, wave);
-        action(g, time, redStarts, lastShotSaved(fixture));
+        action(g, time, match.redStarts(), match.lastShotSaved());
         g.restore();
     }
 
-    private static void boards(GraphicsContext g, int goals, double wave, boolean redStarts)
+    private static void boards(GraphicsContext g, int goals, double wave, FootballMatch match)
     {
         g.setFill(INK);
         g.fillRoundRect(19, 3, 54, 12, 4, 4);
@@ -74,7 +72,7 @@ final class MatchArt
             x += (width + 1) * 1.5;
             if (letter == 2) x += 3;
         }
-        int blue = redStarts ? goals / 2 : (goals + 1) / 2;
+        int blue = match.homeGoals(goals);
         g.setFill(BLUE);
         glyph(g, 36, 74.3, DIGITS[blue], 3);
         g.setFill(RED);
@@ -83,7 +81,7 @@ final class MatchArt
         g.fillRect(44, 77.3, 4, 1.5);
         if (wave >= 0 && wave < 3)
         {
-            g.setFill((goals == 2) != redStarts ? RED : BLUE);
+            g.setFill((goals == 2) != match.redStarts() ? RED : BLUE);
             double length = 28 * Math.sin(Math.PI * wave / 3);
             g.fillRect(46 - length / 2, 82, length, 1.2);
         }

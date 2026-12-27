@@ -123,6 +123,7 @@ final class DayNightView
                 skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
                 cityLife.match.advance(calendar.matchTime(), calendar.fixture(), trafficVisible, soundManager);
+                skyline.matchDisplay.update(calendar, cityLife.match, trafficVisible && !atSea, soundManager);
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
                 cityLife.setVisible(trafficVisible || siteVisible);
                 // La linea della scossa ridisegna anche i lotti vuoti. Tieni i lavori sopra di essa.

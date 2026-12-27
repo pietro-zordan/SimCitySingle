@@ -27,6 +27,7 @@ final class StadiumMatch
     private final Map<Cell, Ground> grounds = new HashMap<>();
     private int fixture;
     private double elapsed = -1;
+    private boolean finished;
 
     void clear()
     {
@@ -54,15 +55,20 @@ final class StadiumMatch
     }
 
     boolean active() { return elapsed >= 0; }
+    boolean finished() { return finished; }
 
     void advance(double time, int game, boolean visible, SoundManager sound)
     {
-        if (!visible || time < 0 || !hasOpenStadium())
+        boolean ready = visible && hasOpenStadium();
+        if (!ready || time < 0)
         {
+            if (!ready || game != fixture) finished = false;
+            else if (active()) finished = true;
             if (active() && sound != null) sound.stopStadiumWave();
             elapsed = -1;
             return;
         }
+        finished = false;
         // Un solo boato per gol. Ricaricando a metà esultanza non parte una seconda volta.
         int score = MatchArt.goals(time, game);
         if (active() && game == fixture && score > MatchArt.goals(elapsed, game)

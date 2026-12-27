@@ -24,6 +24,7 @@ public class InsuranceManager
     private static final int CONSTRUCTION_COMPANY_COST = 200;
     private static final int POLICE_STATION_COST = 200;
     private static final int WASTE_TREATMENT_COST = 250;
+    private static final int BUILDINGS_PER_TICK = 5;
     private static final int PORT_COST = 1750;
     private static final int MILITARY_BASE_COST = 300;
     private static final int NUCLEAR_FIRE_PROTECTION_COST = 2000;
@@ -254,10 +255,7 @@ public class InsuranceManager
         reconstructionActive = !reconstructionQueue.isEmpty();
     }
 
-    /*
-     * Ricostruisce un edificio assicurato per tick usando
-     * lo stesso oggetto e quindi gli stessi parametri precedenti.
-     */
+    // Ripristina fino a cinque edifici assicurati in ordine di coda, conservandone lo stato.
     public void updateReconstruction()
     {
         reconstructionRestoredThisTick = false;
@@ -268,23 +266,17 @@ public class InsuranceManager
             return;
         }
 
-        ReconstructionEntry entry = reconstructionQueue.pollFirst();
-
-        if (entry == null)
+        int restored = 0;
+        while (restored < BUILDINGS_PER_TICK && !reconstructionQueue.isEmpty())
         {
-            finishReconstruction();
-            reconstructionCompletedThisTick = true;
-            return;
-        }
-
-        Cell cell = grid.getCell(entry.row(), entry.column());
-
-        if (cell.isEmpty())
-        {
+            ReconstructionEntry entry = reconstructionQueue.removeFirst();
+            // Un lotto già occupato non consuma uno dei cinque interventi.
+            if (!grid.getCell(entry.row(), entry.column()).isEmpty()) continue;
             grid.restoreReconstructedBuilding(entry.construction(), entry.row(), entry.column());
-            city.refreshStatistics();
-            reconstructionRestoredThisTick = true;
+            restored++;
         }
+        reconstructionRestoredThisTick = restored > 0;
+        if (reconstructionRestoredThisTick) city.refreshStatistics();
 
         if (reconstructionQueue.isEmpty())
         {

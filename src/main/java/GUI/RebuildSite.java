@@ -12,7 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-// Il modello ricostruisce un lotto per turno. Qui il cantiere continua a lavorare tra due tick,
+// Le gru continuano a lavorare tra due tick,
 // senza rileggere il controller mentre il thread della simulazione è occupato.
 final class RebuildSite
 {
@@ -68,7 +68,7 @@ final class RebuildSite
         nextDelivery = setupStart + 0.65;
     }
 
-    // Confronta la vecchia testa della coda con la nuova griglia. Un semplice refresh non replica la posa.
+    // Anima tutti i lotti usciti dalla coda. Un semplice refresh non replica le pose.
     void sync(Controller game, CellState[][] states, double now)
     {
         var pending = game.reconstructionLots();
@@ -80,17 +80,20 @@ final class RebuildSite
         });
         if (!waiting.isEmpty() && game.wasTsunamiReconstructionRestoredThisTick())
         {
-            Cell lot = waiting.get(0);
-            CellState state = states[lot.row()][lot.column()];
-            if (!next.contains(lot) && !state.empty() && !state.onFire())
+            // Le gru dello stesso turno partono sfalsate. Turni ravvicinati lavorano in parallelo.
+            double start = Math.max(now, setupStart + SETUP_SECONDS);
+            Set<Cell> pendingLots = new HashSet<>(next);
+            for (Cell lot : waiting)
             {
+                if (pendingLots.contains(lot)) continue;
+                CellState state = states[lot.row()][lot.column()];
+                if (state.empty() || state.onFire()) continue;
                 cranes.remove(lot);
-                // Anche con più tick durante il montaggio, le pose restano in ordine.
-                double start = Math.max(now, setupStart + SETUP_SECONDS);
-                if (!lifts.isEmpty()) start = Math.max(start, lifts.get(lifts.size() - 1).start + 0.24);
                 lifts.add(new Lift(lot, state, start));
-                if (now >= setupStart + SETUP_SECONDS) dispatch(lot, now);
+                if (start == now) dispatch(lot, now);
+                start += 0.24;
             }
+            lifts.sort(java.util.Comparator.comparingDouble(Lift::start));
         }
         waiting = next;
         if (!active()) { clear(); return; }
@@ -224,7 +227,12 @@ final class RebuildSite
         for (Lift lift : lifts)
         {
             double balance = (x(lift.cell) / width - 0.5) * 1.1;
-            if (due(lift.start + 2.12, now)) audio.playBuildingLanding(balance);
+            if (due(lift.start + 2.12, now))
+            {
+                // Se due gru posano nello stesso fotogramma, evita di sommare i volumi.
+                audio.playBuildingLanding(balance);
+                break;
+            }
         }
         lastFrame = now;
     }

@@ -48,7 +48,7 @@ class RebuildSiteTest
     }
 
     @Test
-    void trucksUseRoadsAndFenceStaysUntilFinalLiftEvenWithFastTicks()
+    void trucksUseRoadsAndSiteStaysUntilLastOfTwoLiftsInSameTick()
     {
         hitPort(true, true);
         assertEquals(2, game.reconstructionLots().size());
@@ -58,16 +58,62 @@ class RebuildSiteTest
         assertTrue(traffic.deliveries.stream().allMatch(c -> c.row() == 1));
         game.updateOfOneTick();
         sync(0.4);
-        assertEquals(1, game.reconstructionLots().size());
+        assertTrue(game.reconstructionLots().isEmpty());
+        assertFalse(game.getCellState(0, 10).empty());
+        assertFalse(game.getCellState(0, 11).empty());
         game.updateOfOneTick();
         sync(0.8);
         assertTrue(game.reconstructionLots().isEmpty());
         sync(2);
-        site.advance(3.4);
+        site.advance(3.3);
         assertTrue(site.active());
-        site.advance(3.7);
+        site.advance(3.5);
         assertFalse(site.active());
         assertTrue(traffic.deliveries.isEmpty());
+    }
+
+    @Test
+    void fiveBuildingsLandPerTickEvenAcrossRefreshAndReload()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new Port(), 0, 10);
+        for (int c = 0; c < 10; c++) grid.restoreConstruction(new Residential(), 0, c);
+        // Dal 508 al 512 non possono partire altre calamità casuali durante la prova.
+        game = new Controller(grid, new StandardPolicy(), 65000, 507, 0);
+        game.restoreFreemasonryChoice(FreemasonryChoice.ACCEPTED);
+        assertTrue(game.buyTsunamiInsurance());
+        assertTrue(game.triggerPortTsunami(0, 10));
+        traffic.reset(31, 20, 20);
+        sync(0);
+        assertEquals(11, game.reconstructionLots().size());
+        game.updateOfOneTick();
+        sync(1);
+        sync(1.02);
+        assertEquals(6, game.reconstructionLots().size());
+        assertTrue(game.isReconstructionArea(3, 19));
+        assertFalse(game.wasTsunamiReconstructionCompletedThisTick());
+        var audio = mock(SoundManager.class);
+        for (int i = 0; i < 5; i++) site.playSounds(audio, 3.14 + i * 0.24, 619);
+        verify(audio, times(5)).playBuildingLanding(anyDouble());
+
+        var gson = new Gson();
+        game = gson.fromJson(gson.toJson(game.createProgress()), Progress.class).restoreController();
+        site.clear();
+        sync(5);
+        game.updateOfOneTick();
+        sync(5.1);
+        assertEquals(1, game.reconstructionLots().size());
+        game.updateOfOneTick();
+        sync(5.2);
+        assertTrue(game.reconstructionLots().isEmpty());
+        assertTrue(game.wasTsunamiReconstructionCompletedThisTick());
+        assertFalse(game.isReconstructionArea(3, 19));
+        for (int c = 0; c <= 10; c++) assertFalse(game.getCellState(0, c).empty());
+        site.advance(8.7);
+        assertTrue(site.active());
+        site.advance(9);
+        assertFalse(site.active());
     }
 
     @Test
@@ -110,8 +156,9 @@ class RebuildSiteTest
         site.playSounds(audio, 2.45, 619);
         site.playSounds(audio, 2.5, 619);
         verify(audio).playBuildingLanding(anyDouble());
-        game.updateOfOneTick();
         sync(2.6);
+        site.playSounds(audio, 2.68, 619);
+        verify(audio, times(2)).playBuildingLanding(anyDouble());
         site.playSounds(audio, 5, 619);
         verifyNoMoreInteractions(audio);
     }

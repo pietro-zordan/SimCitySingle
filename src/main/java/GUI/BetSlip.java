@@ -135,6 +135,7 @@ final class BetSlip extends VBox
                     + "\nVincita potenziale   " + ticket.payout() + " €");
         else if (round < 0 || calendar.openRound() != round || !id.equals(FootballBet.invitation(round)))
             message.setText("Scommesse chiuse per questa partita.");
+        else if (calendar.refunded(round)) message.setText("Puntata già rimborsata per questa partita.");
         else return;
         closed = true;
         getChildren().setAll(message);

@@ -17,7 +17,7 @@ class FootballResultTest
         MatchCalendar calendar = new MatchCalendar();
         for (int seed = 0; seed < 100; seed++)
         {
-            calendar.restoreSeason((long) seed, null);
+            calendar.restoreSeason((long) seed, null, 0);
             var game = calendar.game();
             int total = MatchArt.goals(MatchCalendar.DURATION, game);
             assertEquals(game.score().home, game.homeGoals(total));

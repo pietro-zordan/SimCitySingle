@@ -55,7 +55,7 @@ public class City
         grid.updateOfOneTick();
         recoverTemporaryHappiness();
         recalculateStatistics();
-        budget += economy - maintenance;
+        adjustBudget((long) economy - maintenance);
     }
 
     /* Ricalcola le statistiche usando tutte le costruzioni presenti.
@@ -114,22 +114,34 @@ public class City
         }
     }
 
+    // Gli importi delle vincite possono superare un int. Il saldo deve restare salvabile.
+    private void adjustBudget(long amount)
+    {
+        budget = (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, budget + amount));
+    }
+
+    void credit(long amount)
+    {
+        if (amount < 0) throw new IllegalArgumentException("Invalid credit");
+        adjustBudget(amount);
+    }
+
     // Modifica il budget impedendo che diventi negativo.
     public void updateBudget(int amount)
     {
-        if (amount < 0 && budget + amount < 0)
+        if (amount < 0 && (long) budget + amount < 0)
         {
             throw new IllegalArgumentException("Budget is insufficient");
         }
 
-        budget += amount;
+        adjustBudget(amount);
     }
 
     // Applica variazioni di budget che possono portare il saldo sotto zero.
     // Usato dagli effetti di gioco che devono poter generare debito.
     public void updateBudgetAllowNegative(int amount)
     {
-        budget += amount;
+        adjustBudget(amount);
     }
 
     // Restituisce la policy attualmente applicata alla città.

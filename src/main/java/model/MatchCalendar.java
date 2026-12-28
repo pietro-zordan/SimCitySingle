@@ -14,12 +14,17 @@ public final class MatchCalendar
     private int currentRound;
     private boolean exhibition;
     private FootballBet ticket;
+    // Come skippedRound, zero indica che nessuna giornata è stata rimborsata.
+    private int refundedRound;
+    public int refundedRound() { return refundedRound; }
+    public boolean refunded(int round) { return round >= 0 && refundedRound == round + 1; }
 
     public long season() { return season; }
     public FootballBet ticket() { return ticket; }
 
-    public void restoreSeason(Long seed, FootballBet bet)
+    public void restoreSeason(Long seed, FootballBet bet, int refundedRound)
     {
+        this.refundedRound = refundedRound;
         if (seed != null) season = seed;
         ticket = bet;
         current = null;
@@ -51,7 +56,7 @@ public final class MatchCalendar
     public void bet(City city, int round, FootballMatch.Market market, int pick, int stake)
     {
         if (round < 0 || openRound() != round) throw new IllegalStateException("Scommesse chiuse");
-        if (ticket != null) throw new IllegalStateException("Puntata già registrata");
+        if (ticket != null || refunded(round)) throw new IllegalStateException("Puntata già registrata");
         if (stake <= 0 || stake > city.getBudget()) throw new IllegalArgumentException("Importo non disponibile");
         int odds = FootballBet.odds(round, market, pick);
         city.updateBudget(-stake);
@@ -69,12 +74,15 @@ public final class MatchCalendar
         var score = FootballMatch.draw(season, round, false).score();
         boolean won = score.pick(ticket.market()) == ticket.pick();
         long paid = refund ? ticket.stake() : won ? ticket.payout() : 0;
+        if (refund) refundedRound = round + 1;
+        long credited = Math.min(paid, Integer.MAX_VALUE - (long) city.getBudget());
         String subject = refund ? "Puntata rimborsata" : won ? "Scommessa vinta" : "Scommessa persa";
         String result = refund ? "Stadio non disponibile prima del calcio d’inizio."
                 : "SimCity   " + score + "   " + FootballMatch.opponent(round);
         String body = result + "\n\nPronostico   " + ticket.label() + "\nPuntata   " + ticket.stake()
-                + " €\nAccredito   " + paid + " €";
-        city.updateBudget((int) Math.min(paid, Integer.MAX_VALUE - (long) Math.max(0, city.getBudget())));
+                + " €\nAccredito   " + credited + " €";
+        if (credited < paid) body += "\nRaggiunto il saldo massimo della città.";
+        city.credit(credited);
         ticket = null;
         return new MailMessage("casino_result_" + round, "Casinò Venezia", subject, body, tick);
     }

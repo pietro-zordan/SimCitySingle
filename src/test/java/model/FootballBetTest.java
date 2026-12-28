@@ -90,5 +90,25 @@ class FootballBetTest
         assertTrue(c.updateFootball());
         assertFalse(c.updateFootball());
         assertEquals(100000,c.getBudget());
+        var saved = c.createProgress().restoreController().matchCalendar();
+        var city = new City(new Grid(), new StandardPolicy());
+        saved.update(100, true);
+        assertThrows(IllegalStateException.class, () -> saved.bet(city, 0, Market.RESULT, 0, 100));
+        saved.update(2100, true);
+        saved.bet(city, 1, Market.RESULT, 0, 100);
+        assertEquals(1, saved.ticket().round());
+    }
+
+    @Test void largeWinCannotTurnTheCityBudgetNegative()
+    {
+        var calendar = new MatchCalendar();
+        var city = new City(new Grid(), new StandardPolicy(), 1000000000);
+        calendar.update(20, true);
+        calendar.bet(city, 0, Market.SCORE, calendar.game().score().ordinal(), city.getBudget());
+        calendar.update(230, true);
+        assertNotNull(calendar.settle(city, true, 850));
+        assertEquals(Integer.MAX_VALUE, city.getBudget());
+        city.updateBudget(10000);
+        assertEquals(Integer.MAX_VALUE, city.getBudget());
     }
 }

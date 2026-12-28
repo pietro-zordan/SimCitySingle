@@ -47,8 +47,6 @@ final class MatchDisplay extends Canvas
             manualStart = now;
     }
 
-    boolean showingFireworks() { return lastShowTime >= 0; }
-
     static double fireworksTime(double now, double manualStart, double victoryTime)
     {
         double manualTime = now - manualStart;

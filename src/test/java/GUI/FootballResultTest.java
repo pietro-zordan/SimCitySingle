@@ -46,19 +46,6 @@ class FootballResultTest
     }
 
     @Test
-    void cityGoesDarkBeforeFirstBurstAndRecoversEvenIfTheShowIsInterrupted()
-    {
-        double dimming = DayNightView.advanceDimming(0, true, 0.425);
-        assertEquals(0.5, dimming, 1e-9);
-        assertEquals(0, DayNightView.advanceDimming(dimming, false, 0.7));
-        dimming = DayNightView.advanceDimming(dimming, true, 0.45);
-        assertEquals(1, dimming);
-        assertEquals(1, DayNightView.advanceDimming(dimming, true, 10));
-        assertEquals(0.5, DayNightView.advanceDimming(dimming, false, 0.625), 1e-9);
-        assertEquals(0, DayNightView.advanceDimming(dimming, false, 1.25));
-    }
-
-    @Test
     void manualFireworksDoNotRequireAMatchAndDoNotReplayOnOverlappingVictory()
     {
         assertEquals(-1, MatchDisplay.fireworksTime(10, Double.NEGATIVE_INFINITY, -1));

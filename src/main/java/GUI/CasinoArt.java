@@ -62,7 +62,7 @@ final class CasinoArt
         g.restore();
     }
 
-    // Il neon segue le luci della città, compreso lo spegnimento durante i fuochi.
+    // Il neon segue le luci della città anche durante i fuochi.
     static void night(GraphicsContext g, double x, double y, double time, double lights)
     {
         if (lights <= 0) return;

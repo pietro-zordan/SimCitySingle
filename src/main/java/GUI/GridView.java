@@ -81,6 +81,7 @@ public final class GridView
             dayNight.getSnowCover(), dayNight.getShade(), dayNight.getLights(),
             dayNight.getCityLife(), dayNight.brigade(), dayNight.getMapFlakes(), dayNight.getMapRain(),
             dayNight.wave().land, effectsCanvas);
+    private final VenueZoom zoom = new VenueZoom(canvasLayer);
     private Controller.CellState[][] renderedStates;
     private boolean[][] crisisCells;
     private boolean hasRenderedFrame;
@@ -155,7 +156,8 @@ public final class GridView
         effectsCanvas.setMouseTransparent(true);
         canvasLayer.setStyle("-fx-background-color: #95a8af;");
         view.add(canvasLayer, 0, 0);
-        dayNight.setCitySurface(view);
+        view.getChildren().add(zoom);
+        dayNight.onMapFrame = this::refreshVenue;
         configureMouse();
         rebuildCells();
         dayNight.parkDryness.addListener(observable -> refreshParks());
@@ -287,6 +289,11 @@ public final class GridView
 
     private CellPosition cellAt(double sceneX, double sceneY)
     {
+        return cellAt(sceneX, sceneY, false);
+    }
+
+    private CellPosition cellAt(double sceneX, double sceneY, boolean hover)
+    {
         Point2D point = buildingsCanvas.sceneToLocal(sceneX, sceneY);
         if (point.getX() < 0 || point.getY() < 0)
         {
@@ -295,8 +302,16 @@ public final class GridView
 
         int column = (int) (point.getX() / (CELL_SIZE + view.getHgap()));
         int row = (int) (point.getY() / (CELL_SIZE + view.getVgap()));
-        if (renderedStates == null || row >= renderedStates.length || column >= renderedStates[0].length
-                || point.getX() - cellX(column) > CELL_SIZE || point.getY() - cellY(row) > CELL_SIZE)
+        if (renderedStates == null || row >= renderedStates.length || column >= renderedStates[0].length)
+            return null;
+        // I nove settori dello stadio e le loro giunture hanno un solo centro per lo zoom.
+        var state = renderedStates[row][column];
+        if (hover && state != null && state.stadium() != null)
+        {
+            var section = state.stadium();
+            return new CellPosition(row + 1 - section.row(), column + 1 - section.column());
+        }
+        if (point.getX() - cellX(column) > CELL_SIZE || point.getY() - cellY(row) > CELL_SIZE)
         {
             return null;
         }
@@ -361,7 +376,12 @@ public final class GridView
                     && buildingsCanvas.getScene().getWindow() != null
                     && buildingsCanvas.getScene().getWindow().isShowing())
             {
-                cellTooltip.show(buildingsCanvas, tooltipX + 10, tooltipY + 12);
+                if (zoom.isVisible())
+                {
+                    Bounds bounds = zoom.localToScreen(zoom.getBoundsInLocal());
+                    cellTooltip.show(buildingsCanvas, bounds.getMinX(), bounds.getMaxY() + 4);
+                }
+                else cellTooltip.show(buildingsCanvas, tooltipX + 10, tooltipY + 12);
             }
         });
     }
@@ -380,7 +400,7 @@ public final class GridView
     // Aggiorna il tooltip condiviso quando il puntatore cambia cella.
     private void updateHoveredCell(MouseEvent event)
     {
-        CellPosition cell = cellAt(event);
+        CellPosition cell = cellAt(event.getSceneX(), event.getSceneY(), true);
         tooltipX = event.getScreenX();
         tooltipY = event.getScreenY();
         if (Objects.equals(cell, hoveredCell))
@@ -392,6 +412,17 @@ public final class GridView
         hoveredCell = cell;
         if (selectedType == ConstructionType.STADIUM) drawEffects();
         refreshTooltip();
+    }
+
+    private void refreshVenue()
+    {
+        if (hoveredCell == null || earthquakeActive) return;
+        var state = renderedStates[hoveredCell.row()][hoveredCell.column()];
+        if (state == null || state.stadium() == null && state.type() != ConstructionType.CASINO) return;
+        zoom.refresh();
+        if (state.stadium() != null && state.stadium().work() == model.Stadium.BUILD_TICKS
+                && !controller.matchCalendar().status().equals(cellTooltip.getText()))
+            refreshTooltip();
     }
 
     // Mostra informazioni soltanto per le costruzioni che avevano un tooltip nella vista originale.
@@ -406,6 +437,9 @@ public final class GridView
         int column = hoveredCell.column();
         Controller.CellState state = renderedStates[row][column];
         String message = "";
+        if (state != null && (state.stadium() != null || state.type() == ConstructionType.CASINO))
+            zoom.focus(cellX(column) + CELL_SIZE / 2.0, cellY(row) + CELL_SIZE / 2.0);
+        else zoom.hide();
 
         if (state != null && !state.empty())
         {
@@ -475,6 +509,7 @@ public final class GridView
     // Nasconde il tooltip e annulla la sua eventuale apertura ritardata.
     private void hideTooltip()
     {
+        zoom.hide();
         tooltipDelay.stop();
         cellTooltip.hide();
         cellTooltip.setText("");

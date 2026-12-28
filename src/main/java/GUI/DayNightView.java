@@ -54,12 +54,6 @@ final class DayNightView
             Color.web("#ffbe58"), Color.web("#91698d", 0.09), Color.web("#ffcb77"),
             Color.web("#392044"), 0.52, 0.82, 0);
 
-    private static final Color FIREWORKS_TINT = Color.web("#181818", 0.61);
-    private final javafx.scene.effect.ColorAdjust fireworksGray = new javafx.scene.effect.ColorAdjust();
-    private Pane citySurface;
-
-    void setCitySurface(Pane surface) { citySurface = surface; }
-    private double dimming;
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
     private final ParkWeather parks = new ParkWeather();
@@ -89,6 +83,7 @@ final class DayNightView
     private double resumedAt;
     private MatchCalendar calendar;
     Runnable onClock = () -> { };
+    Runnable onMapFrame = () -> { };
     private boolean atSea;
     private boolean decidingTick;
     private SoundManager soundManager;
@@ -128,7 +123,6 @@ final class DayNightView
             lastPulse = now;
             if (elapsed >= 30_000_000L && (!slow || elapsed >= 55_000_000L))
             {
-                double elapsedSeconds = lastWeatherFrame == 0 ? 0 : elapsed / 1_000_000_000.0;
                 lastWeatherFrame = now;
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
@@ -142,12 +136,6 @@ final class DayNightView
                 }
                 cityLife.match.advance(matchTime, calendar.game(), trafficVisible, soundManager);
                 skyline.matchDisplay.update(calendar, cityLife.match, trafficVisible && !atSea, soundManager);
-                double fade = advanceDimming(dimming, skyline.matchDisplay.showingFireworks(), elapsedSeconds);
-                if (fade != dimming)
-                {
-                    dimming = fade;
-                    applyCityLights();
-                }
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
                 cityLife.setVisible(trafficVisible || siteVisible);
                 // La linea della scossa ridisegna anche i lotti vuoti. Tieni i lavori sopra di essa.
@@ -188,6 +176,7 @@ final class DayNightView
                     skyRain.draw(seconds, rain, lighting.lights());
                     mapRain.draw(seconds, rain, lights.getOpacity());
                 }
+                onMapFrame.run();
             }
         }
     };
@@ -372,30 +361,14 @@ final class DayNightView
         redrawSky();
     }
 
-    // Spegne le luci prima del primo scoppio e le riaccende dopo l'ultima scintilla.
-    static double advanceDimming(double current, boolean fireworks, double elapsed)
-    {
-        if (fireworks) return Math.min(1, current + elapsed / 0.85);
-        return Math.max(0, current - elapsed / 1.25);
-    }
-
-    // Solo la griglia si oscura. Orario, meteo, traffico e audio seguono il ciclo normale.
+    // La luce della città segue l'ora e il meteo anche durante i fuochi.
     private void applyCityLights()
     {
-        double amount = dimming * dimming * (3 - 2 * dimming);
         Color tint = lighting.tint();
         Color top = tint.deriveColor(0, 1, 1, 0.64);
         shade.setFill(new LinearGradient(0, 0, 0.85, 1, true, CycleMethod.NO_CYCLE,
-                new Stop(0, top.interpolate(FIREWORKS_TINT, amount)),
-                new Stop(1, tint.interpolate(FIREWORKS_TINT, amount))));
-        lights.setOpacity(lighting.lights() * (1 - amount));
-        // Il filtro include il traffico e la neve. Il mare e i fuochi sono su livelli separati.
-        if (citySurface != null)
-        {
-            fireworksGray.setSaturation(-amount);
-            fireworksGray.setBrightness(-0.54 * amount);
-            citySurface.setEffect(amount > 0 ? fireworksGray : null);
-        }
+                new Stop(0, top), new Stop(1, tint)));
+        lights.setOpacity(lighting.lights());
     }
 
     private void redrawSky()

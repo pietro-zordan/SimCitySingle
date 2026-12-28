@@ -1,5 +1,7 @@
 {
-  "currentTick": 650,
+  "currentTick": 900,
+  "gameSeconds": 110.0,
+  "firstKickoff": 170.0,
   "lastPolicyChangeTick": 500,
   "policyType": "STANDARD",
   "budget": 325000,
@@ -3066,6 +3068,22 @@
       "criminalActivityCreationTick": 0
     },
     {
+      "type": "STADIUM",
+      "row": 10,
+      "column": 10,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 0,
+      "moneyProduction": 150,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0,
+      "stadiumWork": 5
+    },
+    {
       "type": "ROAD",
       "row": 10,
       "column": 12,
@@ -4157,6 +4175,21 @@
       "populationDecreaseRate": 0,
       "economyGrowthRate": 0,
       "moneyProduction": 0,
+      "tsunamiInsured": false,
+      "fireProtected": false,
+      "terroristicGroupLifetimeTicks": 0,
+      "policeLastRemovalTick": 0,
+      "criminalActivityCreationTick": 0
+    },
+    {
+      "type": "CASINO",
+      "row": 14,
+      "column": 9,
+      "population": 0,
+      "populationGrowthRate": 0,
+      "populationDecreaseRate": 0,
+      "economyGrowthRate": 0,
+      "moneyProduction": 1250,
       "tsunamiInsured": false,
       "fireProtected": false,
       "terroristicGroupLifetimeTicks": 0,

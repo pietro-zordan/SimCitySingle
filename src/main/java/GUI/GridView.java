@@ -669,6 +669,11 @@ public final class GridView
         }
 
         // Modalità normale: prova a piazzare una costruzione
+        if (selectedType == null && state.empty())
+        {
+            infoLabel.setText("Seleziona una costruzione dalla barra.");
+            return;
+        }
         if (state.empty() || selectedType == ConstructionType.STADIUM)
         {
             try
@@ -677,6 +682,7 @@ public final class GridView
                 int previousColumns = controller.getNumberOfColumns();
 
                 var placed = controller.placeConstruction(selectedType, row, column);
+                if (placed.stadium() != null) selectedType = null;
                 showDetail(CityDetails.Kind.DUST, row, column);
 
                 boolean gridExpanded = controller.getNumberOfRows() != previousRows
@@ -1304,8 +1310,10 @@ public final class GridView
             int row = vertical ? i : lineIndex;
             int column = vertical ? lineIndex : i;
             CellPosition cell = new CellPosition(row, column);
-            earthquakeCells.add(cell);
             Controller.CellState previous = renderedStates[row][column];
+            if (previous != null && previous.stadium() != null && controller.getCellState(row,column).stadium() != null)
+                continue;
+            earthquakeCells.add(cell);
             if (previous != null && !previous.empty() && previous.type() != ConstructionType.ROAD
                     && controller.getCellState(row, column).empty())
             {

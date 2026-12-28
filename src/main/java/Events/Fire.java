@@ -254,12 +254,13 @@ public class Fire extends Event{
     {
         generation = Math.max(0, elapsed);
         queued.clear();
-        queued.addAll(saved);
+        for (Cell cell : saved) if (isBurnable(cell)) queued.add(cell);
     }
 
     // Una centrale nucleare con protezione avanzata non può essere coinvolta dall'incendio.
     private static boolean isBurnable(Cell cell) {
-        if (cell == null || cell.isEmpty() || cell.getConstruction() instanceof Road) {
+        if (cell == null || cell.isEmpty() || cell.getConstruction() instanceof Road
+                || cell.getConstruction() instanceof model.Stadium) {
             return false;
         }
 
@@ -289,7 +290,7 @@ public class Fire extends Event{
         involvedCells.clear();
         queued.clear();
         generation = 0;
-        cellsToBurnNextTick.addAll(pending);
+        for (Cell cell : pending) if (isBurnable(cell)) cellsToBurnNextTick.add(cell);
         involvedCells.addAll(involved);
     }
 

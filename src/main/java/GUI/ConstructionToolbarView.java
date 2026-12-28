@@ -183,7 +183,8 @@ public final class ConstructionToolbarView
         if (type == ConstructionType.STADIUM)
         {
             button.setTooltip(new javafx.scene.control.Tooltip("Dal tick 650 · Scegli il centro di 3 × 3 caselle libere vicino a una strada.\n"
-                    + "5 tick di lavori · +150 €/tick di base · +3000 felicità · +2400 inquinamento"));
+                    + "5 tick di lavori · +150 €/tick di base · +3000 felicità · +2400 inquinamento\n"
+                    + "Massimo uno per città · Ignifugo e antisismico"));
         }
         if (type == ConstructionType.PORT)
         {
@@ -317,7 +318,9 @@ public final class ConstructionToolbarView
 
         for (ConstructionType type : TYPES)
         {
-            buttons.get(type).setDisable(!controller.isConstructionUnlocked(type));
+            boolean built = type == ConstructionType.STADIUM && controller.hasStadiumSite();
+            buttons.get(type).setDisable(built || !controller.isConstructionUnlocked(type));
+            if (built) costLabels.get(type).setText("Limite 1/1");
         }
     }
 

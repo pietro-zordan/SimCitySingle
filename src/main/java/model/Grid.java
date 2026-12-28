@@ -182,6 +182,8 @@ public class Grid
 
         if (construction instanceof Stadium stadium)
         {
+            if (stadiumCenter() != null)
+                throw new IllegalStateException("Puoi avere un solo stadio, anche in costruzione.");
             if (!Stadium.hasRoad(this, row, column))
                 throw new IllegalStateException("Serve una strada lungo un lato dello stadio.");
             stadium.occupy(this, row, column);
@@ -564,6 +566,15 @@ public class Grid
         return countConstructions(ConstructionType.FIRE_STATION, false);
     }
 
+    // Conta anche il cantiere, mentre hasStadium richiede un impianto aperto.
+    public Cell stadiumCenter()
+    {
+        for (Cell cell : occupiedCells.values())
+            if (cell.getConstruction() instanceof Stadium stadium && stadium.isCenter(cell.getRow(), cell.getColumn()))
+                return cell;
+        return null;
+    }
+
     public boolean hasStadium()
     {
         for (Cell cell : occupiedCells.values())
@@ -851,7 +862,9 @@ public class Grid
             int column = affectedCell.getColumn();
             Cell cell = getCell(row, column);
 
-            if (!cell.isEmpty() && !(cell.getConstruction() instanceof Road))
+            // La scossa non danneggia lo stadio. Eventuali esplosioni restano indipendenti.
+            if (!cell.isEmpty() && !(cell.getConstruction() instanceof Road)
+                    && !(cell.getConstruction() instanceof Stadium))
             {
                 removeConstructionInternal(row, column, true, null);
             }

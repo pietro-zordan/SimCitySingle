@@ -436,9 +436,11 @@ public final class Controller
         return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section);
     }
 
+    public boolean hasStadiumSite() { return grid.stadiumCenter() != null; }
+
     public boolean canPlaceStadium(int row, int column)
     {
-        return Stadium.free(grid, row, column) && Stadium.hasRoad(grid, row, column);
+        return !hasStadiumSite() && Stadium.free(grid, row, column) && Stadium.hasRoad(grid, row, column);
     }
 
     // Verifica se la costruzione presente nella cella richiede energia.

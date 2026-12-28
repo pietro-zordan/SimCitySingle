@@ -27,6 +27,7 @@ final class VipNight
 
     void reset() { finish(); venues.clear(); }
     boolean ready() { return !venues.isEmpty(); }
+    boolean hosts(Cell cell) { return venues.contains(cell); }
 
     void update(Cell cell, boolean powered)
     {

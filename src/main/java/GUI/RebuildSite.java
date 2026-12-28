@@ -50,8 +50,8 @@ final class RebuildSite
         area.clear();
         cranes.clear();
         lifts.clear();
+        for (Truck truck : trucks) traffic.deliveries.removeAll(truck.road);
         trucks.clear();
-        traffic.deliveries.clear();
         lastFrame = Double.NEGATIVE_INFINITY;
         setupStart = Double.NEGATIVE_INFINITY;
         nextDelivery = 0;

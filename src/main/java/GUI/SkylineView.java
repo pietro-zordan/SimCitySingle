@@ -127,7 +127,7 @@ final class SkylineView extends Pane
         drawSky(w, h);
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
-        cruise.update(time, w, h, harbor.cruiseDock());
+        cruise.update(time, w, h, harbor.cruiseDock(cruise.pier()));
         var scene = life.sceneAt(time);
         moveFlights(scene, w, h);
         drawPassages(w, h, coast, scene == WaterfrontLife.Scene.METEOR);

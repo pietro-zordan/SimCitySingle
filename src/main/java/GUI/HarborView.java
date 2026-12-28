@@ -72,11 +72,19 @@ final class HarborView extends Pane
 
     void connect(CargoView market) { this.market = market; }
 
-    Berth cruiseDock()
+    StreetTraffic.Cell cruisePier()
     {
         for (Pier pier : piers.values())
-            if (pier.isVisible() && pier.dock != null) return pier.dock;
+            if (pier.isVisible() && pier.dock != null) return new StreetTraffic.Cell(pier.row, pier.col);
         return null;
+    }
+
+    // La crociera e la navetta usano lo stesso molo anche quando cambia il numero di porti.
+    Berth cruiseDock(StreetTraffic.Cell cell)
+    {
+        if (cell == null) return null;
+        Pier pier = piers.get(cell.row() * (int) Math.round(width / step) + cell.column());
+        return pier != null && pier.isVisible() ? pier.dock : null;
     }
 
     boolean hasPorts() { return !piers.isEmpty(); }

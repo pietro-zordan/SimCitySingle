@@ -945,7 +945,7 @@ public final class GameView implements GameObserver
             {
                 if (manual) showToast("Serve anche un porto.");
             }
-            else if (!day.cruise().launch(day.seconds(), day.harbor().cruiseDock()) && manual)
+            else if (!day.cruise().launch(day.seconds(), day.harbor(), life.shuttle) && manual)
                 showToast("Crociera già in corso o molo fuori dalla visuale.");
         }
         else if (life.vip.launch(day.seconds()))

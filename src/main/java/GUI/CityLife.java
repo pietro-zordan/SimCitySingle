@@ -27,6 +27,7 @@ final class CityLife extends Canvas
     final CityDetails details = new CityDetails();
     final StreetTraffic traffic = new StreetTraffic(new Random());
     final VipNight vip = new VipNight(traffic);
+    final CruiseShuttle shuttle = new CruiseShuttle(traffic, vip::hosts);
     final RebuildSite site = new RebuildSite(traffic);
     private record Building(double x, double y, ConstructionType type, int seed) { }
     private final Map<StreetTraffic.Cell, Building> buildings = new HashMap<>();
@@ -49,6 +50,7 @@ final class CityLife extends Canvas
         stadiums.clear();
         match.clear();
         vip.reset();
+        shuttle.clear();
         details.clearParks();
         site.clear();
         traffic.reset(step, (int) Math.round(height / step), (int) Math.round(width / step));
@@ -156,6 +158,7 @@ final class CityLife extends Canvas
         if (site.active()) site.draw(g, time, lights);
         if (traffic.chase() != null) traffic.chase().draw(g, time, lights, rain.wet(), fog);
         if (active) details.draw(g, time, dry, lights);
+        shuttle.draw(g, time, lights, rain.wet(), fog);
         vip.draw(g, time);
         return balance;
     }

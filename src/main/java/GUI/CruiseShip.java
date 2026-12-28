@@ -26,6 +26,10 @@ final class CruiseShip extends javafx.scene.layout.Pane
     private final Canvas lamps = new Canvas(460, 162);
     private double start = Double.NaN;
     private HarborView.Berth port;
+    private StreetTraffic.Cell pier;
+    private CruiseShuttle shuttle;
+    StreetTraffic.Cell pier() { return pier; }
+    double start() { return start; }
     private double width, height, scale, lastPaint;
     private HarborView.Side side;
 
@@ -40,12 +44,23 @@ final class CruiseShip extends javafx.scene.layout.Pane
     }
 
     boolean active() { return !Double.isNaN(start); }
-    void cancel() { start = Double.NaN; setVisible(false); }
-
-    boolean launch(double now, HarborView.Berth dock)
+    void cancel()
     {
-        if (active() || dock == null) return false;
+        if (shuttle != null) shuttle.clear();
+        shuttle = null;
+        start = Double.NaN;
+        pier = null;
+        setVisible(false);
+    }
+
+    boolean launch(double now, HarborView harbor, CruiseShuttle shuttle)
+    {
+        if (active()) return false;
+        pier = harbor.cruisePier();
+        var dock = harbor.cruiseDock(pier);
+        if (dock == null) return false;
         start = now;
+        this.shuttle = shuttle;
         side = dock.side();
         lastPaint = -1;
         return true;
@@ -102,6 +117,8 @@ final class CruiseShip extends javafx.scene.layout.Pane
         {
             lastPaint = now;
             animate(age, speed);
+            if (age >= ARRIVAL && age < DEPARTURE)
+                shuttle.gangway(lamps.getGraphicsContext2D(), now, -stop / scale, offshore / scale);
         }
     }
 

@@ -907,6 +907,13 @@ public final class Controller
         return simulation.getActiveTsunamiAdvancementLength();
     }
 
+    public boolean hasActiveCasino() { return grid.activeCasinos() > 0; }
+
+    public void rewardVipNight()
+    {
+        if (hasActiveCasino()) city.updateBudget(10000);
+    }
+
     private int offeredRound = -1;
 
     // Il calendario scorre fra i tick. La GUI chiama questo metodo solo a simulazione libera.

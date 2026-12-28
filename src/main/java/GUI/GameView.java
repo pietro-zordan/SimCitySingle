@@ -66,6 +66,7 @@ public final class GameView implements GameObserver
     private final GridView gridView;
     private SeaView sea;
     private NewsHelicopter news;
+    private final CasinoEvents specialEvents = new CasinoEvents();
     private boolean monsterKeyHeld;
     private final ChartView chartView;
     private final GameStatusView statusView;
@@ -864,6 +865,9 @@ public final class GameView implements GameObserver
             else if (controller.getActiveEventType() != null) showToast("Attendi la fine dell'evento in corso.");
             else showToast("Nessun edificio visibile può essere incendiato in questo momento.");
         });
+        addEventShortcut(gameScene, KeyCode.I, CasinoEvents.Event.CHASE);
+        addEventShortcut(gameScene, KeyCode.V, CasinoEvents.Event.VIP);
+        addEventShortcut(gameScene, KeyCode.C, CasinoEvents.Event.CRUISE);
         addWeatherShortcut(gameScene, KeyCode.N, dayNight, WeatherCycle.Type.SNOW);
         addWeatherShortcut(gameScene, KeyCode.P, dayNight, WeatherCycle.Type.RAIN);
         addWeatherShortcut(gameScene, KeyCode.T, dayNight, WeatherCycle.Type.STORM);
@@ -900,6 +904,51 @@ public final class GameView implements GameObserver
             statusView.updateBudget();
         }
         mailboxView.refreshBet();
+        var day = gridView.getDayNight();
+        if (!day.getCityLife().vip.ready() && day.cruise().active()) day.cruise().cancel();
+        var event = specialEvents.due(day.seconds(), controller.matchCalendar().season());
+        if (event != null) launchEvent(event, false);
+    }
+
+    private void addEventShortcut(Scene scene, KeyCode key, CasinoEvents.Event event)
+    {
+        scene.getAccelerators().put(new KeyCodeCombination(key, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), () -> launchEvent(event, true));
+    }
+
+    private void launchEvent(CasinoEvents.Event event, boolean manual)
+    {
+        var day = gridView.getDayNight();
+        if (!canInteract() || sea.isVisible() || !day.getLights().isVisible()) return;
+        var life = day.getCityLife();
+        if (event == CasinoEvents.Event.CHASE)
+        {
+            if (life.traffic.chase() != null) showToast("Inseguimento già in corso.");
+            else if (!life.traffic.launchChase(day.seconds()) && manual)
+                showToast("Serve un percorso libero di almeno sette caselle stradali.");
+            return;
+        }
+        if (!life.vip.ready() || !controller.hasActiveCasino())
+        {
+            if (manual) showToast("Serve un casinò alimentato.");
+            return;
+        }
+        if (event == CasinoEvents.Event.CRUISE)
+        {
+            if (!day.harbor().hasPorts())
+            {
+                if (manual) showToast("Serve anche un porto.");
+            }
+            else if (!day.cruise().launch(day.seconds(), day.harbor().cruiseDock()) && manual)
+                showToast("Crociera già in corso o molo fuori dalla visuale.");
+        }
+        else if (life.vip.launch(day.seconds()))
+        {
+            controller.rewardVipNight();
+            statusView.updateBudget();
+            showToast("Serata VIP   ·   +10.000 €");
+        }
+        else if (manual) showToast("Serata già in corso o ingresso del casinò occupato.");
     }
 
     private void startFriendly()

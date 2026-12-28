@@ -72,6 +72,13 @@ final class HarborView extends Pane
 
     void connect(CargoView market) { this.market = market; }
 
+    Berth cruiseDock()
+    {
+        for (Pier pier : piers.values())
+            if (pier.isVisible() && pier.dock != null) return pier.dock;
+        return null;
+    }
+
     boolean hasPorts() { return !piers.isEmpty(); }
 
     void reset(double width, double height, double step)

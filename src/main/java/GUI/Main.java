@@ -297,14 +297,20 @@ public class Main
         addShortcut(shortcuts, 9, "Avvia un’amichevole allo stadio", "⌘ + ⇧ + G");
         addShortcut(shortcuts, 10, "Lancia i fuochi d’artificio", "⌘ + ⇧ + B");
 
-        addSection(shortcuts, 11, "Mappa espansa");
-        addShortcut(shortcuts, 12, "Zoom avanti e indietro", "+ / − o rotellina");
-        addShortcut(shortcuts, 13, "Sposta la visuale", "←  ↑  ↓  →");
+        addShortcut(shortcuts, 11, "Inseguimento su strade libere", "⌘ + ⇧ + I");
+        addShortcut(shortcuts, 12, "Serata VIP al casinò", "⌘ + ⇧ + V");
+        addShortcut(shortcuts, 13, "Crociera con porto e casinò", "⌘ + ⇧ + C");
+        addSection(shortcuts, 14, "Mappa espansa");
+        addShortcut(shortcuts, 15, "Zoom avanti e indietro", "+ / − o rotellina");
+        addShortcut(shortcuts, 16, "Sposta la visuale", "←  ↑  ↓  →");
 
-        addSection(shortcuts, 14, "Menu iniziale");
-        addShortcut(shortcuts, 15, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
+        addSection(shortcuts, 17, "Menu iniziale");
+        addShortcut(shortcuts, 18, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
 
-        dialog.getDialogPane().setContent(shortcuts);
+        var list = new javafx.scene.control.ScrollPane(shortcuts);
+        list.setFitToWidth(true);
+        list.setPrefViewportHeight(Math.min(630, javafx.stage.Screen.getPrimary().getVisualBounds().getHeight() * 0.72));
+        dialog.getDialogPane().setContent(list);
         dialog.getDialogPane().setMinWidth(420);
         ((Button) dialog.getDialogPane().lookupButton(ButtonType.CLOSE)).setText("Chiudi");
         dialog.showAndWait();

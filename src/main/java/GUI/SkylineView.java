@@ -27,6 +27,7 @@ final class SkylineView extends Pane
     final TsunamiWave wave = new TsunamiWave();
     final HarborView harbor = new HarborView();
     final CoastFrame frame = new CoastFrame();
+    final CruiseShip cruise = new CruiseShip();
     private final IslandWater water = new IslandWater();
     final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
     private final Canvas disc = new Canvas();
@@ -68,7 +69,7 @@ final class SkylineView extends Pane
         flock.setMouseTransparent(true);
         flock.setVisible(false);
         passing.setManaged(false);
-        getChildren().addAll(water, frame, wave.sea, disc, boats.trail, boats, harbor, passing, matchDisplay);
+        getChildren().addAll(water, frame, wave.sea, disc, boats.trail, boats, harbor, cruise, passing, matchDisplay);
     }
 
     // Il mostro emerge dietro gli scafi, lasciando intatti il cielo e il pontile.
@@ -126,6 +127,7 @@ final class SkylineView extends Pane
         drawSky(w, h);
         boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
+        cruise.update(time, w, h, harbor.cruiseDock());
         var scene = life.sceneAt(time);
         moveFlights(scene, w, h);
         drawPassages(w, h, coast, scene == WaterfrontLife.Scene.METEOR);
@@ -136,6 +138,7 @@ final class SkylineView extends Pane
         this.time = time;
         boats.move(time);
         harbor.moveShip(time);
+        cruise.move(time);
         moveFlights(life.sceneAt(time), getWidth(), getHeight());
     }
 

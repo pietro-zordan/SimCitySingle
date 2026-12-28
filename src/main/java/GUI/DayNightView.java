@@ -414,6 +414,7 @@ final class DayNightView
     Lighting getLighting() { return lighting; }
     BoatTraffic boats() { return skyline.boats; }
     TsunamiWave wave() { return skyline.wave; }
+    CruiseShip cruise() { return skyline.cruise; }
     HarborView harbor() { return skyline.harbor; }
 
     void attachMonster(Canvas hunt, Canvas flight)

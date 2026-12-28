@@ -155,6 +155,7 @@ public final class GridView
         effectsCanvas.setMouseTransparent(true);
         canvasLayer.setStyle("-fx-background-color: #95a8af;");
         view.add(canvasLayer, 0, 0);
+        dayNight.setCitySurface(view);
         configureMouse();
         rebuildCells();
         dayNight.parkDryness.addListener(observable -> refreshParks());

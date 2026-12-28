@@ -1,6 +1,7 @@
 package GUI;
 
 import util.DayCycle;
+import model.MatchCalendar;
 import java.util.SplittableRandom;
 
 // Un sorteggio al giorno, indipendente dal numero di fotogrammi e dai clic su Next Tick.
@@ -10,6 +11,17 @@ final class CasinoEvents
     private long day = -1;
     private double cruiseAt, vipAt;
     private double previous = Double.NaN;
+
+    // Le partite ufficiali hanno la precedenza. Non si avvia uno spettacolo che le attraverserebbe.
+    static boolean available(MatchCalendar calendar, boolean stadium, boolean cruising,
+                             boolean vip, double duration)
+    {
+        if (cruising || vip) return false;
+        if (!stadium) return true;
+        if (calendar.matchTime() >= 0) return false;
+        int round = calendar.openRound();
+        return round < 0 || calendar.seconds() + duration <= calendar.kickoff(round);
+    }
 
     Event due(double now, long season)
     {

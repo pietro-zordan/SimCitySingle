@@ -54,7 +54,11 @@ final class DayNightView
             Color.web("#ffbe58"), Color.web("#91698d", 0.09), Color.web("#ffcb77"),
             Color.web("#392044"), 0.52, 0.82, 0);
 
-    private static final Color FIREWORKS_TINT = Color.web("#080e2c", 0.68);
+    private static final Color FIREWORKS_TINT = Color.web("#181818", 0.61);
+    private final javafx.scene.effect.ColorAdjust fireworksGray = new javafx.scene.effect.ColorAdjust();
+    private Pane citySurface;
+
+    void setCitySurface(Pane surface) { citySurface = surface; }
     private double dimming;
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
@@ -129,7 +133,14 @@ final class DayNightView
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
-                cityLife.match.advance(calendar.matchTime(), calendar.game(), trafficVisible, soundManager);
+                double matchTime = calendar.matchTime();
+                // Lo stadio può essere stato completato mentre un altro evento era già in corso.
+                if (matchTime >= 0 && cityLife.match.hasOpenStadium())
+                {
+                    if (cityLife.vip.active()) cityLife.vip.finish();
+                    if (skyline.cruise.active()) skyline.cruise.cancel();
+                }
+                cityLife.match.advance(matchTime, calendar.game(), trafficVisible, soundManager);
                 skyline.matchDisplay.update(calendar, cityLife.match, trafficVisible && !atSea, soundManager);
                 double fade = advanceDimming(dimming, skyline.matchDisplay.showingFireworks(), elapsedSeconds);
                 if (fade != dimming)
@@ -378,6 +389,13 @@ final class DayNightView
                 new Stop(0, top.interpolate(FIREWORKS_TINT, amount)),
                 new Stop(1, tint.interpolate(FIREWORKS_TINT, amount))));
         lights.setOpacity(lighting.lights() * (1 - amount));
+        // Il filtro include il traffico e la neve. Il mare e i fuochi sono su livelli separati.
+        if (citySurface != null)
+        {
+            fireworksGray.setSaturation(-amount);
+            fireworksGray.setBrightness(-0.54 * amount);
+            citySurface.setEffect(amount > 0 ? fireworksGray : null);
+        }
     }
 
     private void redrawSky()

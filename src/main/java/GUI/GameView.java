@@ -928,6 +928,12 @@ public final class GameView implements GameObserver
                 showToast("Serve un percorso libero di almeno sette caselle stradali.");
             return;
         }
+        double duration = event == CasinoEvents.Event.CRUISE ? CruiseShip.END : VipNight.DURATION;
+        if (!eventSlotFree(day, duration))
+        {
+            if (manual) showToast("Evento già in corso o calcio d’inizio imminente.");
+            return;
+        }
         if (!life.vip.ready() || !controller.hasActiveCasino())
         {
             if (manual) showToast("Serve un casinò alimentato.");
@@ -951,6 +957,21 @@ public final class GameView implements GameObserver
         else if (manual) showToast("Serata già in corso o ingresso del casinò occupato.");
     }
 
+    private boolean eventSlotFree(DayNightView day, double duration)
+    {
+        var life = day.getCityLife();
+        var calendar = controller.matchCalendar();
+        if (life.match.active()) return false;
+        if (life.match.finished())
+        {
+            double after = calendar.sinceWhistle();
+            double finale = calendar.game().homeWins() ? 2 + VictoryFireworks.DURATION : 4;
+            if (after >= 0 && after < finale) return false;
+        }
+        return CasinoEvents.available(calendar, life.match.hasOpenStadium(), day.cruise().active(),
+                life.vip.active(), duration);
+    }
+
     private void startFriendly()
     {
         if (!canInteract() || tickGate.isBusy() || sea.isVisible()) return;
@@ -958,6 +979,8 @@ public final class GameView implements GameObserver
         boolean ready = day.getCityLife().match.hasOpenStadium();
         if (!ready) showToast("Serve uno stadio completato.");
         else if (!day.getLights().isVisible()) showToast("Attendi la fine dell'evento in corso.");
+        else if (!eventSlotFree(day, model.MatchCalendar.DURATION))
+            showToast("Evento già in corso o calcio d’inizio imminente.");
         else controller.matchCalendar().startFriendly(true);
     }
 

@@ -34,7 +34,9 @@ final class VipNight
         else if (venues.remove(cell) && cell.equals(host)) finish();
     }
 
-    private void finish()
+    boolean active() { return host != null; }
+
+    void finish()
     {
         traffic.deliveries.removeAll(lane);
         lane.clear();

@@ -43,6 +43,29 @@ class CasinoEventsTest
         assertTrue(nights > 30 && nights < cruises);
     }
 
+    @Test void eventsNeverOverlapOrDelayKickoff()
+    {
+        var calendar = new model.MatchCalendar();
+        calendar.update(20, true);
+        double start = calendar.firstKickoff();
+        for (double duration : new double[]{CruiseShip.END, VipNight.DURATION, model.MatchCalendar.DURATION})
+        {
+            assertFalse(CasinoEvents.available(calendar, true, true, false, duration));
+            assertFalse(CasinoEvents.available(calendar, true, false, true, duration));
+            calendar.update(start - duration, true);
+            assertTrue(CasinoEvents.available(calendar, true, false, false, duration));
+            calendar.update(start - duration + 0.01, true);
+            assertFalse(CasinoEvents.available(calendar, true, false, false, duration));
+            calendar.update(start + 1, true);
+            assertFalse(CasinoEvents.available(calendar, true, false, false, duration));
+        }
+        calendar.skipMatch();
+        assertTrue(CasinoEvents.available(calendar, true, false, false, CruiseShip.END));
+        assertTrue(calendar.startFriendly(true));
+        assertFalse(CasinoEvents.available(calendar, true, false, false, VipNight.DURATION));
+        assertEquals(start, calendar.firstKickoff());
+    }
+
     @Test void cruiseStopsThenLeavesInTheSameDirection()
     {
         assertEquals(-1, CruiseShip.distance(0));

@@ -28,34 +28,33 @@ final class MatchArt
 
     private MatchArt() { }
 
-    static int goals(double time, int fixture)
+    static int goals(double time, FootballMatch match)
     {
         if (time < GOAL) return 0;
         int shots = 1 + (int) ((time - GOAL) / ATTACK);
-        return shots == 3 && FootballMatch.at(fixture).lastShotSaved() ? 2 : shots;
+        return match.goals(shots);
     }
 
-    static double sinceGoal(double time, int fixture)
+    static double sinceGoal(double time, FootballMatch match)
     {
-        if (time >= ATTACK * 2 && FootballMatch.at(fixture).lastShotSaved()) return -1;
+        if (match.saved(Math.min(2, (int) (time / ATTACK)))) return -1;
         return time % ATTACK - GOAL;
     }
 
-    static void draw(GraphicsContext g, double x, double y, double time, int fixture)
+    static void draw(GraphicsContext g, double x, double y, double time, FootballMatch match)
     {
         g.save();
         g.translate(x, y);
         double fade = Math.min(1, Math.min(time, model.MatchCalendar.DURATION - time) * 1.8);
         g.setGlobalAlpha(fade);
-        double wave = sinceGoal(time, fixture);
-        FootballMatch match = FootballMatch.at(fixture);
-        boards(g, goals(time, fixture), wave, match);
+        double wave = sinceGoal(time, match);
+        boards(g, goals(time, match), wave, match, (int) (time / ATTACK));
         crowd(g, wave);
-        action(g, time, match.redStarts(), match.lastShotSaved());
+        action(g, time, match);
         g.restore();
     }
 
-    private static void boards(GraphicsContext g, int goals, double wave, FootballMatch match)
+    private static void boards(GraphicsContext g, int goals, double wave, FootballMatch match, int play)
     {
         g.setFill(INK);
         g.fillRoundRect(19, 3, 54, 12, 4, 4);
@@ -81,7 +80,7 @@ final class MatchArt
         g.fillRect(44, 77.3, 4, 1.5);
         if (wave >= 0 && wave < 3)
         {
-            g.setFill((goals == 2) != match.redStarts() ? RED : BLUE);
+            g.setFill(match.away(play) ? RED : BLUE);
             double length = 28 * Math.sin(Math.PI * wave / 3);
             g.fillRect(46 - length / 2, 82, length, 1.2);
         }
@@ -132,12 +131,12 @@ final class MatchArt
     }
 
     // Triangolazione sulla fascia, cross, tiro e rientro a centrocampo.
-    private static void action(GraphicsContext g, double time, boolean redStarts, boolean saveFinal)
+    private static void action(GraphicsContext g, double time, FootballMatch match)
     {
         double t = time % ATTACK;
         int play = (int) (time / ATTACK);
-        boolean away = (play == 1) != redStarts;
-        boolean saved = play == 2 && saveFinal;
+        boolean away = match.away(play);
+        boolean saved = match.saved(play);
         double flank = play == 0 ? -1 : 1;
         double run = ease(t / 8.3) - ease((t - 12) / 4);
         double cut = ease((t - 5) / 3) - ease((t - 12) / 4);

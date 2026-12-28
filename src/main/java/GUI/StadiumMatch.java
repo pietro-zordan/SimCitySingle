@@ -25,7 +25,7 @@ final class StadiumMatch
 
     private final Map<Cell, Cell> centers = new HashMap<>();
     private final Map<Cell, Ground> grounds = new HashMap<>();
-    private int fixture;
+    private model.FootballMatch fixture;
     private double elapsed = -1;
     private boolean finished;
 
@@ -63,7 +63,7 @@ final class StadiumMatch
         finished = false;
     }
 
-    void advance(double time, int game, boolean visible, SoundManager sound)
+    void advance(double time, model.FootballMatch game, boolean visible, SoundManager sound)
     {
         boolean ready = visible && hasOpenStadium();
         if (!ready || time < 0)

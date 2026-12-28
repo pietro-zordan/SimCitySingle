@@ -9,28 +9,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class FootballResultTest
 {
+    private static final model.FootballMatch win = new model.FootballMatch("LAballers", "HAH");
+    private static final model.FootballMatch draw = new model.FootballMatch("TokyoPlayers", "HAh");
     @Test
     void fireworksAgreeWithFinalScoreAgainstEveryOpponent()
     {
-        String[] names = {"LAballers", "MilanFottBall", "TokyoPlayers"};
-        for (int team = 0; team < names.length; team++)
+        MatchCalendar calendar = new MatchCalendar();
+        for (int seed = 0; seed < 100; seed++)
         {
-            int wins = 0, draws = 0, losses = 0;
-            for (int i = team; i < 9; i += 3)
-            {
-                var game = FootballMatch.at(i);
-                assertEquals(names[team], game.opponent());
-                int total = MatchArt.goals(MatchCalendar.DURATION, i);
-                int home = game.homeGoals(total);
-                int away = total - home;
-                assertEquals(home > away, game.homeWins());
-                if (home > away) wins++;
-                else if (home == away) draws++;
-                else losses++;
-            }
-            assertEquals(1, wins);
-            assertEquals(1, draws);
-            assertEquals(1, losses);
+            calendar.restoreSeason((long) seed, null);
+            var game = calendar.game();
+            int total = MatchArt.goals(MatchCalendar.DURATION, game);
+            assertEquals(game.score().home, game.homeGoals(total));
+            assertEquals(game.score().away, total - game.homeGoals(total));
+            assertEquals(game.score().home > game.score().away, game.homeWins());
         }
     }
 
@@ -41,15 +33,15 @@ class FootballResultTest
         for (int r = 0; r < 3; r++)
             for (int c = 0; c < 3; c++)
                 match.updateCell(new StreetTraffic.Cell(r, c), 31*c, 31*r, new Stadium.Section(r, c, 5));
-        match.advance(-1, 0, true, null);
+        match.advance(-1, win, true, null);
         assertFalse(match.finished());
-        match.advance(47.9, 0, true, null);
+        match.advance(47.9, win, true, null);
         assertFalse(match.finished());
-        match.advance(-1, 0, true, null);
+        match.advance(-1, win, true, null);
         assertTrue(match.finished());
-        match.advance(43, 1, true, null);
+        match.advance(43, draw, true, null);
         match.updateCell(new StreetTraffic.Cell(1, 1), 31, 31, null);
-        match.advance(-1, 1, true, null);
+        match.advance(-1, draw, true, null);
         assertFalse(match.finished());
     }
 

@@ -907,6 +907,36 @@ public final class Controller
         return simulation.getActiveTsunamiAdvancementLength();
     }
 
+    private int offeredRound = -1;
+
+    // Il calendario scorre fra i tick. La GUI chiama questo metodo solo a simulazione libera.
+    public boolean updateFootball()
+    {
+        if (calendar.ticket() != null)
+        {
+            MailMessage result = calendar.settle(city, grid.hasStadium(), getCurrentTick());
+            if (result != null)
+            {
+                getMailbox().addMessage(result);
+                return true;
+            }
+        }
+        int round = calendar.openRound();
+        if (round < 0 || offeredRound == round || grid.activeCasinos() == 0 || !grid.hasStadium()) return false;
+        offeredRound = round;
+        return getMailbox().addMessage(new MailMessage(FootballBet.invitation(round), "Casinò Venezia",
+                "È possibile scommettere sulla partita di stasera!",
+                "SimCity   –   " + FootballMatch.opponent(round), getCurrentTick()));
+    }
+
+    public void placeBet(int round, FootballMatch.Market market, int pick, int stake)
+    {
+        if (grid.activeCasinos() == 0 || !grid.hasStadium())
+            throw new IllegalStateException("Servono un casinò alimentato e uno stadio completato");
+        calendar.bet(city, round, market, pick, stake);
+        notifyObservers();
+    }
+
     public MatchCalendar matchCalendar() { return calendar; }
 
     // Crea i dati necessari per salvare lo stato attuale della partita.

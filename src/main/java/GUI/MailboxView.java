@@ -59,6 +59,17 @@ public final class MailboxView
     private final Label readerSubject = new Label();
     private final Label readerSender = new Label();
     private final Label readerTick = new Label();
+    private final VBox offer = new VBox();
+    private controller.Controller game;
+    private BetSlip slip;
+
+    void setBetting(controller.Controller controller) { game = controller; }
+
+    void refreshBet()
+    {
+        if (slip != null && readerOverlay.isVisible()) slip.refresh();
+    }
+
     private final Label readerBody = new Label();
     private final Pane animationLayer = new Pane();
     private final PauseTransition dockingDelay = new PauseTransition(Duration.millis(120));
@@ -314,6 +325,14 @@ public final class MailboxView
                 readerSender.setText("From " + message.getSender());
                 readerTick.setText("Tick " + message.getReceivedTick());
                 readerBody.setText(message.getBody());
+                offer.getChildren().clear();
+                slip = null;
+                if (game != null && id.startsWith("casino_match_"))
+                {
+                    slip = new BetSlip(game, id);
+                    offer.getChildren().add(slip);
+                }
+                offer.setManaged(slip != null);
                 refresh();
                 readerOverlay.setVisible(true);
             }
@@ -370,8 +389,8 @@ public final class MailboxView
         readerBody.setMaxWidth(Double.MAX_VALUE);
         readerBody.setStyle("-fx-text-fill: #334155; -fx-font-size: 13px;" + "-fx-line-spacing: 3px;");
 
-        VBox letter = new VBox(12, readerBody);
-        letter.setPadding(new Insets(16, 0, 16, 0));
+        VBox letter = new VBox(8, readerBody, offer);
+        letter.setPadding(new Insets(8, 0, 8, 0));
         ScrollPane bodyScroll = new ScrollPane(letter);
         bodyScroll.setFitToWidth(true);
         bodyScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);

@@ -9,6 +9,75 @@ public final class MatchCalendar
     static final double WEEK = 7 * DayCycle.SECONDS;
     public static final double DURATION = 48;
     private double seconds;
+    private long season = java.util.concurrent.ThreadLocalRandom.current().nextLong();
+    private FootballMatch current;
+    private int currentRound;
+    private boolean exhibition;
+    private FootballBet ticket;
+
+    public long season() { return season; }
+    public FootballBet ticket() { return ticket; }
+
+    public void restoreSeason(Long seed, FootballBet bet)
+    {
+        if (seed != null) season = seed;
+        ticket = bet;
+        current = null;
+    }
+
+    // Il seme salvato impedisce di cambiare l'esito ricaricando. Le amichevoli hanno estrazioni separate.
+    public FootballMatch game()
+    {
+        int round = fixture();
+        boolean friendly = friendlyEvening();
+        if (current == null || round != currentRound || friendly != exhibition)
+        {
+            currentRound = round;
+            exhibition = friendly;
+            current = FootballMatch.draw(season, round, friendly);
+        }
+        return current;
+    }
+
+    public double kickoff(int round) { return firstKickoff + round * WEEK; }
+
+    public int openRound()
+    {
+        if (firstKickoff == 0) return -1;
+        int round = seconds < firstKickoff ? 0 : (int) ((seconds - firstKickoff) / WEEK) + 1;
+        return (long) (seconds / DayCycle.SECONDS) == (long) (kickoff(round) / DayCycle.SECONDS) ? round : -1;
+    }
+
+    public void bet(City city, int round, FootballMatch.Market market, int pick, int stake)
+    {
+        if (round < 0 || openRound() != round) throw new IllegalStateException("Scommesse chiuse");
+        if (ticket != null) throw new IllegalStateException("Puntata già registrata");
+        if (stake <= 0 || stake > city.getBudget()) throw new IllegalArgumentException("Importo non disponibile");
+        int odds = FootballBet.odds(round, market, pick);
+        city.updateBudget(-stake);
+        ticket = new FootballBet(round, market, pick, stake, odds);
+    }
+
+    // Regola una sola volta, anche con Next Tick o se l'animazione non è visibile.
+    public MailMessage settle(City city, boolean stadiumOpen, int tick)
+    {
+        if (ticket == null) return null;
+        int round = ticket.round();
+        double start = kickoff(round);
+        boolean refund = !stadiumOpen && seconds < start;
+        if (!refund && seconds < start + DURATION && skippedRound != round + 1) return null;
+        var score = FootballMatch.draw(season, round, false).score();
+        boolean won = score.pick(ticket.market()) == ticket.pick();
+        long paid = refund ? ticket.stake() : won ? ticket.payout() : 0;
+        String subject = refund ? "Puntata rimborsata" : won ? "Scommessa vinta" : "Scommessa persa";
+        String result = refund ? "Stadio non disponibile prima del calcio d’inizio."
+                : "SimCity   " + score + "   " + FootballMatch.opponent(round);
+        String body = result + "\n\nPronostico   " + ticket.label() + "\nPuntata   " + ticket.stake()
+                + " €\nAccredito   " + paid + " €";
+        city.updateBudget((int) Math.min(paid, Integer.MAX_VALUE - (long) Math.max(0, city.getBudget())));
+        ticket = null;
+        return new MailMessage("casino_result_" + round, "Casinò Venezia", subject, body, tick);
+    }
     private double firstKickoff;
     private double friendlyStart;
     private int friendlies;

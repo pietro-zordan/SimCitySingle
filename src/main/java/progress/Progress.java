@@ -28,6 +28,8 @@ public class Progress
     private double friendlyStart;
     private int friendlies;
     private int skippedRound;
+    private Long season;
+    private model.FootballBet ticket;
     private int lastPolicyChangeTick;
     private PolicyType policyType;
     private int budget;
@@ -184,6 +186,8 @@ public class Progress
     public void saveCalendar(model.MatchCalendar calendar)
     {
         gameSeconds = calendar.seconds();
+        season = calendar.season();
+        ticket = calendar.ticket();
         firstKickoff = calendar.firstKickoff();
         friendlyStart = calendar.friendlyStart();
         friendlies = calendar.friendlies();
@@ -321,6 +325,7 @@ public class Progress
                 restoredPolicy, budget, currentTick, lastPolicyChangeTick, tsunamiInsuranceActive, achievementManager);
 
         controller.matchCalendar().restore(gameSeconds, firstKickoff, friendlyStart, friendlies, skippedRound);
+        controller.matchCalendar().restoreSeason(season, ticket);
         controller.restoreBankruptcyState(criticalTicks);
         controller.restoreTrade(trade);
         controller.setSeaMonsterDisabled(seaMonsterDisabled);

@@ -564,6 +564,14 @@ public class Grid
         return countConstructions(ConstructionType.FIRE_STATION, false);
     }
 
+    public boolean hasStadium()
+    {
+        for (Cell cell : occupiedCells.values())
+            if (cell.getConstruction() instanceof Stadium stadium && stadium.work() == Stadium.BUILD_TICKS)
+                return true;
+        return false;
+    }
+
     public int activeCasinos()
     {
         return countConstructions(ConstructionType.CASINO, true);

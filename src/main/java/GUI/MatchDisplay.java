@@ -63,7 +63,7 @@ final class MatchDisplay extends Canvas
     void update(MatchCalendar calendar, StadiumMatch match, boolean visible, SoundManager sound)
     {
         int game = calendar.fixture();
-        FootballMatch teams = FootballMatch.at(game);
+        FootballMatch teams = calendar.game();
         double after = calendar.sinceWhistle();
         boolean finalScore = match.finished() && after >= 0;
         double victoryTime = finalScore && teams.homeWins() ? after - 2 : -1;
@@ -104,7 +104,7 @@ final class MatchDisplay extends Canvas
         double time = finalScore ? MatchCalendar.DURATION : calendar.matchTime();
         double fade = finalScore ? (end - after) * 2 : time * 2;
         setOpacity(Math.min(1, fade));
-        int score = MatchArt.goals(time, game);
+        int score = MatchArt.goals(time, teams);
         String title = calendar.friendlyActive() ? "AMICHEVOLE" : "IN CAMPO";
         if (finalScore) title = teams.homeWins() ? "VITTORIA SIMCITY" : "FINE PARTITA";
         if (game == lastGame && score == lastScore && title.equals(lastTitle)) return;

@@ -84,6 +84,7 @@ final class DayNightView
     private double seconds;
     private double resumedAt;
     private MatchCalendar calendar;
+    Runnable onClock = () -> { };
     private boolean atSea;
     private boolean decidingTick;
     private SoundManager soundManager;
@@ -104,6 +105,7 @@ final class DayNightView
             {
                 lastFrame = now;
                 update(seconds);
+                onClock.run();
             }
             else if (controls != null && controls.isVisible() && !blackout.isVisible())
             {
@@ -127,7 +129,7 @@ final class DayNightView
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
-                cityLife.match.advance(calendar.matchTime(), calendar.fixture(), trafficVisible, soundManager);
+                cityLife.match.advance(calendar.matchTime(), calendar.game(), trafficVisible, soundManager);
                 skyline.matchDisplay.update(calendar, cityLife.match, trafficVisible && !atSea, soundManager);
                 double fade = advanceDimming(dimming, skyline.matchDisplay.showingFireworks(), elapsedSeconds);
                 if (fade != dimming)

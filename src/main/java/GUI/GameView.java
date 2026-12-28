@@ -241,6 +241,8 @@ public final class GameView implements GameObserver
         eventAnimationView = new EventAnimationView(controller, gridView, nextTurnButton, soundManager);
 
         mailboxView = new MailboxView(controller.getMailbox(), soundManager);
+        mailboxView.setBetting(controller);
+        gridView.getDayNight().onClock = this::onClock;
 
         invitationView = new FreemasonryInvitationView(
                 new Consumer<FreemasonryChoice>()
@@ -369,7 +371,11 @@ public final class GameView implements GameObserver
         {
             boolean advance = !closed && dialog.getResult() == skip;
             day.resumeAfterTickChoice(advance);
-            if (advance) advanceTickInBackground();
+            if (advance)
+            {
+                onClock();
+                advanceTickInBackground();
+            }
         });
         day.pauseForTickChoice();
         dialog.show();
@@ -883,6 +889,17 @@ public final class GameView implements GameObserver
         EventType event = controller.getActiveEventType();
         return event == EventType.MISSILE_ATTACK || event == EventType.EARTHQUAKE
                 || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
+    }
+
+    private void onClock()
+    {
+        if (closed || tickInProgress || controller.isGameOver()) return;
+        if (controller.updateFootball())
+        {
+            mailboxView.refresh();
+            statusView.updateBudget();
+        }
+        mailboxView.refreshBet();
     }
 
     private void startFriendly()

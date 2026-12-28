@@ -54,6 +54,8 @@ final class DayNightView
             Color.web("#ffbe58"), Color.web("#91698d", 0.09), Color.web("#ffcb77"),
             Color.web("#392044"), 0.52, 0.82, 0);
 
+    private static final Color FIREWORKS_TINT = Color.web("#080e2c", 0.68);
+    private double dimming;
     private final Rectangle shade = new Rectangle();
     private final Canvas lights = new Canvas();
     private final ParkWeather parks = new ParkWeather();
@@ -120,12 +122,19 @@ final class DayNightView
             lastPulse = now;
             if (elapsed >= 30_000_000L && (!slow || elapsed >= 55_000_000L))
             {
+                double elapsedSeconds = lastWeatherFrame == 0 ? 0 : elapsed / 1_000_000_000.0;
                 lastWeatherFrame = now;
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
                 cityLife.match.advance(calendar.matchTime(), calendar.fixture(), trafficVisible, soundManager);
                 skyline.matchDisplay.update(calendar, cityLife.match, trafficVisible && !atSea, soundManager);
+                double fade = advanceDimming(dimming, skyline.matchDisplay.showingFireworks(), elapsedSeconds);
+                if (fade != dimming)
+                {
+                    dimming = fade;
+                    applyCityLights();
+                }
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
                 cityLife.setVisible(trafficVisible || siteVisible);
                 // La linea della scossa ridisegna anche i lotti vuoti. Tieni i lavori sopra di essa.
@@ -135,7 +144,8 @@ final class DayNightView
                     var rescue = brigade.draw(seconds);
                     soundManager.setFireBrigade(rescue.siren(), rescue.water());
                     cityLife.traffic.allowChase(!atSea && !brigade.isVisible());
-                    double balance = cityLife.draw(seconds, lighting.lights(), rain, snow.cover(), parkDryness.get(), weather.fog());
+                    double balance = cityLife.draw(seconds, lighting.lights(), lights.getOpacity(),
+                            rain, snow.cover(), parkDryness.get(), weather.fog());
                     PoliceChase chase = cityLife.traffic.chase();
                     if (chase != null && chase.patrol.pursuing)
                         soundManager.setPoliceChase(chase.patrol.opacity,
@@ -163,7 +173,7 @@ final class DayNightView
                 if (rain.drops() > 0 || rain.wet() > 0)
                 {
                     skyRain.draw(seconds, rain, lighting.lights());
-                    mapRain.draw(seconds, rain, lighting.lights());
+                    mapRain.draw(seconds, rain, lights.getOpacity());
                 }
             }
         }
@@ -246,7 +256,7 @@ final class DayNightView
         apply(atmosphere(base, weather.storm(), weather.fog()));
         if (weather.fog() > 0 && lights.isVisible())
         {
-            mapRain.fog(weather.fog(), lighting.lights());
+            mapRain.fog(weather.fog(), lights.getOpacity());
         }
         else if (rain.wet() == 0 && rain.drops() == 0)
         {
@@ -344,12 +354,28 @@ final class DayNightView
         if (!frame.equals(lighting))
         {
             lighting = frame;
-            Color tint = frame.tint();
-            shade.setFill(new LinearGradient(0, 0, 0.85, 1, true, CycleMethod.NO_CYCLE,
-                    new Stop(0, tint.deriveColor(0, 1, 1, 0.64)), new Stop(1, tint)));
-            lights.setOpacity(frame.lights());
+            applyCityLights();
         }
         redrawSky();
+    }
+
+    // Spegne le luci prima del primo scoppio e le riaccende dopo l'ultima scintilla.
+    static double advanceDimming(double current, boolean fireworks, double elapsed)
+    {
+        if (fireworks) return Math.min(1, current + elapsed / 0.85);
+        return Math.max(0, current - elapsed / 1.25);
+    }
+
+    // Solo la griglia si oscura. Orario, meteo, traffico e audio seguono il ciclo normale.
+    private void applyCityLights()
+    {
+        double amount = dimming * dimming * (3 - 2 * dimming);
+        Color tint = lighting.tint();
+        Color top = tint.deriveColor(0, 1, 1, 0.64);
+        shade.setFill(new LinearGradient(0, 0, 0.85, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, top.interpolate(FIREWORKS_TINT, amount)),
+                new Stop(1, tint.interpolate(FIREWORKS_TINT, amount))));
+        lights.setOpacity(lighting.lights() * (1 - amount));
     }
 
     private void redrawSky()

@@ -107,7 +107,8 @@ final class CityLife extends Canvas
     }
 
     // Restituisce la posizione stereo di un singolo passaggio sul bagnato, se presente.
-    double draw(double time, double lights, RainWeather.Frame rain, double snow, double dry, double fog)
+    double draw(double time, double lights, double buildingLights, RainWeather.Frame rain,
+                double snow, double dry, double fog)
     {
         double dt = Math.min(0.1, Math.max(0, time - previous));
         previous = time;
@@ -131,7 +132,7 @@ final class CityLife extends Canvas
         {
             switch (building.type)
             {
-                case RESIDENTIAL, COMMERCIAL -> windows(building, time, lights);
+                case RESIDENTIAL, COMMERCIAL -> windows(building, time, buildingLights);
                 case NUCLEAR_PLANT, INDUSTRIAL -> plume(building, time, rain.drops());
                 default -> { }
             }

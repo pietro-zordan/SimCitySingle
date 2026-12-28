@@ -564,6 +564,11 @@ public class Grid
         return countConstructions(ConstructionType.FIRE_STATION, false);
     }
 
+    public int activeCasinos()
+    {
+        return countConstructions(ConstructionType.CASINO, true);
+    }
+
     // Conta le costruzioni del tipo indicato, considerando solo quelle alimentate se richiesto.
     private int countConstructions(ConstructionType type, boolean onlyPowered)
     {

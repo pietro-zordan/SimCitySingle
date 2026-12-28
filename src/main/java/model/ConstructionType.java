@@ -22,5 +22,6 @@ public enum ConstructionType
         MASONIC_LODGE,
         FIRE_STATION,
         PORT,
-        STADIUM
+        STADIUM,
+        CASINO
 }

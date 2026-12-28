@@ -130,6 +130,7 @@ final class CityTiles
                 bolt(g, GOLD);
             }
             case WASTE_TREATMENT_PLANT -> recyclingBin(g);
+            case CASINO -> CasinoArt.mask(g);
             case STADIUM -> StadiumArt.icon(g);
             case PORT -> port(g);
             case FIRE_STATION -> {

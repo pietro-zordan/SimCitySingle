@@ -1490,6 +1490,7 @@ public final class GridView
             case TERRORISTIC_GROUP -> Color.DARKRED;
             case POLICE_STATION -> Color.DARKBLUE;
             case FIRE_STATION -> Color.web("#c03838");
+            case CASINO -> CasinoArt.VELVET;
             case STADIUM -> Color.web("#264263");
             case PORT -> Color.web("#147693");
             case GRASS -> Color.web("#9DBB7A");

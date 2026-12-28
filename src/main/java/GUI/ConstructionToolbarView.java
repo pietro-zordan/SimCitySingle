@@ -32,14 +32,14 @@ public final class ConstructionToolbarView
             ConstructionType.ROAD, ConstructionType.POWER_PLANT, ConstructionType.COMMERCIAL,
             ConstructionType.BANK, ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION,
             ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT, ConstructionType.MILITARY_BASE,
-            ConstructionType.FIRE_STATION, ConstructionType.PORT, ConstructionType.STADIUM);
+            ConstructionType.FIRE_STATION, ConstructionType.PORT, ConstructionType.STADIUM, ConstructionType.CASINO);
 
     private static final List<ConstructionType> ZONES = List.of(ConstructionType.RESIDENTIAL,
             ConstructionType.COMMERCIAL, ConstructionType.INDUSTRIAL);
 
     private static final List<ConstructionType> INFRASTRUCTURE = List.of(ConstructionType.ROAD,
             ConstructionType.POWER_PLANT, ConstructionType.NUCLEAR_PLANT, ConstructionType.WASTE_TREATMENT_PLANT,
-            ConstructionType.PORT, ConstructionType.STADIUM);
+            ConstructionType.PORT, ConstructionType.STADIUM, ConstructionType.CASINO);
 
     private static final List<ConstructionType> SERVICES = List.of(ConstructionType.PARK, ConstructionType.BANK,
             ConstructionType.CONSTRUCTION_COMPANY, ConstructionType.POLICE_STATION, ConstructionType.FIRE_STATION,
@@ -174,6 +174,12 @@ public final class ConstructionToolbarView
     {
         Button button = new Button(getButtonText(type));
 
+        if (type == ConstructionType.CASINO)
+        {
+            button.setTooltip(new javafx.scene.control.Tooltip("Dal tick 850 · Serve una strada e 300 di energia.\n"
+                    + "+" + model.Casino.REVENUE + " €/tick con corrente · " + model.Casino.MAINTENANCE
+                    + " €/tick di manutenzione · Aumenta la criminalità"));
+        }
         if (type == ConstructionType.STADIUM)
         {
             button.setTooltip(new javafx.scene.control.Tooltip("Dal tick 650 · Scegli il centro di 3 × 3 caselle libere vicino a una strada.\n"
@@ -290,6 +296,7 @@ public final class ConstructionToolbarView
             case POLICE_STATION -> "Police station";
             case FIRE_STATION -> "Fire station";
             case PORT -> "Porto";
+            case CASINO -> "Casinò";
             case STADIUM -> "Stadio";
             case GRASS -> "Grass";
             case TERRORISTIC_GROUP -> "Terroristic Group";

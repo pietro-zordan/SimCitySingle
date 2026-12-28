@@ -80,7 +80,7 @@ final class CityLife extends Canvas
         {
             switch (state.displayType())
             {
-                case RESIDENTIAL, COMMERCIAL, INDUSTRIAL, NUCLEAR_PLANT ->
+                case RESIDENTIAL, COMMERCIAL, INDUSTRIAL, NUCLEAR_PLANT, CASINO ->
                         buildings.put(cell, new Building(x, y, state.displayType(), row * 127 + column * 53));
                 default -> { }
             }
@@ -132,6 +132,7 @@ final class CityLife extends Canvas
         {
             switch (building.type)
             {
+                case CASINO -> CasinoArt.night(g, building.x, building.y, time, buildingLights);
                 case RESIDENTIAL, COMMERCIAL -> windows(building, time, buildingLights);
                 case NUCLEAR_PLANT, INDUSTRIAL -> plume(building, time, rain.drops());
                 default -> { }

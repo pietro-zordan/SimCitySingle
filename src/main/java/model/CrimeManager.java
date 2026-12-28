@@ -39,18 +39,14 @@ public class CrimeManager {
         this.random = random;
     }
 
-    // Il rischio aggiuntivo resta visibile anche nelle città già al limite del 25%.
-    static double crimeProbability(int economy, int casinos) {
-        double base = Math.min(economy * CRIME_ECONOMY_FACTOR, MAX_CRIME_PROBABILITY);
-        return Math.min(0.40, base + 0.05 * casinos);
-    }
-
+    // Dal tick 50 prova a generare criminalità usando soltanto la probabilità basata sull'economia.
     public boolean tryToCreateCriminalActivity(int currentTick) {
         if (currentTick < CRIME_UNLOCK_TICK) {
             return false;
         }
 
-        double probability = crimeProbability(city.getGlobalEconomy(), grid.activeCasinos());
+        double probability = city.getGlobalEconomy() * CRIME_ECONOMY_FACTOR;
+        probability = Math.min(probability, MAX_CRIME_PROBABILITY);
 
         if (random.nextDouble() < probability) {
             return placeCriminalActivity(currentTick);

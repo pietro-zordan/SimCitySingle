@@ -25,18 +25,30 @@ class CasinoTest
         assertEquals(upkeep + 500, game.getMaintenance());
         game.placeConstruction(ConstructionType.POWER_PLANT, 2, 4);
         assertEquals(1, grid.activeCasinos());
-        assertEquals(Casino.REVENUE, game.getEconomy());
+        assertEquals(Casino.MIN, game.getEconomy());
+        grid.updateOfOneTick();
         Gson gson = new Gson();
         var loaded = gson.fromJson(gson.toJson(game.createProgress()), Progress.class).restoreController();
         assertEquals(ConstructionType.CASINO, loaded.getCellState(4,4).type());
-        assertEquals(Casino.REVENUE, loaded.getEconomy());
+        assertEquals(grid.getCell(4,4).getConstruction().getMoneyProduction(), loaded.getEconomy());
     }
 
     @Test
-    void crimeIncreasesEvenInARichCityButHasACeiling()
+    void revenueIsDrawnOncePerPoweredTick()
     {
-        assertEquals(0.25, CrimeManager.crimeProbability(10000, 0));
-        assertEquals(0.30, CrimeManager.crimeProbability(10000, 1), 1e-9);
-        assertEquals(0.40, CrimeManager.crimeProbability(10000, 9));
+        var casino = new Casino();
+        var plant = new PowerPlant();
+        casino.connectToPowerPlant(plant);
+        for (int i = 0; i < 100; i++)
+        {
+            casino.updateOfOneTick();
+            int amount = casino.getMoneyProduction();
+            assertTrue(amount >= 500 && amount <= 2000);
+            assertEquals(amount, casino.getMoneyProduction());
+        }
+        plant.suspend();
+        casino.updateOfOneTick();
+        assertEquals(0, casino.getMoneyProduction());
+        assertEquals(500, casino.getMaintenanceCost());
     }
 }

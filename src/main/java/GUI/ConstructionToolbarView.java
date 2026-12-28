@@ -177,8 +177,8 @@ public final class ConstructionToolbarView
         if (type == ConstructionType.CASINO)
         {
             button.setTooltip(new javafx.scene.control.Tooltip("Dal tick 850 · Serve una strada e 300 di energia.\n"
-                    + "+" + model.Casino.REVENUE + " €/tick con corrente · " + model.Casino.MAINTENANCE
-                    + " €/tick di manutenzione · Aumenta la criminalità"));
+                    + model.Casino.MIN + "–" + model.Casino.MAX + " €/tick con corrente · " + model.Casino.MAINTENANCE
+                    + " €/tick di manutenzione · Rischio criminalità legato all’economia"));
         }
         if (type == ConstructionType.STADIUM)
         {

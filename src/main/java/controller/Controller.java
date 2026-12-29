@@ -35,8 +35,15 @@ public final class Controller
     private static final CellState EMPTY_CELL_STATE = new CellState(true, null, false, false, false, null, null);
 
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
-                            boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium)
+                            boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
+                            Road.Kind roadKind, int traffic)
     {
+        public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
+                         boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium)
+        {
+            this(empty, type, onFire, powered, boosted, displayType, product, stadium, null, 0);
+        }
+
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                          boolean boosted, ConstructionType displayType, Product product)
         {
@@ -162,8 +169,19 @@ public final class Controller
             throw new IllegalStateException("The Masonic Lodge appears automatically");
         }
 
-        Construction construction = ConstructionFactory.create(type);
+        return place(ConstructionFactory.create(type), row, column);
+    }
 
+    public boolean trafficEnabled() { return grid.trafficEnabled(); }
+
+    public CellState placeRoad(Road.Kind kind, int row, int column)
+    {
+        return place(new Road(kind), row, column);
+    }
+
+    private CellState place(Construction construction, int row, int column)
+    {
+        ConstructionType type = construction.getType();
         if (simulation.getCurrentTick() < construction.getUnlockTick())
         {
             throw new IllegalStateException("This construction is available from tick " + construction.getUnlockTick());
@@ -172,7 +190,14 @@ public final class Controller
         int lastRow = grid.getNumberOfRows() - 1;
         int lastColumn = grid.getNumberOfColumns() - 1;
         if (type == ConstructionType.STADIUM) resetLostStadium();
+        boolean upgrade = construction instanceof Road && grid.isInside(row, column)
+                && grid.getCell(row, column).getConstruction() instanceof Road;
         city.placeConstruction(construction, row, column);
+        if (upgrade)
+        {
+            notifyObservers();
+            return getCellState(row, column);
+        }
 
         simulation.tryToPlaceMasonicLodge();
         achievementChecker.onConstructionPlaced(type);
@@ -361,7 +386,10 @@ public final class Controller
 
         Product product = construction instanceof Commercial shop ? shop.getProduct() : null;
         Stadium.Section section = construction instanceof Stadium stadium ? stadium.section(row, column) : null;
-        return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section);
+        Road.Kind roadKind = construction instanceof Road road ? road.kind() : null;
+        int traffic = roadKind == null ? 0 : grid.trafficAt(row, column);
+        return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section,
+                roadKind, traffic);
     }
 
     public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }

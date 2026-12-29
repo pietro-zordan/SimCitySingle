@@ -242,6 +242,19 @@ public class City
 
         int cost = calculatePlacementCost(construction);
 
+        // Una strada più grande riutilizza il tracciato e il valore del tratto esistente.
+        if (construction instanceof Road target && grid.isInside(row, column)
+                && grid.getCell(row, column).getConstruction() instanceof Road existing)
+        {
+            cost -= calculatePlacementCost(existing);
+            if ((long) budget + cost < 0)
+                throw new IllegalStateException("Budget insufficiente per ampliare la strada.");
+            grid.upgradeRoad(existing, target);
+            updateBudget(cost);
+            recalculateStatistics();
+            return;
+        }
+
         if (!grid.canSupportConstruction(construction))
         {
             throw new IllegalStateException("You need to expand the grid capacity before placing more constructions");

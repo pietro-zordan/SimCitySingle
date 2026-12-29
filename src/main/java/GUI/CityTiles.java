@@ -8,6 +8,7 @@ import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.ArcType;
 import model.ConstructionType;
+import model.Road;
 
 // Piccoli edifici sulle caselle da 30 px. I colori dei lotti restano quelli della barra.
 final class CityTiles
@@ -380,22 +381,33 @@ final class CityTiles
     static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south,
                      boolean west, Coast coast)
     {
+        road(g, row, column, north, east, south, west, coast, Road.Kind.CLASSIC, null);
+    }
+
+    static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south,
+                     boolean west, Coast coast, Road.Kind kind, Color traffic)
+    {
+        Color asphalt = traffic == null ? STREET : traffic;
         box(g, SHADE, 0, 0, 30, 30);
-        g.setFill(STREET);
+        g.setFill(asphalt);
         g.fillRoundRect(4, 4, 22, 22, 6, 6);
-        if (north) box(g, STREET, 4, 0, 22, 15);
-        if (south) box(g, STREET, 4, 15, 22, 15);
-        if (east) box(g, STREET, 15, 4, 15, 22);
-        if (west) box(g, STREET, 0, 4, 15, 22);
+        if (north) box(g, asphalt, 4, 0, 22, 15);
+        if (south) box(g, asphalt, 4, 15, 22, 15);
+        if (east) box(g, asphalt, 15, 4, 15, 22);
+        if (west) box(g, asphalt, 0, 4, 15, 22);
 
         // Il bordo a mare è asfaltato, ma non aggiunge una svolta o una linea tratteggiata.
-        if (coast.north) box(g, STREET, 0, 0, 30, 4);
-        if (coast.south) box(g, STREET, 0, 26, 30, 4);
-        if (coast.west) box(g, STREET, 0, 0, 4, 30);
-        if (coast.east) box(g, STREET, 26, 0, 4, 30);
+        if (coast.north) box(g, asphalt, 0, 0, 30, 4);
+        if (coast.south) box(g, asphalt, 0, 26, 30, 4);
+        if (coast.west) box(g, asphalt, 0, 0, 4, 30);
+        if (coast.east) box(g, asphalt, 26, 0, 4, 30);
 
         RoadShape shape = roadShape(north, east, south, west);
-        if (shape == RoadShape.CURVE)
+        if (kind != null && kind != Road.Kind.CLASSIC)
+        {
+            laneMarkings(g, kind, shape, north, east, south, west);
+        }
+        else if (shape == RoadShape.CURVE)
         {
             // Le due direzioni sono perpendicolari: basta un unico arco tratteggiato.
             double startY = north ? 0 : 30;
@@ -420,6 +432,57 @@ final class CityTiles
         }
 
         if (hasLamp(row, column)) streetLamp(g, row, false);
+    }
+
+    // La mezzeria e le corsie seguono le curve. Negli incroci resta libero il centro.
+    private static void laneMarkings(GraphicsContext g, Road.Kind kind, RoadShape shape,
+                                     boolean north, boolean east, boolean south, boolean west)
+    {
+        g.save();
+        boolean divided = kind == Road.Kind.EXPRESSWAY || kind == Road.Kind.MOTORWAY;
+        boolean six = kind == Road.Kind.SIX_LANES || kind == Road.Kind.MOTORWAY;
+        Color median = GOLD;
+        if (kind == Road.Kind.EXPRESSWAY) median = Color.web("#c2d4e5");
+        if (kind == Road.Kind.MOTORWAY) median = Color.web("#195943");
+
+        g.translate(15, 15);
+        boolean[] exits = {north, east, south, west};
+        for (int side = 0; side < 4; side++, g.rotate(90))
+        {
+            boolean curve = shape == RoadShape.CURVE;
+            if (curve && !exits[(side + 1) % 4]) continue;
+            if (!exits[side] && !(shape == RoadShape.ISOLATED && side % 2 == 0)) continue;
+            double end = shape == RoadShape.CROSSROADS || shape == RoadShape.T_JUNCTION ? -8 : 0;
+            g.setStroke(median);
+            g.setLineWidth(divided ? 3.4 : 1.2);
+            lane(g, 0, end, curve);
+            g.setLineWidth(0.85);
+            g.setStroke(WALL);
+            if (divided)
+            {
+                lane(g, -1.7, end, curve);
+                lane(g, 1.7, end, curve);
+            }
+            g.setLineDashes(3, 3);
+            int lanes = six ? 3 : 2;
+            for (int n = 1; n < lanes; n++)
+            {
+                double offset = divided ? 1.7 + 9.3 * n / lanes : 11.0 * n / lanes;
+                lane(g, offset, end, curve);
+                lane(g, -offset, end, curve);
+            }
+            g.setLineDashes();
+        }
+        g.restore();
+    }
+
+    private static void lane(GraphicsContext g, double offset, double end, boolean curve)
+    {
+        g.beginPath();
+        g.moveTo(offset, -15);
+        if (curve) g.quadraticCurveTo(offset, -offset, 15, -offset);
+        else g.lineTo(offset, end);
+        g.stroke();
     }
 
     // Il palo resta sul marciapiede. Il braccio porta la luce verso la carreggiata.
@@ -458,20 +521,20 @@ final class CityTiles
     }
 
     // Copre il pixel di separazione tra due caselle stradali realmente collegate.
-    static void roadSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal, Coast coast)
+    static void roadSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal, Coast coast, Color traffic)
     {
         g.setFill(SHADE);
         if (horizontal)
         {
             g.fillRect(x, y, gap, 30);
-            g.setFill(STREET);
+            g.setFill(traffic == null ? STREET : traffic);
             double top = coast.north ? 0 : 4;
             g.fillRect(x, y + top, gap, (coast.south ? 30 : 26) - top);
         }
         else
         {
             g.fillRect(x, y, 30, gap);
-            g.setFill(STREET);
+            g.setFill(traffic == null ? STREET : traffic);
             double left = coast.west ? 0 : 4;
             g.fillRect(x + left, y, (coast.east ? 30 : 26) - left, gap);
         }

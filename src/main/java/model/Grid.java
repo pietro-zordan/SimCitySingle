@@ -13,6 +13,34 @@ public class Grid
     private static final int MAX_GRID_SIZE = 30;
     private static final double EXPANSION_THRESHOLD = 0.99;
 
+    private Traffic traffic;
+
+    public boolean trafficEnabled()
+    {
+        return numberOfRows >= 30 && numberOfColumns >= 30;
+    }
+
+    // Il primo accesso dopo una modifica calcola i flussi di tutte le strade.
+    public int trafficAt(int row, int column)
+    {
+        if (!trafficEnabled() || !(getCell(row, column).getConstruction() instanceof Road)) return 0;
+        if (traffic == null) traffic = new Traffic(this, ORTHOGONAL_DIRECTIONS);
+        return traffic.at(row, column);
+    }
+
+    private void checkRoad(Construction building)
+    {
+        if (building instanceof Road road && road.requiresExpandedMap() && !trafficEnabled())
+            throw new IllegalStateException("Le strade avanzate richiedono la mappa 30×30.");
+    }
+
+    void upgradeRoad(Road road, Road target)
+    {
+        checkRoad(target);
+        road.upgrade(target.kind());
+        traffic = null;
+    }
+
     private int numberOfRows;
     private int numberOfColumns;
 
@@ -81,6 +109,7 @@ public class Grid
     // Aggiorna gli indici usando una chiave che resta stabile anche quando la griglia si espande.
     private void updateCellIndexes(Cell cell)
     {
+        traffic = null;
         int position = cell.getRow() * MAX_GRID_SIZE + cell.getColumn();
         Construction construction = cell.getConstruction();
 
@@ -167,6 +196,7 @@ public class Grid
             throw new IllegalArgumentException("Position outside the grid");
         }
 
+        checkRoad(construction);
         if (isCellReservedForReconstruction(row, column))
         {
             throw new IllegalStateException("Impossibile piazzare un nuovo edificio: ricostruzione in corso");
@@ -642,6 +672,7 @@ public class Grid
        Rimuove quelle che non possono più rimanere nella griglia. */
     public void updateOfOneTick()
     {
+        traffic = null;
         long started = PerformanceMonitor.start();
         energyManager.updatePowerConnections();
         PerformanceMonitor.end("Griglia: rete elettrica", started);
@@ -782,6 +813,7 @@ public class Grid
             throw new IllegalStateException("Two saved constructions occupy the same cell");
         }
 
+        checkRoad(construction);
         if (construction instanceof Stadium stadium) stadium.occupy(this, row, column, reconstruction);
         else cell.placeConstruction(construction);
 

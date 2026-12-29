@@ -36,6 +36,7 @@ public class ConstructionProgress {
     private Port.Cargo cargo;
     private java.util.List<Integer> portArrivalTicks;
     private int stadiumWork;
+    private model.Road.Kind roadKind;
 
     // Crea i dati di salvataggio della costruzione con i valori predefiniti delle protezioni.
     public ConstructionProgress(ConstructionType type, int row, int column, int population,
@@ -106,6 +107,7 @@ public class ConstructionProgress {
                 construction.getEconomyGrowthRate(), construction.getMoneyProduction(),
                 construction.isTsunamiInsured(), fireProtected, terroristicGroupLifetimeTicks);
 
+        if (construction instanceof model.Road road) progress.roadKind = road.kind();
         if (construction instanceof model.Stadium stadium) progress.stadiumWork = stadium.work();
         if (construction instanceof Port port)
         {
@@ -215,8 +217,10 @@ public class ConstructionProgress {
 
         // Ai negozi dei vecchi salvataggi viene assegnata una specializzazione al primo caricamento.
         if (type == ConstructionType.COMMERCIAL && product == null) product = Product.random();
-        Construction construction = type == ConstructionType.COMMERCIAL
-                ? new Commercial(product) : ConstructionFactory.create(type);
+        Construction construction;
+        if (type == ConstructionType.COMMERCIAL) construction = new Commercial(product);
+        else if (type == ConstructionType.ROAD && roadKind != null) construction = new model.Road(roadKind);
+        else construction = ConstructionFactory.create(type);
 
         construction.restoreState(population, populationGrowthRate,
                 populationDecreaseRate, economyGrowthRate, moneyProduction);

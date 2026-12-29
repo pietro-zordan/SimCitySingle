@@ -1,36 +1,53 @@
 package model;
 
-/* Rappresenta una strada della città.
-   Permette alle altre costruzioni di essere collegate alla rete stradale. */
-public class Road extends Construction {
-    private static final int MONEY_PRODUCTION = 0;
-    private static final int POWER = 0;
-    private static final int PLACEMENT_PRICE = -50;
-    private static final int MAINTENANCE_COST = 2;
-
-    // Inizializza la strada con i suoi valori prestabiliti.
-    public Road() {
-        super(MONEY_PRODUCTION, POWER, PLACEMENT_PRICE);
-    }
-
-    // Restituisce il tipo corrispondente alla strada.
-    @Override
-    public ConstructionType getType()
+// Tutte le sezioni stradali condividono collegamenti, regole di rimozione e servizi.
+public class Road extends Construction
+{
+    public enum Kind
     {
-        return ConstructionType.ROAD;
+        CLASSIC("Classica", 100, 50, 2),
+        FOUR_LANES("4 corsie", 250, 150, 4),
+        SIX_LANES("6 corsie", 450, 300, 7),
+        EXPRESSWAY("Superstrada", 800, 600, 12),
+        MOTORWAY("Autostrada", 1500, 1000, 20);
+
+        public final String label;
+        public final int capacity;
+        public final int price;
+        public final int maintenance;
+
+        Kind(String label, int capacity, int price, int maintenance)
+        {
+            this.label = label;
+            this.capacity = capacity;
+            this.price = price;
+            this.maintenance = maintenance;
+        }
     }
 
-    // Impedisce la rimozione manuale della strada. (regole del gioco)
-    @Override
-    public boolean canBeRemoved()
+    private Kind kind;
+
+    public Road() { this(Kind.CLASSIC); }
+
+    public Road(Kind kind)
     {
-        return false;
+        super(0, 0, -kind.price);
+        this.kind = kind;
     }
 
-    // Restituisce il costo di manutenzione della strada.
-    @Override
-    public int getMaintenanceCost()
+    public Kind kind() { return kind; }
+    boolean requiresExpandedMap() { return kind != Kind.CLASSIC; }
+
+    // Mantiene la stessa istanza durante l'ampliamento, inclusi i collegamenti.
+    void upgrade(Kind target)
     {
-        return MAINTENANCE_COST;
+        if (target.capacity <= kind.capacity)
+            throw new IllegalStateException("Scegli una strada di capacità superiore.");
+        kind = target;
     }
+
+    @Override public ConstructionType getType() { return ConstructionType.ROAD; }
+    @Override public boolean canBeRemoved() { return false; }
+    @Override public int getPlacementPrice() { return -kind.price; }
+    @Override public int getMaintenanceCost() { return kind.maintenance; }
 }

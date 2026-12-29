@@ -46,6 +46,7 @@ import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 import model.ConstructionType;
 import model.Product;
+import model.Road;
 import model.PortTrade;
 import model.ExplosionInfo;
 
@@ -123,6 +124,8 @@ public final class GridView
     private double tooltipX;
     private double tooltipY;
 
+    private boolean trafficVisible;
+    private Road.Kind selectedRoad = Road.Kind.CLASSIC;
     private ConstructionType selectedType = ConstructionType.COMMERCIAL;
     private boolean demolitionActive = false;
     private boolean roadDragActive;
@@ -478,12 +481,12 @@ public final class GridView
                 if (!isRoad(r,c)) continue;
                 if (isRoad(r,c+1))
                 {
-                    CityTiles.roadSeam(base, x+30,y,1,true,coast(r,c));
+                    CityTiles.roadSeam(base, x+30,y,1,true,coast(r,c),trafficColor(cell));
                     snow.roadSeam(x+30,y,1,30,true);
                 }
                 if (isRoad(r+1,c))
                 {
-                    CityTiles.roadSeam(base, x,y+30,1,false,coast(r,c));
+                    CityTiles.roadSeam(base, x,y+30,1,false,coast(r,c),trafficColor(cell));
                     snow.roadSeam(x,y+30,30,1,true);
                 }
             }
@@ -510,7 +513,16 @@ public final class GridView
 
         if (state != null && !state.empty())
         {
-            if (state.type() == ConstructionType.MASONIC_LODGE)
+            if (state.roadKind() != null && controller.trafficEnabled())
+            {
+                Road.Kind kind = state.roadKind();
+                double percent = Math.round(1000.0 * state.traffic() / kind.capacity) / 10.0;
+                message = kind.label + "  ·  " + state.traffic() + " / " + kind.capacity
+                        + " veicoli/tick  ·  " + Double.toString(percent).replace('.', ',') + "%";
+                if (canUpgrade(state)) message += "\nAmplia a " + selectedRoad.label + "  ·  "
+                        + (selectedRoad.price - kind.price) + " €";
+            }
+            else if (state.type() == ConstructionType.MASONIC_LODGE)
             {
                 message = "Masonic Lodge";
             }
@@ -658,11 +670,11 @@ public final class GridView
             int column = roadStartColumn + i * columnStep;
             Controller.CellState state = controller.getCellState(row, column);
 
-            if (state.empty() || state.type() != ConstructionType.ROAD)
+            if (state.empty() || state.type() != ConstructionType.ROAD || canUpgrade(state))
             {
                 try
                 {
-                    controller.placeConstruction(ConstructionType.ROAD, row, column);
+                    controller.placeRoad(selectedRoad, row, column);
                     showDetail(CityDetails.Kind.DUST, row, column);
                     placed++;
                 }
@@ -684,7 +696,7 @@ public final class GridView
             {
                 placementSound.run();
             }
-            infoLabel.setText("Roads built: " + placed);
+            infoLabel.setText(selectedRoad.label + " · Tratti costruiti o ampliati: " + placed);
         }
     }
 
@@ -768,7 +780,7 @@ public final class GridView
             infoLabel.setText("Seleziona una costruzione dalla barra.");
             return;
         }
-        if (state.empty() || selectedType == ConstructionType.STADIUM)
+        if (state.empty() || selectedType == ConstructionType.STADIUM || canUpgrade(state))
         {
             try
             {
@@ -780,7 +792,9 @@ public final class GridView
                     return;
                 }
 
-                var placed = controller.placeConstruction(selectedType, row, column);
+                var placed = selectedType == ConstructionType.ROAD
+                        ? controller.placeRoad(selectedRoad, row, column)
+                        : controller.placeConstruction(selectedType, row, column);
                 if (placed.stadium() != null) selectedType = null;
                 showDetail(CityDetails.Kind.DUST, row, column);
 
@@ -797,6 +811,8 @@ public final class GridView
                 {
                     placementSound.run();
                     if (placed.stadium() != null) infoLabel.setText("Cantiere dello stadio · apertura fra 5 tick");
+                    else if (placed.roadKind() != null && controller.trafficEnabled())
+                        infoLabel.setText(selectedRoad.label + " · " + selectedRoad.capacity + " veicoli/tick");
                     else if (placed.product() != null)
                         infoLabel.setText(ShopTiles.name(placed.product()) + "  ·  " + ShopTiles.PRODUCTION);
                     else
@@ -952,6 +968,11 @@ public final class GridView
         crisisCells[row][column] = affected;
         drawCell(buildingsCanvas.getGraphicsContext2D(), cellX(column), cellY(row), state, affected);
         dayNight.renderCell(cellX(column), cellY(row), row, column, CELL_SIZE, state);
+        if (trafficVisible && wasRoad && isRoad(row, column))
+        {
+            refreshRoadSeam(row, column, true);
+            refreshRoadSeam(row, column, false);
+        }
         if (wasRoad != isRoad(row, column))
         {
             redrawRoad(row - 1, column);
@@ -1001,7 +1022,7 @@ public final class GridView
         dayNight.getSnowCover().roadSeam(x, y, horizontal ? gap : CELL_SIZE, horizontal ? CELL_SIZE : gap, connected);
         if (connected)
         {
-            CityTiles.roadSeam(gc, x, y, gap, horizontal, coast(row, column));
+            CityTiles.roadSeam(gc, x, y, gap, horizontal, coast(row, column), trafficColor(renderedStates[row][column]));
         }
     }
 
@@ -1096,7 +1117,7 @@ public final class GridView
         {
             if (road)
             {
-                CityTiles.road(gc, row, col, north, east, south, west, coast);
+                CityTiles.road(gc, row, col, north, east, south, west, coast, state.roadKind(), trafficColor(state));
             }
             else if (state.product() != null)
             {
@@ -1295,6 +1316,41 @@ public final class GridView
                 && column <= Math.max(roadStartColumn, roadEndColumn);
     }
 
+    private boolean canUpgrade(Controller.CellState state)
+    {
+        return !demolitionActive && selectedType == ConstructionType.ROAD && state.roadKind() != null
+                && selectedRoad.capacity > state.roadKind().capacity;
+    }
+
+    void selectRoad(Road.Kind kind)
+    {
+        if (!controller.trafficEnabled()) return;
+        setSelectedType(ConstructionType.ROAD);
+        selectedRoad = kind;
+        infoLabel.setText(kind.label + " · " + kind.capacity + " veicoli/tick · Trascina per costruire o ampliare");
+    }
+
+    private Color trafficColor(Controller.CellState state)
+    {
+        if (!trafficVisible || state.roadKind() == null) return null;
+        return RoadTools.color(state.traffic(), state.roadKind().capacity);
+    }
+
+    // Cambia solo la mappa, senza avanzare il turno né azzerare i flussi.
+    void showTraffic(boolean visible)
+    {
+        trafficVisible = visible && controller.trafficEnabled();
+        zoom.invalidateMap();
+        for (int r = 0; r < renderedStates.length; r++)
+            for (int c = 0; c < renderedStates[r].length; c++)
+                if (isRoad(r, c))
+                {
+                    redrawRoad(r, c);
+                    refreshRoadSeam(r, c, true);
+                    refreshRoadSeam(r, c, false);
+                }
+    }
+
     // Imposta il tipo di costruzione corrente da piazzare al momento del click sulla griglia.
     public void setSelectedType(ConstructionType selectedType)
     {
@@ -1312,8 +1368,12 @@ public final class GridView
         pressedCell = null;
         if (selectedType == ConstructionType.STADIUM)
             infoLabel.setText("Stadio · Scegli il centro di 3 × 3 caselle libere lungo una strada");
-        else if (this.selectedType == ConstructionType.STADIUM)
+        else if (selectedType == ConstructionType.ROAD && controller.trafficEnabled())
+            infoLabel.setText("Classica · " + Road.Kind.CLASSIC.capacity + " veicoli/tick · Trascina per costruire");
+        else if (this.selectedType == ConstructionType.STADIUM
+                || (this.selectedType == ConstructionType.ROAD && controller.trafficEnabled()))
             infoLabel.setText("Clicca su una casella per costruire");
+        if (selectedType == ConstructionType.ROAD) selectedRoad = Road.Kind.CLASSIC;
         this.selectedType = selectedType;
 
         // Se seleziono una costruzione esco dalla modalità demolizione

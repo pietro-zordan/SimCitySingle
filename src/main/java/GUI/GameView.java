@@ -217,17 +217,8 @@ public final class GameView implements GameObserver
         chartView = new ChartView(controller);
         statusView = new GameStatusView(controller, raEyeView);
 
-        constructionToolbarView = new ConstructionToolbarView(controller,
-                        new Consumer<ConstructionType>()
-                        {
-                            // Comunica alla griglia il tipo di costruzione selezionato.
-                            @Override
-                            public void accept(ConstructionType type)
-                            {
-                                gridView.setSelectedType(type);
-                            }
-                        }
-                );
+        constructionToolbarView = new ConstructionToolbarView(controller, gridView::setSelectedType,
+                gridView::selectRoad, gridView::showTraffic);
 
         gridView.getDayNight().parkDryness.addListener((property, oldValue, dry) ->
                 constructionToolbarView.refreshPark(dry.doubleValue()));

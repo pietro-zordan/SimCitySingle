@@ -1,0 +1,135 @@
+package model;
+
+import controller.Controller;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import policies.StandardPolicy;
+import progress.ProgressManager;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static model.Road.Kind.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TrafficTest
+{
+    @Test
+    void classicOnlyUntilBothDimensionsReachThirty()
+    {
+        for (Grid grid : new Grid[]{new Grid(), new Grid(20, 30), new Grid(30, 20)})
+        {
+            Controller game = new Controller(grid, new StandardPolicy());
+            assertFalse(game.trafficEnabled());
+            game.placeConstruction(ConstructionType.ROAD, 0, 0);
+            grid.restoreConstruction(new Residential(), 1, 0);
+            int budget = game.getBudget();
+            assertEquals(0, game.getCellState(0, 0).traffic());
+            assertThrows(IllegalStateException.class, () -> game.placeRoad(FOUR_LANES, 0, 0));
+            assertThrows(IllegalStateException.class, () -> game.placeRoad(MOTORWAY, 0, 1));
+            assertThrows(IllegalStateException.class, () -> grid.restoreConstruction(new Road(SIX_LANES), 0, 1));
+            assertEquals(CLASSIC, game.getCellState(0, 0).roadKind());
+            assertTrue(game.getCellState(0, 1).empty());
+            assertEquals(budget, game.getBudget());
+        }
+    }
+
+    @Test
+    void existingRoadsGainTrafficOnAutomaticExpansion()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new Residential(), 0, 0);
+        for (int i = 1; i < 395; i++) grid.restoreConstruction(new Road(), i / 20, i % 20);
+        assertEquals(0, grid.trafficAt(0, 1));
+        grid.placeConstruction(new Road(), 19, 15);
+        assertTrue(grid.trafficEnabled());
+        assertEquals(15, grid.trafficAt(0, 1));
+        assertEquals(15, grid.trafficAt(1, 0));
+    }
+
+    @Test
+    void upgradeChargesOnlyDifferenceAndKeepsConnections()
+    {
+        Grid grid = new Grid(30, 30);
+        Controller game = new Controller(grid, new StandardPolicy(), 300, 0, 0);
+        game.placeRoad(CLASSIC, 2, 2);
+        game.placeRoad(FOUR_LANES, 2, 3);
+        assertEquals(100, game.getBudget());
+        Road original = (Road) grid.getCell(2, 2).getConstruction();
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(SIX_LANES, 2, 2));
+        assertEquals(CLASSIC, original.kind());
+        assertEquals(100, game.getBudget());
+        game.placeRoad(FOUR_LANES, 2, 2);
+        assertSame(original, grid.getCell(2, 2).getConstruction());
+        assertTrue(original.isRoadConnected());
+        assertEquals(0, game.getBudget());
+        assertEquals(8, game.getMaintenance());
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(CLASSIC, 2, 2));
+        assertEquals(0, game.getBudget());
+    }
+
+    @Test
+    void tripsCrossEachSegmentAndStopAtBrokenRoad()
+    {
+        Grid grid = new Grid(30, 30);
+        for (int col = 1; col <= 5; col++) grid.restoreConstruction(new Road(), 1, col);
+        grid.restoreConstruction(new Residential(), 0, 1);
+        grid.restoreConstruction(new Industrial(), 0, 5);
+        for (int col = 1; col <= 5; col++) assertEquals(80, grid.trafficAt(1, col));
+        grid.restoreConstruction(new Residential(), 2, 1);
+        assertEquals(110, grid.trafficAt(1, 3));
+        grid.updateOfOneTick();
+        assertEquals(110, grid.trafficAt(1, 3));
+        grid.destroyRoad(1, 3);
+        assertEquals(0, grid.trafficAt(1, 2));
+        assertEquals(60, grid.trafficAt(1, 1));
+        assertEquals(50, grid.trafficAt(1, 5));
+    }
+
+    @Test
+    void equalLengthRoutesPreferHigherCapacityAfterUpgrade()
+    {
+        Grid grid = new Grid(30, 30);
+        for (int i = 0; i < 4; i++) grid.restoreConstruction(new Road(), 1 + i / 2, 1 + i % 2);
+        grid.restoreConstruction(new Residential(), 0, 1);
+        grid.restoreConstruction(new Industrial(), 3, 2);
+        assertEquals(40, grid.trafficAt(1, 2));
+        Controller game = new Controller(grid, new StandardPolicy());
+        game.placeRoad(MOTORWAY, 1, 2);
+        assertEquals(75, grid.trafficAt(1, 2));
+        assertEquals(5, grid.trafficAt(2, 1));
+        assertEquals(80, grid.trafficAt(2, 2));
+    }
+
+    @Test
+    void stadiumGeneratesOneDemandOnlyAfterOpening()
+    {
+        Grid grid = new Grid(30, 30);
+        Stadium stadium = new Stadium();
+        grid.restoreConstruction(stadium, 4, 4);
+        for (int col = 3; col <= 5; col++) grid.restoreConstruction(new Road(), 2, col);
+        stadium.restoreWork(Stadium.BUILD_TICKS - 1);
+        assertEquals(0, grid.trafficAt(2, 4));
+        grid.updateOfOneTick();
+        for (int col = 3; col <= 5; col++) assertEquals(40, grid.trafficAt(2, col));
+    }
+
+    @Test
+    void roadKindsSurviveSaveAndLegacyRoadsDefaultToClassic(@TempDir Path temp) throws IOException
+    {
+        Grid grid = new Grid(30, 30);
+        for (Road.Kind kind : Road.Kind.values()) grid.restoreConstruction(new Road(kind), 0, kind.ordinal());
+        grid.restoreConstruction(new Park(), 1, 0);
+        ProgressManager saves = new ProgressManager();
+        Path file = temp.resolve("roads.json");
+        saves.saveGame(new Controller(grid, new StandardPolicy()), file.toString());
+        Controller loaded = saves.loadGame(file.toString());
+        for (Road.Kind kind : Road.Kind.values()) assertEquals(kind, loaded.getCellState(0, kind.ordinal()).roadKind());
+        assertEquals(5, loaded.getCellState(0, 0).traffic());
+        String oldSave = Files.readString(file).replaceAll(",\\s*\"roadKind\"\\s*:\\s*\"[A-Z_]+\"", "");
+        assertFalse(oldSave.contains("roadKind"));
+        Files.writeString(file, oldSave);
+        assertEquals(CLASSIC, saves.loadGame(file.toString()).getCellState(0, 4).roadKind());
+    }
+}

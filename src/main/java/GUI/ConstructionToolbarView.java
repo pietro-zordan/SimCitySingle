@@ -65,9 +65,13 @@ public final class ConstructionToolbarView
     private final Button servicesButton = new Button("Services");
 
     private VBox nuclearPlantBox;
+    private RoadTools roadTools;
+    private final Consumer<model.Road.Kind> selectRoad;
+    private final Consumer<Boolean> overlay;
 
     // Inizializza la barra delle costruzioni e collega le selezioni al gestore fornito.
-    public ConstructionToolbarView(Controller controller, Consumer<ConstructionType> selectionHandler)
+    public ConstructionToolbarView(Controller controller, Consumer<ConstructionType> selectionHandler,
+            Consumer<model.Road.Kind> selectRoad, Consumer<Boolean> overlay)
     {
         if (controller == null || selectionHandler == null)
         {
@@ -76,6 +80,8 @@ public final class ConstructionToolbarView
 
         this.controller = controller;
         this.selectionHandler = selectionHandler;
+        this.selectRoad = selectRoad;
+        this.overlay = overlay;
 
         categoryButtons = new HBox(10, zonesButton, infrastructureButton, servicesButton);
 
@@ -93,6 +99,7 @@ public final class ConstructionToolbarView
         configureCategoryButtons();
 
         refreshCosts();
+        refreshRoadTools();
         showCategory(ZONES, zonesButton);
     }
 
@@ -165,6 +172,7 @@ public final class ConstructionToolbarView
         zonesButton.setStyle("");
         infrastructureButton.setStyle("");
         servicesButton.setStyle("");
+        if (roadTools != null) roadTools.roads.setStyle("");
 
         selectedCategoryButton.setStyle("-fx-font-weight: bold; -fx-background-color: -city-accent; -fx-text-fill: #10233b;");
     }
@@ -308,9 +316,23 @@ public final class ConstructionToolbarView
         };
     }
 
+    private void refreshRoadTools()
+    {
+        if (roadTools != null || !controller.trafficEnabled()) return;
+        roadTools = new RoadTools(selectRoad, overlay, this::getButtonText);
+        roadTools.roads.setOnAction(event -> {
+            showCategory(List.of(), roadTools.roads);
+            constructionButtons.getChildren().setAll(roadTools.options);
+        });
+        categoryButtons.getChildren().addAll(roadTools.roads, roadTools.traffic);
+        buttons.get(ConstructionType.ROAD).setTooltip(new javafx.scene.control.Tooltip(
+                "Strada classica · Per gli ampliamenti apri Strade"));
+    }
+
     // Aggiorna la disponibilità dei pulsanti in base agli sblocchi del gioco.
     public void refreshAvailability()
     {
+        refreshRoadTools();
         boolean nuclearPlantVisible = controller.shouldShowNuclearPlant();
 
         nuclearPlantBox.setVisible(nuclearPlantVisible);

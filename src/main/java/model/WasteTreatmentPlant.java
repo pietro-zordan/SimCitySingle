@@ -5,7 +5,7 @@ public class WasteTreatmentPlant extends Construction{
     // Crea un impianto di trattamento rifiuti con i relativi parametri.
     public WasteTreatmentPlant()
     {
-        super(0,-400, -1600);
+        super(0, 400, -1600);
     }
 
     // Identifica la costruzione come impianto di trattamento rifiuti.
@@ -14,10 +14,14 @@ public class WasteTreatmentPlant extends Construction{
         return ConstructionType.WASTE_TREATMENT_PLANT;
     }
 
-    // Restituisce la riduzione dell'inquinamento dovuta all'impianto.
+    // Riduce l'inquinamento soltanto quando l'impianto è alimentato.
     @Override
     public int getPollutionImpact() {
-        return -1200;
+        if (isPowered())
+        {
+            return -1200;
+        }
+        return 0;
     }
 
     // Restituisce il costo di manutenzione dell'impianto.

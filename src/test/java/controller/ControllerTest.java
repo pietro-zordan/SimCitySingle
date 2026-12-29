@@ -27,6 +27,35 @@ class ControllerTest {
         }
     }
 
+    @Test
+    void newGameHasNoDemoMailEvenAfterTheSecondTick()
+    {
+        Controller game = new Controller();
+        assertFalse(game.getMailbox().hasMessages());
+        game.updateOfOneTick();
+        game.updateOfOneTick();
+        assertFalse(game.getMailbox().hasMessages());
+    }
+
+    @Test
+    void loadingOldSavesDropsOnlyTheFourDemoLetters()
+    {
+        Controller game = new Controller();
+        for (int i = 1; i <= 4; i++)
+            game.getMailbox().addMessage(new MailMessage("test_message_" + i, "Test", "Test", "Test", 0));
+        var warning = new MailMessage("lodge_ufo_warning", "Lodge", "Warning", "Power", 508);
+        warning.markRead();
+        game.getMailbox().addMessage(warning);
+        game.getMailbox().addMessage(new MailMessage("casino_match_0", "Casino", "Match", "Odds", 900));
+
+        Mailbox mail = game.createProgress().restoreController().getMailbox();
+        assertEquals(2, mail.getMessageCount());
+        assertEquals(1, mail.getUnreadCount());
+        assertEquals("lodge_ufo_warning", mail.getMessages().get(0).getId());
+        assertTrue(mail.getMessages().get(0).isRead());
+        assertEquals("casino_match_0", mail.getMessages().get(1).getId());
+    }
+
     // Verifica che il controller registri e notifichi un nuovo osservatore.
     @Test
     void addObserver() {

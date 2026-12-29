@@ -395,8 +395,8 @@ class GridTest {
         assertEquals(891, expandedGrid.getOccupiedCellCount());
         assertSame(originalRoad, expandedGrid.getCell(0, 0).getConstruction());
         assertTrue(expandedGrid.trafficEnabled());
-        expandedGrid.placeConstruction(new Road(), 39, 39);
-        assertEquals(0, expandedGrid.trafficAt(39, 39));
+        expandedGrid.placeConstruction(new Road(), 28, 30);
+        assertEquals(0, expandedGrid.trafficAt(28, 30));
 
         // Anche una mappa completamente piena non deve superare il limite.
         for (int row = 0; row < 40; row++)

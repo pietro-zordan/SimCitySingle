@@ -15,6 +15,7 @@ public class City
     private int economy;
     private int budget;
     private int happiness;
+    private NeighborhoodHappiness neighborhood = NeighborhoodHappiness.NONE;
     private int unemployed;
     private int maintenance;
     private int temporaryHappinessPenalty;
@@ -92,7 +93,8 @@ public class City
         maintenance += administrativeCost(population);
         pollution = currentPolicy.modifyPollution(pollution);
         economy = currentPolicy.modifyEconomy(economy);
-        happiness -= temporaryHappinessPenalty;
+        neighborhood = population > 0 ? NeighborhoodHappiness.calculate(grid) : NeighborhoodHappiness.NONE;
+        happiness += neighborhood.total() - temporaryHappinessPenalty;
 
         unemployed = Math.max(0, population - totalEmployeeSlots);
     }
@@ -176,6 +178,11 @@ public class City
     public int getGlobalHappiness()
     {
         return happiness;
+    }
+
+    public NeighborhoodHappiness getNeighborhoodHappiness()
+    {
+        return neighborhood;
     }
 
     // Applica una penalità temporanea alla felicità che sopravvive ai ricalcoli delle statistiche.

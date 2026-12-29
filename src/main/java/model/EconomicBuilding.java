@@ -86,6 +86,11 @@ public abstract class EconomicBuilding extends Construction
         economicBoost = boost;
     }
 
+    boolean hasEconomicBoost()
+    {
+        return economicBoost > 0;
+    }
+
     // Rimuove il bonus economico temporaneo precedentemente applicato.
     @Override
     public void removeEconomicBoost()

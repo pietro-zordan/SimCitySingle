@@ -631,6 +631,12 @@ public final class Controller
     public int getAdministrativeCost() { return city.getAdministrativeCost(); }
     public int getMaintenance() { return city.getMaintenance(); }
 
+    // Stima il saldo ordinario dopo l'aggiunta di un impianto di smaltimento.
+    public long getProjectedWasteTreatmentBalance()
+    {
+        return (long) getEconomy() - getMaintenance() - new WasteTreatmentPlant().getMaintenanceCost();
+    }
+
     // Restituisce la felicità totale della città.
     public int getHappiness()
     {

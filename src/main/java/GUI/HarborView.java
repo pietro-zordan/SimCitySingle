@@ -63,6 +63,8 @@ final class HarborView extends Pane
     private int visit;
     private double nextArrival;
     private CargoView market;
+    private Pier reserved;
+    private boolean sternClear;
 
     HarborView()
     {
@@ -72,47 +74,62 @@ final class HarborView extends Pane
 
     void connect(CargoView market) { this.market = market; }
 
-    StreetTraffic.Cell cruisePier()
+    private Pier cruiseTarget()
     {
         for (Pier pier : piers.values())
-            if (pier.isVisible() && pier.dock != null) return new StreetTraffic.Cell(pier.row, pier.col);
+            if (pier.isVisible() && pier.dock != null) return pier;
         return null;
     }
 
-    // La crociera e la navetta usano lo stesso molo anche quando cambia il numero di porti.
-    Berth cruiseDock(StreetTraffic.Cell cell)
+    // Al massimo due mercantili davanti alla crociera. Il primo può essere appena
+    // partito per il porto e il secondo deve ancora avanzare fino alla banchina.
+    double cruiseDelay()
     {
-        if (cell == null) return null;
-        Pier pier = piers.get(cell.row() * (int) Math.round(width / step) + cell.column());
-        return pier != null && pier.isVisible() ? pier.dock : null;
+        Pier target = cruiseTarget();
+        if (target == null) return 0;
+        if (!target.loaded && market != null) return 32;
+        if (target.count == 0) return 0;
+        return target.waiting == null ? 20 : 32;
     }
 
-    // Gli scafi viaggiano nella stessa direzione lungo una costa. La crociera
-    // comincia a scostarsi prima di raggiungere la poppa della nave più vicina.
-    double cruiseLane(Berth port, double along, double scale, double lane)
+    // La prenotazione è solo grafica. Non aggiunge ordini né consuma arrivi commerciali.
+    StreetTraffic.Cell reserveCruise()
     {
-        double heading = Math.toRadians(port.heading());
-        double cos = Math.cos(heading), sin = Math.sin(heading);
-        double result = lane;
+        if (reserved != null) return null;
+        reserved = cruiseTarget();
+        sternClear = false;
+        return reserved == null ? null : new StreetTraffic.Cell(reserved.row, reserved.col);
+    }
+
+    // La prossima portacontainer può partire appena la poppa supera il molo.
+    void clearChannel() { sternClear = true; }
+
+    void releaseCruise() { reserved = null; }
+
+    Berth cruiseDock(StreetTraffic.Cell cell)
+    {
+        if (cell == null || reserved == null || !reserved.isVisible()) return null;
+        return cell.row() == reserved.row && cell.column() == reserved.col ? reserved.dock : null;
+    }
+
+    // Distanza in caselle tra il pontile e la prua della nave in attesa.
+    double queueGap()
+    {
+        if (!reserved.loaded && market != null) return 3.2;
+        if (reserved.count == 0) return 0;
+        return reserved.waiting != null && !reserved.parallel ? 3.2 : 1.35;
+    }
+
+    boolean berthFree(double time)
+    {
+        if (reserved == null || reserved.first != null || (!reserved.loaded && market != null)) return false;
+        // La vendita è già conclusa, ma la poppa può ancora essere davanti al pontile.
         for (Ship ship : ships)
         {
-            if (!ship.isVisible()) continue;
-            Berth dock = ship.pier.dock;
-            if (dock == null || dock.side != port.side) continue;
-            double dx = ship.getLayoutX() + ship.getWidth()/2 - port.x;
-            double dy = ship.getLayoutY() + ship.getHeight()/2 - port.y;
-            double gap = dx*cos + dy*sin - along;
-            // Ingombri comprensivi della rotazione della prua e del rollio.
-            double margin = Math.abs(gap) - 154*scale - 0.79*dock.unit;
-            double turn = 4*dock.unit;
-            // A fianco del pontile si rientra lentamente dopo aver superato la coda.
-            if (gap < 0 && dock.equals(port))
-                turn = Math.min(turn, Math.max(12*scale, 66*scale - 0.79*dock.unit));
-            double t = Math.max(0, Math.min(1, 1 - margin/turn));
-            double outer = dx*sin - dy*cos + 0.47*dock.unit + 55*scale;
-            result = Math.max(result, lane + (outer-lane)*t*t*(3-2*t));
+            if (ship.pier != reserved) continue;
+            if (ship.pose(seaWidth, seaHeight, time).along < reserved.dock.unit) return false;
         }
-        return result;
+        return true;
     }
 
     boolean hasPorts() { return !piers.isEmpty(); }
@@ -122,6 +139,7 @@ final class HarborView extends Pane
         this.width = width;
         this.height = height;
         this.step = step;
+        reserved = null;
         piers.clear();
         ships.clear();
         exposed.clear();
@@ -147,6 +165,7 @@ final class HarborView extends Pane
         {
             Pier removed = piers.remove(id);
             if (removed == null) return;
+            if (removed == reserved) reserved = null;
             getChildren().remove(removed);
             ships.removeIf(ship ->
             {
@@ -312,6 +331,7 @@ final class HarborView extends Pane
                 Integer id = piers.higherKey(cursor);
                 cursor = id == null ? piers.firstKey() : id;
                 Pier pier = piers.get(cursor);
+                if (pier == reserved && !sternClear) continue;
                 if ((market == null && !pier.isVisible()) || pier.count != pass) continue;
                 if (pass == 1 && (pier.first == null || pier.first.order == null)) continue;
                 Order order = market == null ? null : market.approach(pier.row, pier.col);

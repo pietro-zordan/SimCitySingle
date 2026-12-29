@@ -107,27 +107,27 @@ final class CruiseShuttle
         return false;
     }
 
-    void update(double now, Cell port, double cruiseStart)
+    void update(double now, Cell port, double docking)
     {
-        if (port == null || now >= cruiseStart + CruiseShip.END)
+        if (port == null || Double.isNaN(docking) || now < docking || now >= docking + CruiseShip.AFTER_DOCKING)
         {
             if (active()) clear();
             return;
         }
-        if (voyage != cruiseStart)
+        if (voyage != docking)
         {
             clear();
-            voyage = cruiseStart;
-            retry = voyage + CruiseShip.ARRIVAL;
+            voyage = docking;
+            retry = voyage;
             dispatched = false;
         }
-        if (!dispatched && now >= retry && now < voyage + CruiseShip.DEPARTURE - BOARD)
+        if (!dispatched && now >= retry && now < voyage + CruiseShip.STAY - BOARD)
         {
             retry = now + 0.5;
             if (!plan(port)) return;
             dispatched = true;
             start = now;
-            double remaining = voyage + CruiseShip.END - now - BOARD - UNLOAD - 0.5;
+            double remaining = voyage + CruiseShip.AFTER_DOCKING - now - BOARD - UNLOAD - 0.5;
             travel = Math.min(remaining, 1 + (route.size() - 1) * 0.83);
             bus = new Vehicle(0, route.get(0), Kind.BUS);
         }
@@ -187,13 +187,13 @@ final class CruiseShuttle
 
     // Ponte retrattile fra il fianco della nave e la banchina. Gli assi locali
     // della nave seguono il molo su tutti e quattro i lati dell'isola.
-    void gangway(GraphicsContext g, double now, double dockX, double dockY)
+    void gangway(GraphicsContext g, double now, double dockY)
     {
         if (!active()) return;
         double age = now - start;
         if (age < 0 || age > BOARD) return;
         double extended = Math.min(1, Math.min(age, BOARD - age) / 0.4);
-        double x = Math.copySign(113, dockX), y = 31;
+        double x = -24, y = 35, dockX = 0;
         double endX = x + (dockX-x)*extended, endY = y + (dockY-y)*extended;
         g.save();
         g.translate(230,81);

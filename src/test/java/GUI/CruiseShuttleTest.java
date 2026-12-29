@@ -25,12 +25,12 @@ class CruiseShuttleTest
     @Test void onlyZoomAtTheDestinationAsTheShuttleArrives()
     {
         connect();
-        shuttle.update(14,port,0);
+        shuttle.update(14,port,14);
         assertFalse(shuttle.arrivingAt(16,8));
-        shuttle.update(26,port,0);
+        shuttle.update(26,port,14);
         assertTrue(shuttle.arrivingAt(16,8));
         assertFalse(shuttle.arrivingAt(16,9));
-        shuttle.update(31,port,0);
+        shuttle.update(31,port,14);
         assertFalse(shuttle.arrivingAt(16,8));
     }
 
@@ -50,20 +50,20 @@ class CruiseShuttleTest
     @Test void oneTripFromDockToCasinoWithReleaseBehindIt()
     {
         connect();
-        shuttle.update(13, port, 0);
+        shuttle.update(13, port, 14);
         assertFalse(shuttle.active());
-        shuttle.update(14, port, 0);
+        shuttle.update(14, port, 14);
         assertTrue(shuttle.active());
         assertEquals(4, traffic.deliveries.size());
         assertTrue(traffic.deliveries.contains(corner));
-        shuttle.update(26, port, 0);
+        shuttle.update(26, port, 14);
         assertTrue(shuttle.active());
         assertFalse(traffic.deliveries.contains(new Cell(18, 10)));
         assertTrue(traffic.deliveries.contains(new Cell(17, 8)));
-        shuttle.update(30, port, 0);
+        shuttle.update(30, port, 14);
         assertFalse(shuttle.active());
         assertTrue(traffic.deliveries.isEmpty());
-        shuttle.update(314, port, 300);
+        shuttle.update(314, port, 314);
         assertTrue(shuttle.active());
         shuttle.update(315, null, Double.NaN);
         assertFalse(shuttle.active());
@@ -74,18 +74,18 @@ class CruiseShuttleTest
     {
         connect();
         traffic.deliveries.add(corner);
-        shuttle.update(14, port, 0);
+        shuttle.update(14, port, 14);
         assertFalse(shuttle.active());
         traffic.deliveries.remove(corner);
-        shuttle.update(15, port, 0);
+        shuttle.update(15, port, 14);
         assertTrue(shuttle.active());
         new RebuildSite(traffic).clear();
         assertTrue(traffic.deliveries.contains(corner));
         casinos.update(entrance, false);
-        shuttle.update(16, port, 0);
+        shuttle.update(16, port, 14);
         assertTrue(traffic.deliveries.isEmpty());
         casinos.update(entrance, true);
-        shuttle.update(17, port, 0);
+        shuttle.update(17, port, 14);
         assertFalse(shuttle.active());
     }
 
@@ -93,13 +93,13 @@ class CruiseShuttleTest
     {
         connect();
         traffic.updateRoad(corner,false);
-        shuttle.update(14, port, 0);
+        shuttle.update(14, port, 14);
         assertFalse(shuttle.active());
         traffic.updateRoad(corner,true);
-        shuttle.update(15, port, 0);
+        shuttle.update(15, port, 14);
         assertTrue(shuttle.active());
         traffic.updateRoad(corner,false);
-        shuttle.update(16, port, 0);
+        shuttle.update(16, port, 14);
         assertFalse(shuttle.active());
         assertTrue(traffic.deliveries.isEmpty());
     }

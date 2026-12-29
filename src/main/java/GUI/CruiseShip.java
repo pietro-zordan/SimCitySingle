@@ -10,7 +10,8 @@ import javafx.scene.shape.StrokeLineCap;
 // Nave panoramica. Scafo e ponti vengono dipinti una volta, solo acqua e luci si aggiornano.
 final class CruiseShip extends javafx.scene.layout.Pane
 {
-    static final double ARRIVAL = 14, DEPARTURE = 26, END = 40;
+    static final double ARRIVAL = 14, STAY = 12, AFTER_DOCKING = STAY + 14;
+    static final double DEPARTURE = ARRIVAL + STAY, END = ARRIVAL + AFTER_DOCKING;
     private static final Color NAVY = Color.web("#0b2045");
     private static final Color GLASS = Color.web("#196994");
     private static final Color TEAK = Color.web("#e4aa71");
@@ -23,16 +24,17 @@ final class CruiseShip extends javafx.scene.layout.Pane
             new Stop(0,WHITE),new Stop(0.23,GOLD),new Stop(1,Color.TRANSPARENT));
     private final Canvas wash = new Canvas(460, 162);
     private final Canvas hull = new Canvas(460, 162);
-    // Il ponte dei passeggeri si allunga quando si lascia spazio a un mercantile.
-    private final Canvas lamps = new Canvas(460, 270);
+    private final Canvas lamps = new Canvas(460, 162);
     private double start = Double.NaN;
     private HarborView harbor;
     private HarborView.Berth port;
-    private double lastMove, previousLane;
+    private static final double FINAL_APPROACH = 8;
+    private double queueGap;
+    private double docking = Double.NaN;
     private StreetTraffic.Cell pier;
     private CruiseShuttle shuttle;
     StreetTraffic.Cell pier() { return pier; }
-    double start() { return start; }
+    double dockingTime() { return docking; }
     private double width, height, scale, lastPaint;
     private HarborView.Side side;
 
@@ -46,13 +48,14 @@ final class CruiseShip extends javafx.scene.layout.Pane
         paintHull(hull.getGraphicsContext2D());
     }
 
-    boolean southernDock() { return side == HarborView.Side.SOUTH; }
     boolean active() { return !Double.isNaN(start); }
     void cancel()
     {
         if (shuttle != null) shuttle.clear();
         shuttle = null;
+        if (harbor != null) harbor.releaseCruise();
         harbor = null;
+        docking = Double.NaN;
         start = Double.NaN;
         pier = null;
         setVisible(false);
@@ -61,32 +64,43 @@ final class CruiseShip extends javafx.scene.layout.Pane
     boolean launch(double now, HarborView harbor, CruiseShuttle shuttle)
     {
         if (active()) return false;
-        pier = harbor.cruisePier();
+        pier = harbor.reserveCruise();
         var dock = harbor.cruiseDock(pier);
         if (dock == null) return false;
         start = now;
         this.shuttle = shuttle;
         this.harbor = harbor;
-        lastMove = now;
-        previousLane = 0;
+        queueGap = harbor.queueGap();
+        docking = queueGap == 0 ? now + ARRIVAL : Double.NaN;
         side = dock.side();
         lastPaint = -1;
         return true;
     }
 
+    // L'attesa non consuma il tempo per lo sbarco né quello della navetta.
+    void advance(double now)
+    {
+        if (!active()) return;
+        if (Double.isNaN(docking) && now >= start + ARRIVAL && harbor.berthFree(now))
+            docking = now + FINAL_APPROACH;
+        if (now >= docking + AFTER_DOCKING) cancel();
+    }
+
     void update(double now, double w, double h, HarborView.Berth dock)
     {
         if (!active()) return;
-        if (now - start >= END || dock == null || dock.side() != side)
+        if (dock == null || dock.side() != side)
         {
             cancel();
             return;
         }
+        advance(now);
+        if (!active()) return;
         port = dock;
         width = w;
         height = h;
         // Sul lato sud la corsia passa fra la costa e i pulsanti di costruzione.
-        scale = Math.min(1.05, dock.unit() / (southernDock() ? 63 : 49));
+        scale = Math.min(1.05, dock.unit() / (side == HarborView.Side.SOUTH ? 66 : 49));
         setScaleX(scale);
         setScaleY(scale);
         setVisible(true);
@@ -105,35 +119,44 @@ final class CruiseShip extends javafx.scene.layout.Pane
     {
         if (!isVisible()) return;
         double age = now - start;
-        double d = distance(age);
-        double speed = Math.sqrt(Math.abs(d));
-        double angle = port.heading();
-        double before = port.before(width,height);
-        double after = port.after(width,height);
-        // Sosta accanto alle portacontainer, senza impegnare un posto o attraversare la griglia.
-        double stop = (after >= 380 * scale || after >= before ? 1 : -1) * 220 * scale;
-        double along = stop + d * (d < 0 ? before + stop + 160 * scale : after - stop + 160 * scale);
-        boolean south = southernDock();
-        double bend = south ? 0 : Math.min(1, Math.abs(d) * 5);
-        double lane = harbor.cruiseLane(port, along, scale, ((south ? 48 : 54) + 70*bend)*scale);
-        // Rientra gradualmente anche se una barca viene rimossa durante la manovra.
-        double elapsed = Math.max(0, now - lastMove);
-        lane = Math.max(lane, (previousLane - elapsed*80)*scale);
-        double turn = elapsed > 0 ? (previousLane - lane/scale)/elapsed : 0;
-        previousLane = lane/scale;
-        lastMove = now;
-        double offshore = lane + 1.4 * Math.sin(age * 1.7) * scale;
-        double a = Math.toRadians(angle);
+        double before = port.before(width,height) + 160*scale;
+        double after = port.after(width,height) + 160*scale;
+        double along, speed;
+        if (queueGap > 0 && (Double.isNaN(docking) || now < docking))
+        {
+            // Si ferma in fila, mantenendo la prua dietro all'ultima portacontainer.
+            double gap = 154*scale + queueGap*port.unit();
+            double braking = Math.max(0, 1 - age/ARRIVAL);
+            along = -gap - before*braking*braking;
+            speed = braking;
+            if (!Double.isNaN(docking))
+            {
+                double remaining = Math.min(1, (docking-now)/FINAL_APPROACH);
+                along = -gap*remaining*remaining*(3 - 2*remaining);
+                speed = remaining*(1-remaining);
+            }
+        }
+        else
+        {
+            double d = distance(now - docking + ARRIVAL);
+            along = d * (d < 0 ? before : after);
+            speed = Math.sqrt(Math.abs(d));
+            if (along > 154*scale + port.unit()) harbor.clearChannel();
+        }
+
+        // Una sola rotta parallela alla banchina, con il centro dello scafo al pontile.
+        double offshore = (42 + Math.sin(age * 1.7))*scale + 0.46*port.unit();
+        double a = Math.toRadians(port.heading());
         double x = port.x() + along * Math.cos(a) + offshore * Math.sin(a);
         double y = port.y() + along * Math.sin(a) - offshore * Math.cos(a);
-        setRotate(angle + Math.sin(age * 1.1) * 0.55 + Math.max(-3, Math.min(3, turn * 0.08)) * Math.min(1, speed*10));
+        setRotate(port.heading() + Math.sin(age * 1.1) * 0.25);
         relocate(x - 230, y - 81);
         if (now - lastPaint > 0.064)
         {
             lastPaint = now;
             animate(age, speed);
-            if (age >= ARRIVAL && age < DEPARTURE)
-                shuttle.gangway(lamps.getGraphicsContext2D(), now, -stop / scale, offshore / scale);
+            if (now >= docking && now < docking + STAY)
+                shuttle.gangway(lamps.getGraphicsContext2D(), now, offshore / scale);
         }
     }
 

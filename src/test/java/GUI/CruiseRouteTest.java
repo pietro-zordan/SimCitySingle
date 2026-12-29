@@ -14,74 +14,146 @@ import static org.mockito.Mockito.*;
 
 class CruiseRouteTest
 {
-    @Test
-    void passesTheQueueAndDepartingCargoOnEveryCoast()
-    {
-        for (var cell : new int[][]{{0, 7}, {11, 19}, {19, 10}, {5, 0}})
-        {
-            voyage(cell[0], cell[1], 0.7, false);
-            voyage(cell[0], cell[1], 1, true);
-        }
-    }
+    private final HarborView harbor = new HarborView();
+    private final CargoView market = mock(CargoView.class);
+    private final CruiseShip cruise = new CruiseShip();
+    private final StreetTraffic traffic = new StreetTraffic(new Random(5));
+    private final CruiseShuttle shuttle = new CruiseShuttle(traffic, new StreetTraffic.Cell(16, 8)::equals);
+    private final PortTrade.Order first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
+    private final PortTrade.Order second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
+    private BoundingBox island;
 
-    private void voyage(int row, int col, double zoom, boolean departures)
+    private void launch(int row, int col, double zoom, Port.Cargo cargo)
     {
-        var island = new BoundingBox(430, 90, 619*zoom, 619*zoom);
-        var harbor = new HarborView();
-        var market = mock(CargoView.class);
-        var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
-        var second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
+        island = new BoundingBox(430, 90, 619*zoom, 619*zoom);
         when(market.ready()).thenReturn(true);
-        when(market.cargoAt(row, col)).thenReturn(new Port.Cargo(first, second, true));
+        when(market.cargoAt(row, col)).thenReturn(cargo);
         harbor.connect(market);
         harbor.reset(619, 619, 31);
         harbor.updateCell(row, col, true);
         harbor.draw(1400, 900, island, island, 0, 0, 0);
-        when(market.ready()).thenReturn(departures);
-        var cruise = new CruiseShip();
-        var shuttle = new CruiseShuttle(new StreetTraffic(new Random(5)), cell -> false);
         assertTrue(cruise.launch(0, harbor, shuttle));
-        var dock = harbor.cruiseDock(cruise.pier());
-        boolean vertical = col == 0 || col == 19;
-        int encounters = 0;
-        for (int i = 0; i < 800; i++)
+        frame(0);
+    }
+
+    private void frame(double now)
+    {
+        harbor.draw(1400, 900, island, island, now, 0, 0);
+        cruise.update(now, 1400, 900, harbor.cruiseDock(cruise.pier()));
+        shuttle.update(now, cruise.pier(), cruise.dockingTime());
+    }
+
+    @Test void waitsForBothShipsWithoutOvertakingOrSwerving()
+    {
+        for (var cell : new int[][]{{0, 7}, {11, 19}, {19, 10}, {5, 0}})
         {
-            double time = i/20.0;
-            if (i%4 == 0)
+            for (double zoom : new double[]{0.7, 1})
             {
-                harbor.draw(1400, 900, island, island, time, 0, 0);
-                cruise.update(time, 1400, 900, harbor.cruiseDock(cruise.pier()));
-            }
-            else
-            {
-                harbor.moveShip(time);
-                cruise.move(time);
-            }
-            double x = cruise.getLayoutX()+230, y = cruise.getLayoutY()+81;
-            for (var node : harbor.getChildren())
-            {
-                if (!(node instanceof HarborView.Ship ship)) continue;
-                double dx = Math.abs(ship.center().getX() - x);
-                double dy = Math.abs(ship.center().getY() - y);
-                if ((vertical ? dy : dx) > 152*cruise.getScaleX() + 0.75*dock.unit()) continue;
-                encounters++;
-                assertTrue((vertical ? dx : dy) >= 50*cruise.getScaleX() + 0.36*dock.unit(),
-                        dock.side() + " at " + time);
-            }
-            if (!departures && time == 16)
-            {
-                assertTrue(Math.abs(vertical ? x-dock.x() : y-dock.y()) < 1.2*dock.unit());
-                if (vertical || row == 19)
+                launch(cell[0], cell[1], zoom, new Port.Cargo(first, second, true));
+                var dock = harbor.cruiseDock(cruise.pier());
+                double a = Math.toRadians(dock.heading());
+                double last = Double.NEGATIVE_INFINITY;
+                for (int i = 0; i <= 800; i++)
                 {
-                    var small = new BoatTraffic.Trip(BoatTraffic.Type.YACHT, 0, 42, vertical, col == 0, 1);
-                    var boat = new BoatTraffic.Pose(x, y, dock.unit()/64, 0);
-                    var free = cruise.pass(small, boat);
-                    assertTrue(Math.hypot(free.x()-x, free.y()-y) > dock.unit());
+                    double time = i/20.0;
+                    if (i%4 == 0) frame(time);
+                    else
+                    {
+                        harbor.moveShip(time);
+                        cruise.move(time);
+                    }
+                    double x = cruise.getLayoutX()+230, y = cruise.getLayoutY()+81;
+                    double dx = x-dock.x(), dy = y-dock.y();
+                    double along = dx*Math.cos(a) + dy*Math.sin(a);
+                    double offshore = dx*Math.sin(a) - dy*Math.cos(a);
+                    assertTrue(along >= last - 1e-6);
+                    if (time > 14 && time < 19) assertEquals(last, along, 1e-6);
+                    last = along;
+                    assertEquals(42*cruise.getScaleX() + 0.46*dock.unit(), offshore, 1.1);
+                    for (var node : harbor.getChildren())
+                    {
+                        if (!(node instanceof HarborView.Ship ship)) continue;
+                        var shipCenter = ship.center();
+                        double ahead = (shipCenter.getX()-x)*Math.cos(a) + (shipCenter.getY()-y)*Math.sin(a);
+                        assertTrue(ahead > 152*cruise.getScaleX() + 0.75*dock.unit(), dock.side()+" at "+time);
+                    }
                 }
+                assertTrue(cruise.dockingTime() > 19);
+                assertEquals(0, last, 1e-6);
+                frame(cruise.dockingTime() + 27);
+                assertFalse(cruise.active());
             }
         }
-        assertTrue(encounters > 0);
-        cruise.update(CruiseShip.END, 1400, 900, dock);
+    }
+
+    @Test void touristsWaitEvenWhenTheQueueLastsLongerThanTheOriginalCruise()
+    {
+        traffic.reset(31, 20, 20);
+        for (int col = 8; col <= 10; col++) traffic.updateRoad(new StreetTraffic.Cell(18, col), true);
+        traffic.updateRoad(new StreetTraffic.Cell(17, 8), true);
+        launch(19, 10, 1, new Port.Cargo(first, null, true));
+        when(market.ready()).thenReturn(false);
+        frame(1);
+        frame(45);
+        assertTrue(cruise.active());
+        assertFalse(shuttle.active());
+        assertTrue(traffic.deliveries.isEmpty());
+        when(market.ready()).thenReturn(true);
+        for (int second = 46; second < 65 && Double.isNaN(cruise.dockingTime()); second++) frame(second);
+        double docking = cruise.dockingTime();
+        assertTrue(docking > 53);
+        frame(docking-0.1);
+        assertFalse(shuttle.active());
+        frame(docking);
+        assertTrue(shuttle.active());
+        frame(docking+26);
         assertFalse(cruise.active());
+        assertTrue(traffic.deliveries.isEmpty());
+        verify(market).depart(19, 10, first);
+    }
+
+    @Test void reservationOnlyAffectsChosenPierAndIsReleasedOnCancellation()
+    {
+        launch(0, 7, 1, new Port.Cargo(null, null, false));
+        harbor.updateCell(19, 10, true);
+        clearInvocations(market);
+        frame(14);
+        assertEquals(14, cruise.dockingTime());
+        verify(market, never()).approach(0,7);
+        verify(market).approach(19,10);
+        cruise.cancel();
+        frame(15);
+        verify(market).approach(0,7);
+    }
+
+    @Test void followsAnIncomingShipAndReopensThePierOnceClear()
+    {
+        when(market.approach(19, 10)).thenReturn(first, second);
+        launch(19, 10, 1, new Port.Cargo(null, null, false));
+        for (int i = 1; i <= 180; i++)
+        {
+            frame(i/10.0);
+            var cargo = harbor.getChildren().stream().filter(HarborView.Ship.class::isInstance)
+                    .map(HarborView.Ship.class::cast).findFirst().orElseThrow();
+            double ahead = cruise.getLayoutX()+230 - cargo.center().getX();
+            assertTrue(ahead > 152*cruise.getScaleX() + 0.75*30);
+        }
+        assertTrue(Double.isNaN(cruise.dockingTime()));
+        for (int i = 19; i <= 35; i++) frame(i);
+        verify(market).approach(19,10);
+        frame(cruise.dockingTime()+20);
+        frame(cruise.dockingTime()+21);
+        assertTrue(cruise.active());
+        verify(market, times(2)).approach(19,10);
+    }
+
+    @Test void removingAndRebuildingThePierDoesNotReviveTheOldQueue()
+    {
+        launch(19, 10, 1, new Port.Cargo(first, second, true));
+        harbor.updateCell(19, 10, false);
+        harbor.updateCell(19, 10, true);
+        frame(16);
+        assertFalse(cruise.active());
+        assertTrue(cruise.launch(17, harbor, shuttle));
     }
 }

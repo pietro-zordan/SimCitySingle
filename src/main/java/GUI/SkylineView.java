@@ -117,6 +117,7 @@ final class SkylineView extends Pane
         if (viewport == null || w <= 0 || h <= 0)
         {
             harbor.advanceTrade(seconds);
+            cruise.advance(seconds);
             return;
         }
         Bounds grid = viewport.fullIsland(this);
@@ -124,6 +125,7 @@ final class SkylineView extends Pane
         if (coast.getWidth() <= 0 || coast.getHeight() <= 0)
         {
             harbor.advanceTrade(seconds);
+            cruise.advance(seconds);
             return;
         }
         double clear = Math.min(1, light.sun() / 0.82 + light.moon());

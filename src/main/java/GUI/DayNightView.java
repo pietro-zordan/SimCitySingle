@@ -134,7 +134,7 @@ final class DayNightView
                     if (cityLife.vip.active()) cityLife.vip.finish();
                     if (skyline.cruise.active()) skyline.cruise.cancel();
                 }
-                cityLife.shuttle.update(seconds, skyline.cruise.pier(), skyline.cruise.start());
+                cityLife.shuttle.update(seconds, skyline.cruise.pier(), skyline.cruise.dockingTime());
                 cityLife.match.advance(matchTime, calendar.game(), trafficVisible, soundManager);
                 skyline.matchDisplay.update(calendar, cityLife.match, trafficVisible && !atSea, soundManager);
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
@@ -381,6 +381,7 @@ final class DayNightView
         else
         {
             skyline.harbor.advanceTrade(seconds);
+            skyline.cruise.advance(seconds);
         }
     }
 

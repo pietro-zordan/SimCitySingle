@@ -780,7 +780,6 @@ public final class GameView implements GameObserver
         DayNightView dayNight = gridView.getDayNight();
         SkylineView background = dayNight.attach(rootWithToast, ufoEncounterView.getView());
         background.follow(mapViewport);
-        clearCruiseChannel(bottomPanel, dayNight.cruise());
         dayNight.effects().follow(mapViewport);
         dayNight.effects().onStrike((point, ignite) ->
         {
@@ -898,49 +897,6 @@ public final class GameView implements GameObserver
                 || event == EventType.TSUNAMI || event == EventType.FIRE || controller.hasPendingExplosions();
     }
 
-    // A sud la nave in sorpasso passa dietro l'intestazione della barra.
-    // Ripiega solo la fascia del suggerimento, senza ricalcolare lo spazio della griglia.
-    private void clearCruiseChannel(VBox panel, CruiseShip cruise)
-    {
-        var clip = new javafx.scene.shape.Rectangle();
-        clip.widthProperty().bind(panel.widthProperty());
-        clip.heightProperty().bind(panel.heightProperty());
-        clip.setArcWidth(28);
-        clip.setArcHeight(28);
-        var label = gridView.getInfoLabel();
-        var fold = new javafx.animation.Transition()
-        {
-            { setCycleDuration(Duration.millis(380)); }
-
-            @Override
-            protected void interpolate(double progress)
-            {
-                clip.setY((constructionToolbarView.getView().getLayoutY() - 3) * progress);
-                label.setOpacity(1 - progress);
-                panel.setTranslateY(8 * progress);
-            }
-        };
-        fold.setOnFinished(e -> {
-            if (fold.getRate() < 0) panel.setClip(null);
-        });
-        Runnable restore = () -> {
-            if (panel.getClip() != clip) return;
-            fold.setRate(-1);
-            fold.play();
-        };
-        cruise.visibleProperty().addListener((p, old, visible) -> {
-            if (visible && cruise.southernDock())
-            {
-                panel.setClip(clip);
-                fold.setRate(1);
-                fold.play();
-            }
-            else restore.run();
-        });
-        // Un messaggio di costruzione o demolizione ha sempre la precedenza.
-        label.textProperty().addListener((p, old, text) -> restore.run());
-    }
-
     private void onClock()
     {
         if (closed || tickInProgress || controller.isGameOver()) return;
@@ -980,7 +936,8 @@ public final class GameView implements GameObserver
                 showToast("Serve un percorso libero di almeno sette caselle stradali.");
             return;
         }
-        double duration = event == CasinoEvents.Event.CRUISE ? CruiseShip.END : VipNight.DURATION;
+        double duration = event == CasinoEvents.Event.CRUISE
+                ? CruiseShip.END + day.harbor().cruiseDelay() : VipNight.DURATION;
         if (!eventSlotFree(day, duration))
         {
             if (manual) showToast("Evento già in corso o calcio d’inizio imminente.");

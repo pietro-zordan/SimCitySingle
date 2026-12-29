@@ -6,6 +6,8 @@ import util.DayCycle;
 public final class MatchCalendar
 {
     static final double EVENING = (DayCycle.SUNSET - DayCycle.DAWN) * DayCycle.SECONDS + 8;
+    // La prima luce precede di 30 secondi l'alba usata come origine dell'orologio.
+    static final double BET_WINDOW = EVENING + (DayCycle.DAWN - DayCycle.DAWN_START) * DayCycle.SECONDS;
     static final double WEEK = 7 * DayCycle.SECONDS;
     public static final double DURATION = 48;
     private double seconds;
@@ -50,7 +52,7 @@ public final class MatchCalendar
     {
         if (firstKickoff == 0) return -1;
         int round = seconds < firstKickoff ? 0 : (int) ((seconds - firstKickoff) / WEEK) + 1;
-        return (long) (seconds / DayCycle.SECONDS) == (long) (kickoff(round) / DayCycle.SECONDS) ? round : -1;
+        return seconds >= kickoff(round) - BET_WINDOW ? round : -1;
     }
 
     public void bet(City city, int round, FootballMatch.Market market, int pick, int stake)

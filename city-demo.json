@@ -1,6 +1,6 @@
 {
   "currentTick": 900,
-  "gameSeconds": 110.0,
+  "gameSeconds": 20.0,
   "firstKickoff": 170.0,
   "lastPolicyChangeTick": 500,
   "policyType": "STANDARD",

@@ -24,6 +24,26 @@ class FootballBetTest
         return c;
     }
 
+    @Test void invitationAtFirstLightStaysOpenUntilKickoffEvenAfterReload()
+    {
+        var c = city();
+        double kickoff = c.matchCalendar().kickoff(1);
+        c.matchCalendar().update(kickoff-200.01,true);
+        assertFalse(c.updateFootball());
+        c.matchCalendar().update(kickoff-200,true);
+        assertTrue(c.updateFootball());
+        assertEquals(1,c.matchCalendar().openRound());
+        c = c.createProgress().restoreController();
+        c.matchCalendar().update(kickoff-0.1,true);
+        assertFalse(c.updateFootball());
+        c.placeBet(1,Market.RESULT,1,100);
+        c.matchCalendar().update(kickoff,true);
+        assertEquals(-1,c.matchCalendar().openRound());
+        var calendar = c.matchCalendar();
+        assertThrows(IllegalStateException.class, () -> calendar.bet(
+                new City(new Grid(), new StandardPolicy()),1,Market.RESULT,0,100));
+    }
+
     @Test void allOddsMatchTheDistribution()
     {
         for (int r = 0; r < 3; r++)

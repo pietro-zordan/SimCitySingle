@@ -18,6 +18,8 @@ final class BetSlip extends VBox
     private final String id;
     private final int round;
     private final Label message = text("", "#ffe39b");
+    private final Label countdown = text("", "#82f4db");
+    private int lastSecond = -1;
     private final HBox choices = new HBox(5);
     private final TextField stake = new TextField();
     private final Button confirm = new Button("Punta");
@@ -47,7 +49,7 @@ final class BetSlip extends VBox
         {
             if (selected.intValue() >= 0) select(Market.values()[selected.intValue()]);
         });
-        header.getChildren().add(type);
+        header.getChildren().addAll(type, countdown);
         stake.setPromptText("Importo in €");
         stake.setPrefColumnCount(9);
         stake.setTextFormatter(new TextFormatter<>(c -> c.getControlNewText().matches("[0-9]{0,10}") ? c : null));
@@ -136,7 +138,16 @@ final class BetSlip extends VBox
         else if (round < 0 || calendar.openRound() != round || !id.equals(FootballBet.invitation(round)))
             message.setText("Scommesse chiuse per questa partita.");
         else if (calendar.refunded(round)) message.setText("Puntata già rimborsata per questa partita.");
-        else return;
+        else
+        {
+            int remaining = (int) Math.ceil(calendar.kickoff(round) - calendar.seconds());
+            if (remaining != lastSecond)
+            {
+                lastSecond = remaining;
+                countdown.setText(String.format(Locale.ROOT, "Chiude tra %d:%02d", remaining/60, remaining%60));
+            }
+            return;
+        }
         closed = true;
         getChildren().setAll(message);
     }

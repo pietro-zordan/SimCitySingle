@@ -7,6 +7,7 @@ package GUI;
 import Events.EventType;
 import audio.SoundManager;
 import controller.Controller;
+import javafx.animation.AnimationTimer;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.Transition;
@@ -112,7 +113,7 @@ public final class EventAnimationView
     private int tsunamiAdvancementLength;
     private int missileTargetRow = -1;
     private int missileTargetColumn = -1;
-    private Transition tsunamiTransition;
+    private AnimationTimer tsunamiTimer;
     private Timeline hackerCodeTimeline;
     private Transition blastTransition;
     private Timeline missileShieldTimeline;
@@ -701,18 +702,14 @@ public final class EventAnimationView
         wave.begin(tsunamiDirection, tsunamiAdvancementLength, gridView.getGridVisualWidth(),
                 gridView.getGridVisualHeight(), day.getLighting().lights());
         gridView.prepareStadiumFlood(tsunamiDirection, tsunamiAdvancementLength);
-        tsunamiTransition = new Transition()
+        tsunamiTimer = new AnimationTimer()
         {
-            {
-                setCycleDuration(Duration.millis(wave.durationMillis()));
-                setInterpolator(Interpolator.LINEAR);
-            }
-
             @Override
-            protected void interpolate(double fraction)
+            public void handle(long now)
             {
                 try
                 {
+                    double fraction = wave.frameFraction(now);
                     double phase = wave.draw(fraction, day);
                     if (gridView.drawStadiumFlood(phase))
                     {
@@ -729,6 +726,11 @@ public final class EventAnimationView
                             day.harbor().wave(tsunamiDirection, wave.line(tsunamiCurrentStep), day.seconds());
                         startWaitingExplosionIfReady();
                     }
+                    if (fraction >= 1)
+                    {
+                        stop();
+                        clearTsunamiAnimation();
+                    }
                 }
                 catch (RuntimeException error)
                 {
@@ -736,11 +738,7 @@ public final class EventAnimationView
                 }
             }
         };
-        tsunamiTransition.setOnFinished(new AnimationHandler()
-        {
-            @Override protected void run() { clearTsunamiAnimation(); }
-        });
-        tsunamiTransition.play();
+        tsunamiTimer.start();
     }
 
     // Rimuove gli effetti dello tsunami e ripristina lo stato dell'animazione.
@@ -750,7 +748,7 @@ public final class EventAnimationView
         var day = gridView.getDayNight();
         if (!controller.reconstructionLots().isEmpty())
             day.getCityLife().site.afterWave(day.seconds(), day.wave().horizontal());
-        tsunamiTransition = null;
+        tsunamiTimer = null;
         tsunamiAnimationRunning = false;
         tsunamiCurrentStep = -1;
         tsunamiDirection = null;
@@ -1573,10 +1571,10 @@ public final class EventAnimationView
         gridView.clearEarthquake();
         earthquakeAnimationRunning = false;
         earthquakeAnimationStarted = false;
-        if (tsunamiTransition != null)
+        if (tsunamiTimer != null)
         {
-            tsunamiTransition.stop();
-            tsunamiTransition = null;
+            tsunamiTimer.stop();
+            tsunamiTimer = null;
         }
 
         if (missileTransition != null)

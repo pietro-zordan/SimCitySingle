@@ -26,6 +26,36 @@ class TsunamiWaveTest
     }
 
     @Test
+    void aLatePulseDoesNotSkipTheWaveOrFreezeTheFollowingFrames()
+    {
+        var wave = new TsunamiWave();
+        wave.begin("DOWN", 4, 619, 619, 0);
+        long now = 0;
+        assertEquals(0, wave.frameFraction(now));
+        double elapsed = 0;
+        for (int i = 0; i < 250; i++)
+        {
+            now += (i == 35 || i == 155) ? 370_000_000L : 16_000_000L;
+            double next = wave.frameFraction(now) * wave.durationMillis();
+            assertTrue(next >= elapsed && next - elapsed <= 42.001);
+            assertTrue(Math.abs(wave.front(next / 500) - wave.front(elapsed / 500)) < 0.37);
+            elapsed = next;
+        }
+        assertEquals(wave.durationMillis(), elapsed);
+        wave.begin("LEFT", 4, 619, 619, 0);
+        assertEquals(0, wave.frameFraction(now));
+    }
+
+    @Test
+    void consistentlySlowFramesDoNotDoubleTheDuration()
+    {
+        var wave = new TsunamiWave();
+        wave.begin("RIGHT", 4, 619, 619, 0);
+        for (long ms = 0; ms <= 3680; ms += 80) wave.frameFraction(ms * 1_000_000);
+        assertEquals(1, wave.frameFraction(3_760_000_000L));
+    }
+
+    @Test
     void sameCrestRotatesOntoEachCoastAndCanBeStopped()
     {
         var wave = new TsunamiWave();

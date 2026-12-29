@@ -10,6 +10,7 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Paint;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.StrokeLineCap;
@@ -21,8 +22,8 @@ final class TsunamiWave
 {
     private static final double STEP = GridView.CELL_SIZE + 1;
     private static final double OFFSHORE = 140;
-    private static final double MARGIN = 40;
-    private static final double RETURN = 1.65;
+    private static final double MARGIN = 70;
+    private static final double RETURN = 2.05;
     final Canvas land = strip();
     final Canvas sea = strip();
     private final Rectangle crop = new Rectangle();
@@ -31,11 +32,15 @@ final class TsunamiWave
     private boolean horizontal, reverse;
     private int lines, depth;
     private double span, length;
-    private Color deep, blue, cyan, mint, foam;
+    private Color mint, foam;
     private LinearGradient water;
+    private Paint trough, face, crest, curl;
     private final List<WaveDrift> debris = new ArrayList<>();
     private double phase;
     private double contactPhase;
+    private long previousFrame;
+    private double elapsedMillis;
+    private double frameBudget;
 
     private static Canvas strip()
     {
@@ -61,17 +66,24 @@ final class TsunamiWave
     {
         debris.clear();
         phase = 0;
+        previousFrame = -1;
+        elapsedMillis = 0;
+        frameBudget = 42;
         this.depth = depth;
         horizontal = "UP".equals(direction) || "DOWN".equals(direction);
         reverse = "DOWN".equals(direction) || "RIGHT".equals(direction);
         span = horizontal ? width : height;
         length = horizontal ? height : width;
         lines = (int) Math.round(length / STEP);
-        deep = Color.web("#005a9e").interpolate(Color.web("#081e49"), night);
-        blue = Color.web("#008dce").interpolate(Color.web("#13518e"), night);
-        cyan = Color.web("#00d1e5").interpolate(Color.web("#0088bc"), night);
+        Color deep = Color.web("#005a9e").interpolate(Color.web("#081e49"), night);
+        Color blue = Color.web("#008dce").interpolate(Color.web("#13518e"), night);
+        Color cyan = Color.web("#00d1e5").interpolate(Color.web("#0088bc"), night);
         mint = Color.web("#63f3eb").interpolate(Color.web("#30ceda"), night);
         foam = Color.web("#f4ffff").interpolate(Color.web("#b6edff"), night);
+        trough = feather(deep);
+        face = feather(blue);
+        crest = feather(cyan);
+        curl = feather(mint);
         water = new LinearGradient(0, -OFFSHORE, 0, depth * STEP, false, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.TRANSPARENT), new Stop(0.35, blue.deriveColor(0, 1, 1, 0.6)),
                 new Stop(0.58, deep.deriveColor(0, 1, 1, 0.86)), new Stop(1, blue));
@@ -83,6 +95,21 @@ final class TsunamiWave
         sea.setWidth(span + 2 * MARGIN);
         sea.setHeight(OFFSHORE + land.getHeight() + 8);
         land.setVisible(true);
+    }
+
+    // Lo spessore dell'onda sfuma nel mare aperto su entrambi i lati dell'isola.
+    private LinearGradient feather(Color color)
+    {
+        double f = MARGIN / (span + 2 * MARGIN);
+        Color clear = color.deriveColor(0, 1, 1, 0);
+        return new LinearGradient(-MARGIN, 0, span + MARGIN, 0, false, CycleMethod.NO_CYCLE,
+                new Stop(0, clear), new Stop(f, color), new Stop(1 - f, color), new Stop(1, clear));
+    }
+
+    private static double smooth(double u)
+    {
+        u = Math.max(0, Math.min(1, u));
+        return u * u * (3 - 2 * u);
     }
 
     // Lo zero è la battigia. Non inventare una costa se lo zoom ha tagliato il bordo.
@@ -131,8 +158,25 @@ final class TsunamiWave
             double u = phase - depth;
             return depth - 1 + u + u * u * (1 - u);
         }
+        // Il riflusso parte da fermo. Nessun cambio istantaneo di velocità alla cresta.
         double u = (phase - depth - 1) / RETURN;
-        return depth - (depth + 1.8) * u * u * (3 - 2 * u);
+        return depth - (depth + 1.8) * smooth(u);
+    }
+
+    // Un impulso in ritardo non deve fare saltare la cresta di una fila intera.
+    // Scafi, edifici e detriti seguono tutti lo stesso tempo visivo.
+    double frameFraction(long now)
+    {
+        if (previousFrame >= 0)
+        {
+            double delta = Math.max(0, now - previousFrame) / 1_000_000.0;
+            elapsedMillis += Math.min(frameBudget, delta);
+            // Se il rendering è costantemente lento, segui la frequenza effettiva.
+            // Un singolo ritardo invece incide solo sul fotogramma corrente.
+            frameBudget += 0.25 * (Math.max(42, Math.min(90, delta * 1.25)) - frameBudget);
+        }
+        previousFrame = now;
+        return Math.min(1, elapsedMillis / durationMillis());
     }
 
     double draw(double fraction, DayNightView day)
@@ -147,7 +191,7 @@ final class TsunamiWave
         }
         double y = front(phase) * STEP;
         double back = Math.max(0, (phase - depth - 1) / RETURN);
-        double alpha = Math.min(1, Math.min(phase * 2.6, (1 - back) * 3.2));
+        double alpha = smooth(phase * 2.25) * smooth((1 - back) * 2.55);
         alignSea();
         if (sea.isVisible()) paint(sea, y, phase, back, alpha);
         paint(land, y, phase, back, alpha);
@@ -164,7 +208,7 @@ final class TsunamiWave
 
     private double reach(double y)
     {
-        return Math.min(1, 0.34 + Math.abs(y - depth * STEP) / STEP);
+        return 0.34 + 0.66 * smooth((depth * STEP - y) / STEP);
     }
 
     // Confronta muso, fiancate e coda con la stessa cresta che viene disegnata.
@@ -181,7 +225,7 @@ final class TsunamiWave
         double dy = horizontal ? Math.sin(angle) : Math.cos(angle);
         double reach = reach(front);
         double back = Math.max(0, (contactPhase - depth - 1) / RETURN);
-        double lip = 1 - Math.min(0.6, back * 1.8);
+        double lip = 1 - 0.6 * smooth(back * 2.4);
         for (int i = -1; i <= 1; i++)
         {
             for (int side = -1; side <= 1; side += 2)
@@ -216,32 +260,40 @@ final class TsunamiWave
     {
         GraphicsContext g = canvas.getGraphicsContext2D();
         g.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
-        if (canvas == land && y < -26 && debris.isEmpty()) return;
+        if (canvas == land && y < -36 && debris.isEmpty()) return;
         g.save();
         if (canvas == sea) g.translate(MARGIN, OFFSHORE);
         g.setLineCap(StrokeLineCap.ROUND);
-        double swell = 1 - Math.min(1, back * 3);
+        double swell = 1 - smooth(back * 2.4);
         double lip = 0.4 + 0.6 * swell;
         double reach = reach(y);
         y -= 3 * (1 - reach);
-        // Il bordo è irregolare durante la corsa, poi si appiattisce sulle ultime case.
-        g.setGlobalAlpha(alpha * (0.94 - back * 0.52));
-        profile(g, y, t, reach);
-        g.bezierCurveTo(span + 38, y - 28, span + 15, y - 62, span + 21, y - 91);
-        g.lineTo(span - 4, -OFFSHORE);
-        g.lineTo(4, -OFFSHORE);
-        g.lineTo(-21, y - 91);
-        g.bezierCurveTo(-15, y - 62, -38, y - 28, -24, y + offset(-24, t, reach));
-        g.closePath();
-        g.setFill(water);
-        g.fill();
+        // Sagoma unica dal largo alla città. Il dorso non si restringe con la distanza.
         g.save();
+        profile(g, y, t, reach);
+        g.lineTo(span + MARGIN, -OFFSHORE);
+        g.lineTo(-MARGIN, -OFFSHORE);
+        g.closePath();
         g.clip();
+        double body = alpha * (0.94 - smooth(back) * 0.52);
+        g.setGlobalAlpha(body);
+        g.setFill(water);
+        g.fillRect(0, -OFFSHORE, span, OFFSHORE + depth * STEP + 10);
+        if (canvas == sea)
+        {
+            // Le strisce sono adiacenti e sfumano solo fuori dalla griglia.
+            for (int d = 0; d < MARGIN; d += 2)
+            {
+                g.setGlobalAlpha(body * smooth(1 - (d + 1) / MARGIN));
+                g.fillRect(-d - 2, -OFFSHORE, 2, sea.getHeight());
+                g.fillRect(span + d, -OFFSHORE, 2, sea.getHeight());
+            }
+        }
         // La parete dell'onda ha le stesse fasce della costa, con un dorso più scuro.
-        band(g, y - 22 * lip, t, reach, 49 * lip, deep, 0.86 * alpha);
-        band(g, y - 18 * lip, t, reach, 36 * lip, blue, alpha);
-        band(g, y - 10 * lip, t, reach, 23 * lip, cyan, alpha);
-        band(g, y - 4 * lip, t, reach, 13 * lip, mint, alpha);
+        band(g, y - 22 * lip, t, reach, 49 * lip, trough, 0.86 * alpha);
+        band(g, y - 18 * lip, t, reach, 36 * lip, face, alpha);
+        band(g, y - 10 * lip, t, reach, 23 * lip, crest, alpha);
+        band(g, y - 4 * lip, t, reach, 13 * lip, curl, alpha);
         currents(g, y, t, back, alpha);
         for (int i = 0; i < span / 50; i++)
         {
@@ -259,12 +311,13 @@ final class TsunamiWave
         g.restore();
 
         // Schiuma a festoni, bolle e gocce che ricadono nell'acqua.
-        for (int i = -2; i * 10 < span + 22; i++)
+        for (int i = -6; i * 10 < span + 62; i++)
         {
             double x = i * 10 + 3 * Math.sin(i * 3.8 + t * 2.4);
             double rim = y + offset(x, t, reach);
-            double r = (7 + 1.7 * Math.sin(i * 2.4 - t * 3)) * lip;
-            g.setGlobalAlpha(alpha);
+            double edge = smooth(1 - Math.max(0, Math.max(-x, x - span)) / MARGIN);
+            double r = (7 + 1.7 * Math.sin(i * 2.4 - t * 3)) * lip * (0.6 + 0.4 * edge);
+            g.setGlobalAlpha(alpha * edge);
             g.setFill(foam);
             g.fillOval(x - r * 1.25, rim - r, 2.5 * r, 1.65 * r);
             g.setFill(mint);
@@ -275,6 +328,7 @@ final class TsunamiWave
             double drift = age * 10 * Math.sin(i * 2.1);
             double rise = jump * (11 + 6 * Math.cos(i * 3.6)) * swell;
             double size = (1.1 + jump * 1.6) * lip;
+            g.setGlobalAlpha(alpha * edge * jump);
             g.setFill(foam);
             g.fillOval(x + drift - size, rim + rise, 2 * size, 2 * size);
             g.fillOval(x - 4, rim - r * (1.5 + jump), size, size);
@@ -288,19 +342,19 @@ final class TsunamiWave
     {
         double side = Math.max(0, Math.max(-x, x - span));
         return reach * (5.4 * Math.sin(x * 0.041 + t * 1.9) + 3.1 * Math.cos(x * 0.105 - t * 2.1))
-                - side * side * 0.025;
+                - 31 * smooth(side / MARGIN);
     }
 
     private void profile(GraphicsContext g, double y, double t, double reach)
     {
         g.beginPath();
-        g.moveTo(-24, y + offset(-24, t, reach));
-        for (double x = -19; x < span + 24; x += 5)
+        g.moveTo(-MARGIN, y + offset(-MARGIN, t, reach));
+        for (double x = 5 - MARGIN; x < span + MARGIN; x += 5)
             g.lineTo(x, y + offset(x, t, reach));
-        g.lineTo(span + 24, y + offset(span + 24, t, reach));
+        g.lineTo(span + MARGIN, y + offset(span + MARGIN, t, reach));
     }
 
-    private void band(GraphicsContext g, double y, double t, double reach, double width, Color color, double alpha)
+    private void band(GraphicsContext g, double y, double t, double reach, double width, Paint color, double alpha)
     {
         profile(g, y, t, reach);
         g.setGlobalAlpha(alpha);
@@ -320,7 +374,7 @@ final class TsunamiWave
             double py = y - 11 - v * (y + OFFSHORE);
             double dx = 2.5 * Math.cos(i * 7.1 + t);
             double len = 4 + 10 * Math.abs(Math.sin(i * 8.3));
-            g.setGlobalAlpha(alpha * (0.18 + 0.54 * (1 - v)));
+            g.setGlobalAlpha(alpha * smooth(v * 9) * smooth((1 - v) * 6) * (0.18 + 0.54 * (1 - v)));
             g.setStroke(i % 3 == 0 ? foam : mint);
             g.setLineWidth(i % 4 == 0 ? 2 : 1.2);
             if (i % 3 == 0) g.strokeLine(x, py, x + len, py);

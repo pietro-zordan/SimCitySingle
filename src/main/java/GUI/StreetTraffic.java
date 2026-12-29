@@ -339,6 +339,8 @@ final class StreetTraffic
         }
     }
 
+    Iterable<Cell> streets() { return roads; }
+
     // I camion impegnano solo strade libere. Evita anche le curve già prenotate da una volante.
     boolean availableForTruck(Cell cell)
     {
@@ -566,15 +568,15 @@ final class StreetTraffic
         return theirs < remaining || theirs == remaining && other.id < v.id;
     }
 
-    // La coda dietro la volante non è un ingorgo. Sospende il timeout anche per chi attende dietro un altro mezzo.
-    private boolean waitingForPolice(Vehicle vehicle)
+    // La coda davanti a una strada riservata non è un ingorgo. Sospende il timeout anche per chi attende dietro un altro mezzo.
+    private boolean waitingForClearance(Vehicle vehicle)
     {
-        if (chase == null) return false;
+        if (chase == null && deliveries.isEmpty()) return false;
         Cell next = vehicle.lane.target;
         // Limite al numero di mezzi per non seguire all'infinito una coda circolare.
         for (int i = 0; i < vehicles.size(); i++)
         {
-            if (chase.uses(next)) return true;
+            if (deliveries.contains(next) || chase != null && chase.uses(next)) return true;
             Vehicle ahead = null;
             for (Vehicle other : vehicles)
             {
@@ -625,7 +627,7 @@ final class StreetTraffic
         if (blocked(v, next))
         {
             v.speed = 0;
-            if (waitingForPolice(v)) v.waiting = Math.max(v.waiting, dt);
+            if (waitingForClearance(v)) v.waiting = Math.max(v.waiting, dt);
             else v.waiting += dt;
             return;
         }

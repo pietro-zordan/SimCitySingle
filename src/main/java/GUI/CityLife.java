@@ -26,6 +26,7 @@ final class CityLife extends Canvas
     final StadiumMatch match = new StadiumMatch();
     final CityDetails details = new CityDetails();
     final StreetTraffic traffic = new StreetTraffic(new Random());
+    final StreetKittens kittens = new StreetKittens(traffic);
     final VipNight vip = new VipNight(traffic);
     final CruiseShuttle shuttle = new CruiseShuttle(traffic, vip::hosts);
     final RebuildSite site = new RebuildSite(traffic);
@@ -51,6 +52,7 @@ final class CityLife extends Canvas
         buildings.clear();
         stadiums.clear();
         match.clear();
+        kittens.clear();
         vip.reset();
         shuttle.clear();
         details.clearParks();
@@ -119,6 +121,7 @@ final class CityLife extends Canvas
     {
         double dt = Math.min(0.1, Math.max(0, time - previous));
         previous = time;
+        kittens.advance(time);
         site.advance(time);
         vehicles = traffic.advance(dt, time, population, lights,
                 Math.max(rain.drops(), snow));
@@ -128,7 +131,7 @@ final class CityLife extends Canvas
         }
         boolean active = details.update(time, snow);
         boolean prints = tracks.update(time, snow, vehicles, traffic.chase());
-        painted = match.active() || prints || hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
+        painted = kittens.active() || match.active() || prints || hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
         double balance = Double.NaN;
         if (!painted) return balance;
 
@@ -180,6 +183,7 @@ final class CityLife extends Canvas
         details.draw(g, time, dry, lights);
         shuttle.draw(g, time, lights, rain.wet(), fog);
         vip.draw(g, time);
+        kittens.draw(g, time);
     }
 
     // Ogni finestra ha un proprio intervallo. La luce cambia gradualmente, senza lampeggiare.

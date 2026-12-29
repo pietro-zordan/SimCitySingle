@@ -64,6 +64,7 @@ public final class GameView implements GameObserver
     private final Runnable achievementSaveAction;
     private final String saveFilePath;
     private final GridView gridView;
+    private MapViewport mapViewport;
     private SeaView sea;
     private NewsHelicopter news;
     private final CasinoEvents specialEvents = new CasinoEvents();
@@ -680,7 +681,7 @@ public final class GameView implements GameObserver
         rightPanel.setMaxWidth(220);
 
         // ---------- GRIGLIA CENTRATA ----------
-        MapViewport mapViewport = new MapViewport(gridView.getView(),
+        mapViewport = new MapViewport(gridView.getView(),
                 gridView.getGridVisualWidth(), gridView.getGridVisualHeight(), controller.getNumberOfRows() > 20
                 || controller.getNumberOfColumns() > 20);
 
@@ -860,6 +861,7 @@ public final class GameView implements GameObserver
             else if (controller.getActiveEventType() != null) showToast("Attendi la fine dell'evento in corso.");
             else showToast("Nessun edificio visibile può essere incendiato in questo momento.");
         });
+        addEventShortcut(gameScene, KeyCode.J, CasinoEvents.Event.KITTENS);
         addEventShortcut(gameScene, KeyCode.I, CasinoEvents.Event.CHASE);
         addEventShortcut(gameScene, KeyCode.V, CasinoEvents.Event.VIP);
         addEventShortcut(gameScene, KeyCode.C, CasinoEvents.Event.CRUISE);
@@ -927,6 +929,15 @@ public final class GameView implements GameObserver
         var day = gridView.getDayNight();
         if (!canInteract() || sea.isVisible() || !day.getLights().isVisible()) return;
         var life = day.getCityLife();
+        if (event == CasinoEvents.Event.KITTENS)
+        {
+            if (life.kittens.active()) return;
+            if (day.brigade().isVisible() || !life.kittens.launch(day.seconds(), mapViewport.visibleIsland(life)))
+            {
+                if (manual) showToast("Servono tre caselle stradali libere in linea, senza emergenze.");
+            }
+            return;
+        }
         if (event == CasinoEvents.Event.CHASE)
         {
             if (life.traffic.chase() != null) showToast("Inseguimento già in corso.");

@@ -7,9 +7,9 @@ import java.util.SplittableRandom;
 // Un sorteggio al giorno, indipendente dal numero di fotogrammi e dai clic su Next Tick.
 final class CasinoEvents
 {
-    enum Event { CRUISE, VIP, CHASE }
+    enum Event { CRUISE, VIP, CHASE, KITTENS }
     private long day = -1;
-    private double cruiseAt, vipAt;
+    private double cruiseAt, vipAt, kittensAt;
     private double previous = Double.NaN;
 
     // Le partite ufficiali hanno la precedenza. Non si avvia uno spettacolo che le attraverserebbe.
@@ -33,10 +33,12 @@ final class CasinoEvents
             double start = day * DayCycle.SECONDS;
             cruiseAt = random.nextInt(3) == 0 ? start + random.nextDouble(24, 145) : -1;
             vipAt = random.nextInt(5) == 0 ? start + random.nextDouble(183, 238) : -1;
+            kittensAt = random.nextInt(6) == 0 ? start + random.nextDouble(149, 176) : -1;
         }
         double last = previous;
         previous = now;
         if (last < cruiseAt && now >= cruiseAt && now - cruiseAt < 2) return Event.CRUISE;
+        if (last < kittensAt && now >= kittensAt && now - kittensAt < 2) return Event.KITTENS;
         if (last < vipAt && now >= vipAt && now - vipAt < 2) return Event.VIP;
         return null;
     }

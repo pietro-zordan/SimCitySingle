@@ -128,6 +128,7 @@ final class DayNightView
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
                 boolean trafficVisible = weatherAllowed() && lights.isVisible();
+                if (!trafficVisible || brigade.isVisible() || atSea) cityLife.kittens.clear();
                 double matchTime = calendar.matchTime();
                 // Lo stadio può essere stato completato mentre un altro evento era già in corso.
                 if (matchTime >= 0 && cityLife.match.hasOpenStadium())

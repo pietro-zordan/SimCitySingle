@@ -10,6 +10,7 @@ import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Pos;
+import javafx.geometry.Point2D;
 import javafx.geometry.Bounds;
 import javafx.geometry.BoundingBox;
 import javafx.scene.Group;
@@ -53,6 +54,8 @@ public final class MapViewport
     private final HBox zoomControls;
     private boolean expanded;
     private boolean missileActive;
+    private Timeline missilePan;
+    private double savedH, savedV;
     private double zoom = 1.0;
     private Timeline zoomAnimation;
 
@@ -93,6 +96,10 @@ public final class MapViewport
         scrollPane.setMaxSize(expanded ? VIEWPORT_WIDTH + 18 : initialGridWidth,
                 expanded ? VIEWPORT_HEIGHT + 18 : initialGridHeight);
         scrollPane.setPannable(true);
+        scrollPane.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event ->
+        {
+            if (!missileActive) stopMissilePan();
+        });
         scrollPane.setFitToWidth(false);
         scrollPane.setFitToHeight(false);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
@@ -112,9 +119,8 @@ public final class MapViewport
 
         /*
          * Le animazioni di evento vivono sopra lo ScrollPane, non dentro
-         * zoomPane. Il missile adatta esplicitamente la dimensione alla
-         * scala delle celle e non può alterare
-         * i bounds usati per zoom, scrollbar o centratura.
+         * zoomPane. Il missile rimane leggibile a ogni scala e non altera
+         * le dimensioni usate per zoom, scrollbar o centratura.
          */
         eventOverlay = new StackPane();
         eventOverlay.setMouseTransparent(true);
@@ -211,18 +217,62 @@ public final class MapViewport
         centerMap();
     }
 
-    // La traiettoria è calcolata in coordinate dello schermo. Mantiene fermo il bersaglio fino all'impatto.
+    // Durante il volo si blocca la navigazione manuale, senza cambiare la scala scelta.
     void setMissileActive(boolean active)
     {
         if (missileActive == active) return;
         missileActive = active;
         zoomControls.setDisable(active);
         scrollPane.setMouseTransparent(active);
-        if (zoomAnimation != null)
+        stopMissilePan();
+        if (active)
         {
-            if (active) zoomAnimation.pause();
-            else zoomAnimation.play();
+            if (zoomAnimation != null) zoomAnimation.pause();
+            // Se il lancio coincide con l'espansione, anche la finestra e l'overlay
+            // devono già avere le nuove dimensioni prima di misurare il bersaglio.
+            view.getScene().getRoot().layout();
+            savedH = scrollPane.getHvalue();
+            savedV = scrollPane.getVvalue();
         }
+        else if (zoomAnimation != null) zoomAnimation.play();
+        else panTo(savedH, savedV, null);
+    }
+
+    void frameMissileImpact(Point2D point, EventHandler<ActionEvent> launch)
+    {
+        Bounds window = visibleIsland(eventOverlay);
+        Bounds content = mapHolder.getLayoutBounds();
+        Bounds clip = scrollPane.getViewportBounds();
+        double h = MissileFlight.scroll(savedH, content.getWidth() - clip.getWidth(),
+                window.getMinX(), window.getWidth(), point.getX());
+        double v = MissileFlight.scroll(savedV, content.getHeight() - clip.getHeight(),
+                window.getMinY(), window.getHeight(), point.getY());
+        panTo(h, v, launch);
+    }
+
+    private void panTo(double h, double v, EventHandler<ActionEvent> launch)
+    {
+        if (h == scrollPane.getHvalue() && v == scrollPane.getVvalue())
+        {
+            if (launch != null) launch.handle(new ActionEvent());
+            return;
+        }
+        missilePan = new Timeline(new KeyFrame(Duration.millis(250),
+                new KeyValue(scrollPane.hvalueProperty(), h, Interpolator.EASE_BOTH),
+                new KeyValue(scrollPane.vvalueProperty(), v, Interpolator.EASE_BOTH)));
+        missilePan.setOnFinished(event ->
+        {
+            missilePan = null;
+            scrollPane.layout();
+            if (launch != null) launch.handle(event);
+        });
+        missilePan.play();
+    }
+
+    private void stopMissilePan()
+    {
+        if (missilePan != null) missilePan.stop();
+        missilePan = null;
     }
 
     // Applica lo zoom alla mappa espansa rispettando i limiti di ingrandimento.
@@ -239,6 +289,7 @@ public final class MapViewport
             zoomAnimation = null;
         }
 
+        stopMissilePan();
         double newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, requestedZoom));
         if (Math.abs(newZoom - zoom) < 0.0001)
         {
@@ -315,6 +366,7 @@ public final class MapViewport
     // Sposta la visuale in orizzontale quando la mappa supera la larghezza dell'area visibile.
     private void panHorizontally(int direction)
     {
+        stopMissilePan();
         scrollPane.layout();
         double overflow = mapHolder.getBoundsInLocal().getWidth() - scrollPane.getViewportBounds().getWidth();
         if (overflow > 0)
@@ -340,6 +392,7 @@ public final class MapViewport
     // Sposta la visuale in verticale quando la mappa supera l'altezza dell'area visibile.
     private void panVertically(int direction)
     {
+        stopMissilePan();
         scrollPane.layout();
         double overflow = mapHolder.getBoundsInLocal().getHeight() - scrollPane.getViewportBounds().getHeight();
         if (overflow > 0)
@@ -353,6 +406,7 @@ public final class MapViewport
     public void animateToFit()
     {
         if (missileActive) return;
+        stopMissilePan();
         if (!expanded)
         {
             expanded = true;

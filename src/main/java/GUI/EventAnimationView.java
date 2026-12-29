@@ -55,9 +55,7 @@ public final class EventAnimationView
     private static final int MISSILE_FLIGHT_DURATION = 1200;
     private static final int MISSILE_IMPACT_DELAY = 220;
     private static final int MISSILE_IMPACT_DURATION = 700;
-    private static final int MISSILE_START_MARGIN = 110;
     private static final double MISSILE_SHIELD_INSET = 4.0;
-    private static final double MISSILE_SHIELD_ROUNDNESS = 20.0;
     private static final int MISSILE_SHIELD_SEGMENTS = 128;
     private static final int MISSILE_DEFLECTION_DURATION = 650;
     private static final int MISSILE_SHIELD_VISIBLE_DURATION = 1100;
@@ -353,18 +351,6 @@ public final class EventAnimationView
         };
     }
 
-    // Riporta missile e distanze grafiche alla proporzione delle celle: sulla
-    // 20x20 resta 1, sulla 30x30 fittata si riduce insieme alla mappa.
-    private double getRenderedMapScale()
-    {
-        Bounds renderedBounds = getRenderedGridBoundsInOverlay();
-        if (renderedBounds == null)
-        {
-            return 1.0;
-        }
-        return renderedBounds.getWidth() / gridView.getGridVisualWidth();
-    }
-
     // Converte il rettangolo visibile della griglia nelle coordinate del pannello delle animazioni.
     private Bounds getRenderedGridBoundsInOverlay()
     {
@@ -425,7 +411,7 @@ public final class EventAnimationView
 
             double cosine = Math.cos(angle);
             double sine = Math.sin(angle);
-            double exponent = 2.0 / MISSILE_SHIELD_ROUNDNESS;
+            double exponent = 2.0 / MissileFlight.ROUNDNESS;
 
             double x = radiusX * Math.copySign(Math.pow(Math.abs(cosine), exponent), cosine);
             double y = centerY + radiusY * Math.copySign(Math.pow(Math.abs(sine), exponent), sine);
@@ -441,14 +427,6 @@ public final class EventAnimationView
         }
 
         outline.getElements().add(new ClosePath());
-    }
-
-    // Valuta la posizione di un punto rispetto allo scudo: il valore 1 corrisponde al bordo.
-    private double shieldEquation(double x, double y, double radiusX, double radiusY)
-    {
-        double horizontalTerm = Math.pow(Math.abs(x / radiusX), MISSILE_SHIELD_ROUNDNESS);
-        double verticalTerm = Math.pow(Math.abs(y / radiusY), MISSILE_SHIELD_ROUNDNESS);
-        return horizontalTerm + verticalTerm;
     }
 
     // Aggiorna la geometria dello scudo in base alle dimensioni della mappa.
@@ -479,16 +457,12 @@ public final class EventAnimationView
 
         Rectangle clip = (Rectangle) missileShieldNode.getClip();
 
-        double[] radii = getMissileShieldRadii();
-
-        double width = (radii[0] + MISSILE_SHIELD_INSET) * 2.0;
-
-        double height = (radii[1] + MISSILE_SHIELD_INSET) * 2.0;
-
-        clip.setX(-width / 2.0);
-        clip.setY(-height / 2.0);
-        clip.setWidth(width);
-        clip.setHeight(height);
+        Bounds visible = missileViewport.visibleIsland(missileOverlayHost);
+        Point2D center = getRenderedGridCenterInOverlay();
+        clip.setX(visible.getMinX() - center.getX());
+        clip.setY(visible.getMinY() - center.getY());
+        clip.setWidth(visible.getWidth());
+        clip.setHeight(visible.getHeight());
     }
 
     // Crea il nodo grafico che rappresenta il missile.
@@ -896,13 +870,7 @@ public final class EventAnimationView
             return;
         }
 
-        /*
-         * Il bersaglio viene convertito dalla cella reale alle coordinate
-         * dell'overlay sopra lo ScrollPane. Lo zoom della griglia non entra
-         * quindi nella dimensione o nella traiettoria grafica del missile.
-         */
         missileViewport.setMissileActive(true);
-        positionMissileOverlayNodes();
         if (!missileIntercepted)
         {
             missilePlay = skippedPlay != null ? skippedPlay : currentPlay();
@@ -913,164 +881,76 @@ public final class EventAnimationView
             }
         }
 
-        Point2D targetInScene = gridView.getCellCenterInScene(missileTargetRow, missileTargetColumn);
-
-        Point2D targetInOverlay = missileOverlayHost.sceneToLocal(targetInScene);
-
-        Point2D gridCenter = getRenderedGridCenterInOverlay();
-
-        double targetX = targetInOverlay.getX() - gridCenter.getX();
-
-        double targetY = targetInOverlay.getY() - gridCenter.getY();
-
-        double[] startPosition = getRandomMissileStartPosition(targetX, targetY);
-
-        double startX = startPosition[0];
-        double startY = startPosition[1];
-
-        double endX = targetX;
-        double endY = targetY;
-
+        Point2D center = getRenderedGridCenterInOverlay();
+        Point2D impact = missileTarget();
         if (missileIntercepted)
         {
-            double[] interceptionPoint = getShieldIntersection(startX, startY, targetX, targetY);
-
-            endX = interceptionPoint[0];
-            endY = interceptionPoint[1];
+            double[] radii = getMissileShieldRadii();
+            impact = MissileFlight.interception(missileViewport.visibleIsland(missileOverlayHost),
+                    center, radii[0], radii[1], random);
         }
+        // L'offset rispetto alla città rimane valido anche dopo lo scorrimento.
+        Point2D relativeImpact = impact.subtract(center);
+        missileViewport.frameMissileImpact(impact, new AnimationHandler()
+        {
+            @Override
+            protected void run()
+            {
+                launchMissile(relativeImpact);
+            }
+        });
+    }
 
-        double angle = Math.toDegrees(Math.atan2(endY - startY, endX - startX));
+    private Point2D missileTarget()
+    {
+        Point2D point = gridView.getCellCenterInScene(missileTargetRow, missileTargetColumn);
+        return missileOverlayHost.sceneToLocal(point);
+    }
 
-        double missileScale = getRenderedMapScale();
-        missileNode.setScaleX(missileScale);
-        missileNode.setScaleY(missileScale);
-        missileNode.setOpacity(1.0);
-        missileNode.setRotate(angle);
+    private void launchMissile(Point2D end)
+    {
+        positionMissileOverlayNodes();
+        Point2D center = getRenderedGridCenterInOverlay();
+        Point2D impact = center.add(end);
+        Point2D entry;
+        if (missileIntercepted)
+        {
+            double[] radii = getMissileShieldRadii();
+            entry = MissileFlight.shieldEntry(impact, missileTarget(), center, radii[0], radii[1]);
+        }
+        else entry = MissileFlight.entry(missileViewport.visibleIsland(missileOverlayHost), impact, random);
+
+        // Il missile ha dimensioni costanti nell'overlay. Imposta subito la posizione
+        // per non mostrare per un fotogramma il punto finale del volo precedente.
+        Point2D start = entry.subtract(center);
+        Point2D direction = end.subtract(start);
+        missileNode.setTranslateX(start.getX());
+        missileNode.setTranslateY(start.getY());
+        missileNode.setOpacity(1);
+        missileNode.setRotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())));
         missileNode.setVisible(true);
-
         missileTransition = new TranslateTransition(Duration.millis(MISSILE_FLIGHT_DURATION), missileNode);
-
-        missileTransition.setFromX(startX);
-        missileTransition.setFromY(startY);
-        missileTransition.setToX(endX);
-        missileTransition.setToY(endY);
-
-        final double missileStartX = startX;
-        final double missileStartY = startY;
-        final double missileEndX = endX;
-        final double missileEndY = endY;
-
-        missileTransition.setOnFinished(
-                new AnimationHandler()
+        missileTransition.setFromX(start.getX());
+        missileTransition.setFromY(start.getY());
+        missileTransition.setToX(end.getX());
+        missileTransition.setToY(end.getY());
+        missileTransition.setOnFinished(new AnimationHandler()
+        {
+            @Override
+            protected void run()
+            {
+                missileTransition = null;
+                if (missileIntercepted)
+                    startMissileDeflectionAnimation(start.getX(), start.getY(), end.getX(), end.getY());
+                else
                 {
-                    // Al termine del volo, avvia la deviazione oppure l'animazione dell'impatto.
-                    @Override
-                    protected void run()
-                    {
-                        missileTransition = null;
-
-                        if (missileIntercepted)
-                        {
-                            startMissileDeflectionAnimation(missileStartX, missileStartY, missileEndX, missileEndY);
-                        }
-                        else
-                        {
-                            missileNode.setVisible(false);
-                            startMissileImpactAnimation();
-                        }
-                    }
+                    missileNode.setVisible(false);
+                    startMissileImpactAnimation();
                 }
-        );
-
+            }
+        });
         soundManager.playMissileSound();
         missileTransition.play();
-    }
-
-    // Calcola una posizione iniziale casuale del missile rispetto al bersaglio.
-    private double[] getRandomMissileStartPosition(double targetX, double targetY)
-    {
-        double[] radii = getMissileShieldRadii();
-        double radiusX = radii[0];
-        double radiusY = radii[1];
-        double margin = MISSILE_START_MARGIN * getRenderedMapScale();
-
-        // Le sei provenienze della vecchia 20x20, sempre oltre lo scudo.
-        int startSide = random.nextInt(6);
-        if (startSide == 0)
-        {
-            return new double[] {-radiusX - margin, -radiusY - margin};
-        }
-        if (startSide == 1)
-        {
-            return new double[] {radiusX + margin, -radiusY - margin};
-        }
-        if (startSide == 2)
-        {
-            return new double[] {-radiusX - margin, targetY};
-        }
-        if (startSide == 3)
-        {
-            return new double[] {radiusX + margin, targetY};
-        }
-        if (startSide == 4)
-        {
-            return new double[] {-radiusX - margin, radiusY + margin};
-        }
-        return new double[] {radiusX + margin, radiusY + margin};
-    }
-
-    // Trova il bordo della stessa superellisse disegnata sulla griglia.
-    private double[] getShieldIntersection(double startX, double startY, double targetX, double targetY)
-    {
-        double[] radii = getMissileShieldRadii();
-
-        double radiusX = radii[0];
-        double radiusY = radii[1];
-
-        double dx = targetX - startX;
-        double dy = targetY - startY;
-
-        double startValue = shieldEquation(startX, startY, radiusX, radiusY);
-
-        double targetValue = shieldEquation(targetX, targetY, radiusX, radiusY);
-
-        /*
-         * Il caso normale e: partenza fuori (>1), bersaglio dentro (<=1).
-         * Se per una configurazione futura non fosse cosi, evitiamo il
-         * "finto impatto" quasi istantaneo e lasciamo arrivare il missile
-         * verso il bersaglio invece di produrre una geometria instabile.
-         */
-        if (startValue <= 1.0 || targetValue > 1.0)
-        {
-            return new double[] {
-                    targetX,
-                    targetY
-            };
-        }
-
-        double outside = 0.0;
-        double inside = 1.0;
-
-        for (int iteration = 0; iteration < 40; iteration++)
-        {
-            double middle = (outside + inside) / 2.0;
-            double x = startX + dx * middle;
-            double y = startY + dy * middle;
-
-            if (shieldEquation(x, y, radiusX, radiusY) > 1.0)
-            {
-                outside = middle;
-            }
-            else
-            {
-                inside = middle;
-            }
-        }
-
-        return new double[] {
-                startX + dx * inside,
-                startY + dy * inside
-        };
     }
 
     // Anima il missile deviato dopo l'intercettazione dello scudo.
@@ -1089,10 +969,10 @@ public final class EventAnimationView
         double radiusY = radii[1];
 
         double normalX = Math.copySign(Math.pow(Math.abs(impactX / radiusX),
-                MISSILE_SHIELD_ROUNDNESS - 1.0), impactX) / radiusX;
+                MissileFlight.ROUNDNESS - 1.0), impactX) / radiusX;
 
         double normalY = Math.copySign(Math.pow(Math.abs(impactY / radiusY),
-                MISSILE_SHIELD_ROUNDNESS - 1.0), impactY) / radiusY;
+                MissileFlight.ROUNDNESS - 1.0), impactY) / radiusY;
 
         double normalLength = Math.sqrt(normalX * normalX + normalY * normalY);
 
@@ -1120,9 +1000,10 @@ public final class EventAnimationView
         reflectedX /= reflectedLength;
         reflectedY /= reflectedLength;
 
-        double bounceDistance = Math.max(140 * getRenderedMapScale(), Math.min(radiusX, radiusY) * 0.35);
+        // Anche il rimbalzo verso sud lascia spazio alla coda del missile nel ritaglio.
+        double bounceDistance = 88;
 
-        double downwardFall = Math.max(55 * getRenderedMapScale(), radiusY * 0.10);
+        double downwardFall = 32;
 
         double bounceX = impactX + reflectedX * bounceDistance;
 

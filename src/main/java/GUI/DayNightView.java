@@ -457,6 +457,25 @@ final class DayNightView
         timer.start();
     }
 
+    boolean jumpToMatchEvening()
+    {
+        if (decidingTick || calendar == null) return false;
+        double before = calendar.seconds();
+        if (!calendar.jumpToMatchEvening(stadiumAvailable.getAsBoolean())) return false;
+        seconds = calendar.seconds();
+        if (seconds > before)
+        {
+            // Riancora l'AnimationTimer, altrimenti il fotogramma successivo annulla il salto.
+            resumedAt = seconds;
+            startedAt = 0;
+            lastWeatherFrame = lastFrame = lastPaletteFrame = 0;
+            weather.suspend(seconds);
+            update(seconds);
+            updatePalette();
+        }
+        return true;
+    }
+
     void pauseForTickChoice()
     {
         decidingTick = true;

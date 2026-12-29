@@ -95,6 +95,30 @@ class MatchCalendarTest
     }
 
     @Test
+    void shortcutOpensTheOfficialBettingWindowWithoutMovingTheCalendar()
+    {
+        MatchCalendar calendar = new MatchCalendar();
+        calendar.update(20, false);
+        assertFalse(calendar.jumpToMatchEvening(false));
+        calendar.update(20, true);
+        double first = calendar.firstKickoff();
+        assertTrue(calendar.jumpToMatchEvening(true));
+        assertEquals(first - 35, calendar.seconds());
+        assertEquals(0, calendar.openRound());
+        assertEquals(-1, calendar.matchTime());
+        calendar.update(first - 10, true);
+        assertTrue(calendar.jumpToMatchEvening(true));
+        assertEquals(first - 10, calendar.seconds());
+        calendar.update(first, true);
+        assertFalse(calendar.jumpToMatchEvening(true));
+        calendar.update(first + MatchCalendar.DURATION, true);
+        assertTrue(calendar.jumpToMatchEvening(true));
+        assertEquals(first + MatchCalendar.WEEK - 35, calendar.seconds());
+        assertEquals(1, calendar.openRound());
+        assertEquals(first, calendar.firstKickoff());
+    }
+
+    @Test
     void officialKickoffKeepsPriority()
     {
         var calendar = new MatchCalendar();

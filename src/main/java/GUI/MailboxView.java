@@ -318,27 +318,46 @@ public final class MailboxView
             @Override
             public void handle(ActionEvent event)
             {
-                dockingDelay.stop();
-                expandedId = id;
-                mailbox.markAsRead(id);
-                readerSubject.setText(message.getSubject());
-                readerSender.setText("From " + message.getSender());
-                readerTick.setText("Tick " + message.getReceivedTick());
-                readerBody.setText(message.getBody());
-                offer.getChildren().clear();
-                slip = null;
-                if (game != null && id.startsWith("casino_match_"))
-                {
-                    slip = new BetSlip(game, id);
-                    offer.getChildren().add(slip);
-                }
-                offer.setManaged(slip != null);
-                refresh();
-                readerOverlay.setVisible(true);
+                openMessage(message);
             }
         });
 
         return entry;
+    }
+
+    // Consente anche alla scorciatoia della partita di aprire la lettera corretta.
+    void openMessage(String id)
+    {
+        for (MailMessage message : mailbox.getMessages())
+        {
+            if (id.equals(message.getId()))
+            {
+                openMessage(message);
+                return;
+            }
+        }
+    }
+
+    private void openMessage(MailMessage message)
+    {
+        String id = message.getId();
+        dockingDelay.stop();
+        expandedId = id;
+        mailbox.markAsRead(id);
+        readerSubject.setText(message.getSubject());
+        readerSender.setText("From " + message.getSender());
+        readerTick.setText("Tick " + message.getReceivedTick());
+        readerBody.setText(message.getBody());
+        offer.getChildren().clear();
+        slip = null;
+        if (game != null && id.startsWith("casino_match_"))
+        {
+            slip = new BetSlip(game, id);
+            offer.getChildren().add(slip);
+        }
+        offer.setManaged(slip != null);
+        refresh();
+        readerOverlay.setVisible(true);
     }
 
     /** Costruisce il lettore centrale con contenuto scorrevole e pulsante Close. */

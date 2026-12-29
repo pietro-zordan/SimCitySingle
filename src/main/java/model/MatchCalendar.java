@@ -200,6 +200,18 @@ public final class MatchCalendar
         }
     }
 
+    // Scorciatoia di sviluppo: raggiunge il prossimo incontro ufficiale senza riavvolgere
+    // il tempo, cambiare il calendario o saltare una puntata ancora da regolare.
+    public boolean jumpToMatchEvening(boolean stadiumOpen)
+    {
+        if (!stadiumOpen || matchTime() >= 0 || ticket != null) return false;
+        update(seconds, true);
+        int round = seconds < firstKickoff ? 0 : (int) ((seconds - firstKickoff) / WEEK) + 1;
+        double target = Math.max(seconds, kickoff(round) - 35);
+        update(target, true);
+        return true;
+    }
+
     // L'amichevole non tocca la data di apertura né la cadenza delle partite ufficiali.
     public boolean startFriendly(boolean stadiumOpen)
     {

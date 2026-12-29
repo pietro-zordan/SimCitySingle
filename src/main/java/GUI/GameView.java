@@ -70,6 +70,7 @@ public final class GameView implements GameObserver
     private final CasinoEvents specialEvents = new CasinoEvents();
     private boolean monsterKeyHeld;
     private boolean roadKeyHeld;
+    private boolean matchKeyHeld;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -812,6 +813,8 @@ public final class GameView implements GameObserver
                 monsterKeyHeld = false;
             if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.D)
                 roadKeyHeld = false;
+            if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.O)
+                matchKeyHeld = false;
             if (tickInProgress) event.consume();
         });
         gameScene.addEventFilter(MouseEvent.ANY, event ->
@@ -835,6 +838,13 @@ public final class GameView implements GameObserver
         });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.G, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::startFriendly);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.O, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), () ->
+        {
+            if (matchKeyHeld || gameScene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) return;
+            matchKeyHeld = true;
+            jumpToMatchEvening();
+        });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.X, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::triggerStadiumMissile);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN,
@@ -1029,6 +1039,41 @@ public final class GameView implements GameObserver
         else if (!eventSlotFree(day, model.MatchCalendar.DURATION))
             showToast("Evento già in corso o calcio d’inizio imminente.");
         else controller.matchCalendar().startFriendly(true);
+    }
+
+    // Raggiunge il prepartita ufficiale e mostra la lettera con la schedina.
+    private void jumpToMatchEvening()
+    {
+        if (!canInteract() || tickGate.isBusy() || sea.isVisible()) return;
+        if (!controller.hasOpenStadium() || !controller.hasActiveCasino())
+        {
+            showToast("Servono uno stadio completato e un casinò alimentato.");
+            return;
+        }
+        var day = gridView.getDayNight();
+        var life = day.getCityLife();
+        if (eventNeedsMap() || fireResponseActive() || !day.getLights().isVisible()
+                || life.match.active() || day.cruise().active() || life.vip.active()
+                || controller.matchCalendar().matchTime() >= 0)
+        {
+            showToast("Attendi la fine dell'evento o della partita in corso.");
+            return;
+        }
+        if (controller.updateFootball())
+        {
+            mailboxView.refresh();
+            statusView.updateBudget();
+        }
+        if (!day.jumpToMatchEvening())
+        {
+            showToast("Attendi che la puntata precedente sia regolata.");
+            return;
+        }
+        controller.updateFootball();
+        mailboxView.refresh();
+        int round = controller.matchCalendar().openRound();
+        if (round >= 0) mailboxView.openMessage(controller.matchCalendar().invitation(round));
+        showToast("Partita ufficiale stasera · scommesse aperte.");
     }
 
     // Lascia il tempo di vedere lo stadio e di completare il primo disegno del molo.

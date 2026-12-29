@@ -18,7 +18,10 @@ public final class MatchCalendar
     private FootballBet ticket;
     // Come skippedRound, zero indica che nessuna giornata è stata rimborsata.
     private int refundedRound;
+    private int paidMatchRound;
     public int refundedRound() { return refundedRound; }
+    public int paidMatchRound() { return paidMatchRound; }
+    public void restorePaidMatchRound(int round) { paidMatchRound = Math.max(0, round); }
     public boolean refunded(int round) { return round >= 0 && refundedRound == round + 1; }
 
     public long season() { return season; }
@@ -63,6 +66,21 @@ public final class MatchCalendar
         int odds = FootballBet.odds(round, market, pick);
         city.updateBudget(-stake);
         ticket = new FootballBet(round, market, pick, stake, odds);
+    }
+
+    // Biglietti della giornata ufficiale: un solo incasso al calcio d'inizio.
+    // Le amichevoli non generano ricavi; il conteggio non dipende dal risultato né dalle scommesse.
+    public int claimMatchRevenue(City city, boolean stadiumOpen)
+    {
+        if (firstKickoff == 0 || seconds < firstKickoff) return 0;
+        int round = (int) ((seconds - firstKickoff) / WEEK) + 1;
+        double age = seconds - kickoff(round - 1);
+        if (round <= paidMatchRound || age >= DURATION) return 0;
+        paidMatchRound = round;
+        if (!stadiumOpen) return 0;
+        int reward = (int) Math.min(Stadium.MATCH_REVENUE, Integer.MAX_VALUE - (long) city.getBudget());
+        city.credit(reward);
+        return reward;
     }
 
     // Regola una sola volta, anche con Next Tick o se l'animazione non è visibile.

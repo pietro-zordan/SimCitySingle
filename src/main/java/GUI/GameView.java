@@ -943,10 +943,16 @@ public final class GameView implements GameObserver
     private void onClock()
     {
         if (closed || tickInProgress || controller.isGameOver()) return;
+        int matchRevenue = controller.claimMatchRevenue();
         if (controller.updateFootball())
         {
             mailboxView.refresh();
             statusView.updateBudget();
+        }
+        if (matchRevenue > 0)
+        {
+            statusView.updateBudget();
+            showToast("Incasso partita   ·   +" + matchRevenue + " €");
         }
         mailboxView.refreshBet();
         var day = gridView.getDayNight();
@@ -995,9 +1001,10 @@ public final class GameView implements GameObserver
         }
         else if (life.vip.launch(day.seconds()))
         {
-            controller.rewardVipNight();
+            // La scorciatoia serve per provare l'animazione, non per generare denaro.
+            int reward = manual ? 0 : controller.rewardVipNight();
             statusView.updateBudget();
-            showToast("Serata VIP   ·   +10.000 €");
+            showToast(reward > 0 ? "Serata VIP   ·   +" + reward + " €" : "Serata VIP");
         }
         else if (manual) showToast("Serata già in corso o ingresso del casinò occupato.");
     }

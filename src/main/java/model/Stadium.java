@@ -5,6 +5,7 @@ public final class Stadium extends Construction
 {
     public static final int BUILD_TICKS = 5;
     public static final int REVENUE = 150;
+    public static final int MATCH_REVENUE = 4500;
     public static final int HAPPINESS = 3000;
     public static final int POLLUTION = 2400;
     private int centerRow = -1;
@@ -53,16 +54,26 @@ public final class Stadium extends Construction
     // Controlla l'intera area prima di scrivere anche una sola casella.
     public static boolean free(Grid grid, int row, int column)
     {
+        return free(grid, row, column, false);
+    }
+
+    private static boolean free(Grid grid, int row, int column, boolean reconstruction)
+    {
         for (int r = row - 1; r <= row + 1; r++)
             for (int c = column - 1; c <= column + 1; c++)
                 if (!grid.isInside(r, c) || !grid.getCell(r, c).isEmpty()
-                        || grid.isCellReservedForReconstruction(r, c)) return false;
+                        || (!reconstruction && grid.isCellReservedForReconstruction(r, c))) return false;
         return true;
     }
 
     void occupy(Grid grid, int row, int column)
     {
-        if (centerRow >= 0 || !free(grid, row, column))
+        occupy(grid, row, column, false);
+    }
+
+    void occupy(Grid grid, int row, int column, boolean reconstruction)
+    {
+        if (centerRow >= 0 || !free(grid, row, column, reconstruction))
             throw new IllegalStateException("Lo stadio richiede un'area libera di 3 × 3 caselle.");
         centerRow = row;
         centerColumn = column;

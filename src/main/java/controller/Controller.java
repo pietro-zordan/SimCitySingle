@@ -436,7 +436,7 @@ public final class Controller
         return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section);
     }
 
-    public boolean hasStadiumSite() { return grid.stadiumCenter() != null; }
+    public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }
 
     public boolean canPlaceStadium(int row, int column)
     {
@@ -922,9 +922,17 @@ public final class Controller
 
     public boolean hasActiveCasino() { return grid.activeCasinos() > 0; }
 
-    public void rewardVipNight()
+    public int rewardVipNight()
     {
-        if (hasActiveCasino()) city.updateBudget(10000);
+        if (!hasActiveCasino()) return 0;
+        int reward = (int) Math.min(Casino.VIP_REVENUE, Integer.MAX_VALUE - (long) city.getBudget());
+        city.updateBudget(reward);
+        return reward;
+    }
+
+    public int claimMatchRevenue()
+    {
+        return calendar.claimMatchRevenue(city, hasOpenStadium());
     }
 
     private int offeredRound = -1;

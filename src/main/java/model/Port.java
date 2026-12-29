@@ -1,5 +1,8 @@
 package model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 // Il porto incassa solo dalle consegne alle portacontainer.
 public final class Port extends Construction
 {
@@ -8,6 +11,24 @@ public final class Port extends Construction
     // I due posti seguono il molo anche quando la griglia si espande.
     public record Cargo(PortTrade.Order first, PortTrade.Order waiting, boolean paid) { }
     private Cargo cargo = new Cargo(null, null, false);
+    private final List<Integer> arrivals = new ArrayList<>();
+
+    // Una nave in coda, partita o divorata conta comunque nella finestra mobile del porto.
+    boolean canAcceptArrival(int tick, int window, int limit)
+    {
+        arrivals.removeIf(arrival -> arrival <= tick - window);
+        return arrivals.size() < limit;
+    }
+
+    void registerArrival(int tick) { arrivals.add(tick); }
+
+    public List<Integer> saveArrivalTicks() { return List.copyOf(arrivals); }
+
+    public void restoreArrivalTicks(List<Integer> saved)
+    {
+        arrivals.clear();
+        if (saved != null) arrivals.addAll(saved);
+    }
 
     public Cargo cargo() { return cargo; }
 

@@ -26,6 +26,8 @@ public class InsuranceManager
     private static final int WASTE_TREATMENT_COST = 250;
     private static final int BUILDINGS_PER_TICK = 5;
     private static final int PORT_COST = 1750;
+    private static final int CASINO_COST = 7500;
+    private static final int STADIUM_COST = 4500;
     private static final int MILITARY_BASE_COST = 300;
     private static final int NUCLEAR_FIRE_PROTECTION_COST = 2000;
 
@@ -242,7 +244,14 @@ public class InsuranceManager
     // Un'esplosione può raggiungere un edificio assicurato anche oltre la fascia allagata.
     private void queueForReconstruction(ReconstructionEntry entry)
     {
-        grid.reserveCellForReconstruction(entry.row(), entry.column());
+        if (entry.construction() instanceof Stadium)
+        {
+            grid.reserveStadiumForReconstruction();
+            for (int row = entry.row() - 1; row <= entry.row() + 1; row++)
+                for (int column = entry.column() - 1; column <= entry.column() + 1; column++)
+                    grid.reserveCellForReconstruction(row, column);
+        }
+        else grid.reserveCellForReconstruction(entry.row(), entry.column());
         reconstructionQueue.addLast(entry);
     }
 
@@ -305,7 +314,7 @@ public class InsuranceManager
             {
                 Construction construction = grid.getCell(row, column).getConstruction();
 
-                if (needsTsunamiCoverage(construction, row, column))
+                if (needsTsunamiCoverage(construction, row, column) && !buildings.contains(construction))
                 {
                     buildings.add(construction);
                 }
@@ -466,7 +475,8 @@ public class InsuranceManager
                 || type == ConstructionType.POWER_PLANT || type == ConstructionType.WASTE_TREATMENT_PLANT
                 || type == ConstructionType.BANK || type == ConstructionType.CONSTRUCTION_COMPANY
                 || type == ConstructionType.POLICE_STATION || type == ConstructionType.FIRE_STATION
-                || type == ConstructionType.MILITARY_BASE || type == ConstructionType.PORT;
+                || type == ConstructionType.MILITARY_BASE || type == ConstructionType.PORT
+                || type == ConstructionType.CASINO || type == ConstructionType.STADIUM;
     }
 
     // Restituisce il costo base dell'assicurazione per il tipo di costruzione.
@@ -486,6 +496,8 @@ public class InsuranceManager
                     POLICE_STATION_COST;
             case WASTE_TREATMENT_PLANT -> WASTE_TREATMENT_COST;
             case PORT -> PORT_COST;
+            case CASINO -> CASINO_COST;
+            case STADIUM -> STADIUM_COST;
             case MILITARY_BASE -> MILITARY_BASE_COST;
             default -> 0;
         };

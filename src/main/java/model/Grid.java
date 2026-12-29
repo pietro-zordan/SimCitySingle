@@ -34,6 +34,7 @@ public class Grid
     private final NavigableMap<Integer, Cell> occupiedCells = new TreeMap<>();
     private final NavigableMap<Integer, PowerPlant> powerPlants = new TreeMap<>();
     private boolean[][] reconstructionReserved;
+    private boolean stadiumReservedForReconstruction;
     private final EnergyManager energyManager;
     private final GrassGenerator grassGenerator;
     private final List<ExplosionInfo> explosions = new ArrayList<>();
@@ -182,8 +183,8 @@ public class Grid
 
         if (construction instanceof Stadium stadium)
         {
-            if (stadiumCenter() != null)
-                throw new IllegalStateException("Puoi avere un solo stadio, anche in costruzione.");
+            if (stadiumCenter() != null || stadiumReservedForReconstruction)
+                throw new IllegalStateException("Puoi avere un solo stadio, anche in costruzione o ricostruzione.");
             if (!Stadium.hasRoad(this, row, column))
                 throw new IllegalStateException("Serve una strada lungo un lato dello stadio.");
             stadium.occupy(this, row, column);
@@ -284,13 +285,21 @@ public class Grid
 
         int destructionRadius = construction.prepareForRemoval();
 
-        if (construction instanceof Stadium stadium) stadium.vacate(this);
+        int damageRow = row;
+        int damageColumn = column;
+        if (construction instanceof Stadium stadium)
+        {
+            Stadium.Section section = stadium.section(row, column);
+            damageRow = row + 1 - section.row();
+            damageColumn = column + 1 - section.column();
+            stadium.vacate(this);
+        }
         else cell.removeConstruction();
 
-        // Una cella svuotata da un'esplosione non verrà registrata una seconda volta.
+        // Registra lo stadio una sola volta, usando il centro anche se è colpito un settore.
         if (damage != null && !(construction instanceof Grass))
         {
-            damage.add(new ReconstructionEntry(construction, row, column));
+            damage.add(new ReconstructionEntry(construction, damageRow, damageColumn));
         }
 
         if (destructionRadius > 0)
@@ -759,6 +768,11 @@ public class Grid
        i normali vincoli di piazzamento. */
     public void restoreConstruction(Construction construction, int row, int column)
     {
+        restoreConstruction(construction, row, column, false);
+    }
+
+    private void restoreConstruction(Construction construction, int row, int column, boolean reconstruction)
+    {
         if (construction == null)
         {
             throw new IllegalArgumentException("The construction cannot be null");
@@ -776,7 +790,7 @@ public class Grid
             throw new IllegalStateException("Two saved constructions occupy the same cell");
         }
 
-        if (construction instanceof Stadium stadium) stadium.occupy(this, row, column);
+        if (construction instanceof Stadium stadium) stadium.occupy(this, row, column, reconstruction);
         else cell.placeConstruction(construction);
 
         construction.initializeAfterPlacement(this, row, column);
@@ -795,8 +809,13 @@ public class Grid
     // Ripristina soltanto l'edificio ricostruito senza azzerare le code delle centrali.
     public void restoreReconstructedBuilding(Construction construction, int row, int column)
     {
-        restoreConstruction(construction, row, column);
-        construction.setRoadConnected(hasAdjacentRoad(getCell(row, column)));
+        restoreConstruction(construction, row, column, true);
+        if (construction instanceof Stadium)
+        {
+            construction.setRoadConnected(Stadium.hasRoad(this, row, column));
+            stadiumReservedForReconstruction = false;
+        }
+        else construction.setRoadConnected(hasAdjacentRoad(getCell(row, column)));
         energyManager.updatePowerConnections();
     }
 
@@ -977,9 +996,14 @@ public class Grid
     }
 
 
+    void reserveStadiumForReconstruction() { stadiumReservedForReconstruction = true; }
+
+    public boolean isStadiumReservedForReconstruction() { return stadiumReservedForReconstruction; }
+
     // Rimuove tutte le riserve delle celle per la ricostruzione.
     public void releaseAllReconstructionReservations()
     {
+        stadiumReservedForReconstruction = false;
         for (int row = 0; row < numberOfRows; row++)
         {
             for (int column = 0; column < numberOfColumns; column++)

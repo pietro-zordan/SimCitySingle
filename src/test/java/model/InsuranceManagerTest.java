@@ -77,6 +77,41 @@ class InsuranceManagerTest
         assertEquals(0, insurance.getTsunamiInsuranceCost());
     }
 
+    @Test
+    void casinoAndAllNineStadiumCellsAreInsuredOnceAndRebuiltAtTheirOriginalPosition()
+    {
+        Grid grid = new Grid();
+        grid.restoreConstruction(new Bank(), 10, 10);
+        Stadium stadium = new Stadium();
+        stadium.restoreWork(Stadium.BUILD_TICKS);
+        Casino casino = new Casino();
+        grid.restoreConstruction(stadium, 4, 5);
+        grid.restoreConstruction(casino, 1, 10);
+        City city = new City(grid, new StandardPolicy(), 20000);
+        InsuranceManager insurance = new InsuranceManager(city, grid);
+        assertEquals(2, insurance.getTsunamiInsuranceBuildingCount());
+        assertEquals(11400, insurance.getTsunamiInsuranceCost());
+        assertTrue(insurance.buyTsunamiInsurance());
+        assertTrue(stadium.isTsunamiInsured());
+        assertTrue(casino.isTsunamiInsured());
+        var damage = new ArrayList<ReconstructionEntry>();
+        grid.removeConstruction(3, 4, damage);
+        grid.removeConstruction(1, 10, damage);
+        assertEquals(4, damage.get(0).row());
+        assertEquals(5, damage.get(0).column());
+        insurance.registerTsunamiDamage(damage, "UP");
+        assertTrue(grid.isStadiumReservedForReconstruction());
+        assertTrue(grid.isCellReservedForReconstruction(5, 6));
+        insurance.startTsunamiReconstruction();
+        insurance.updateReconstruction();
+        for (int row = 3; row <= 5; row++)
+            for (int column = 4; column <= 6; column++)
+                assertSame(stadium, grid.getCell(row, column).getConstruction());
+        assertSame(casino, grid.getCell(1, 10).getConstruction());
+        assertFalse(grid.isStadiumReservedForReconstruction());
+        assertEquals(0, insurance.getTsunamiInsuranceCost());
+    }
+
     // Verifica che le nuove costruzioni richiedano un'estensione manuale dell'assicurazione.
     @Test
     void newBuildingRequiresManualInsuranceExtension()

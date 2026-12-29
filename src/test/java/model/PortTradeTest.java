@@ -115,7 +115,7 @@ class PortTradeTest
         assertFalse(trade.deliver(dock, first, city));
         assertEquals(0, trade.stockOf(CLOTHING));
         assertEquals(0, trade.stockOf(FURNITURE));
-        assertEquals(2300, city.getBudget());
+        assertEquals(5500, city.getBudget());
         dock.depart(first);
         assertSame(next, dock.cargo().first());
         assertNull(dock.cargo().waiting());
@@ -123,21 +123,24 @@ class PortTradeTest
     }
 
     @Test
-    void eachPierHasTwoSlotsAndAllShareThreeArrivalsInAnyTwelveTicks()
+    void eachPierHasTwoSlotsAndItsOwnThreeArrivalsInAnyTwelveTicks()
     {
         var trade = new PortTrade();
         var a = new Port();
         var b = new Port();
-        assertNotNull(trade.approach(a, 400));
-        assertNotNull(trade.approach(a, 400));
-        assertNull(trade.approach(a, 400));
-        assertNotNull(trade.approach(b, 401));
-        assertNull(trade.approach(b, 411));
-        assertNotNull(trade.approach(b, 412));
-        var c = new Port();
-        assertNotNull(trade.approach(c, 412));
-        assertNull(trade.approach(c, 412));
-        assertNotNull(trade.approach(c, 413));
+        for (int i = 0; i < 3; i++)
+        {
+            var first = trade.approach(a, 400);
+            var second = trade.approach(b, 401);
+            assertNotNull(first);
+            assertNotNull(second);
+            a.depart(first);
+            b.depart(second);
+        }
+        assertNull(trade.approach(a, 411));
+        assertNull(trade.approach(b, 412));
+        assertNotNull(trade.approach(a, 412));
+        assertNotNull(trade.approach(b, 413));
     }
 
     @Test
@@ -173,11 +176,17 @@ class PortTradeTest
         assertEquals(first, ships.first());
         assertTrue(ships.paid());
         assertFalse(loaded.deliverCargo(0, 1, ships.first()));
-        assertNull(loaded.approachPort(0, 5));
+        assertNotNull(loaded.approachPort(0, 5));
+        assertNull(loaded.approachPort(0, 1));
         assertEquals(100000 + first.reward(), loaded.getBudget());
         loaded.leavePort(0, 1, ships.first());
         assertTrue(loaded.deliverCargo(0, 1, ships.waiting()));
         assertEquals(100000 + first.reward() + next.reward(), loaded.getBudget());
+        var third = loaded.approachPort(0, 1);
+        assertNotNull(third);
+        loaded.leavePort(0, 1, ships.waiting());
+        loaded.leavePort(0, 1, third);
+        assertNull(reload(loaded).approachPort(0, 1));
     }
 
     @Test
@@ -197,7 +206,7 @@ class PortTradeTest
         assertFalse(game.deliverCargo(0, 14, game.cargoAt(0, 14).first()));
         assertEquals(20, game.stockOf(FURNITURE));
         assertEquals(70, game.stockOf(CLOTHING));
-        assertEquals(100800, game.getBudget());
+        assertEquals(104000, game.getBudget());
     }
 
     @Test
@@ -216,6 +225,9 @@ class PortTradeTest
         assertSame(waiting, game.cargoAt(0, 1).first());
         assertEquals(100000, game.getBudget());
         assertEquals(200, game.stockOf(CLOTHING));
+        var third = game.approachPort(0, 1);
+        assertNotNull(third);
+        assertTrue(game.cancelCargo(0, 1, third));
         assertNull(game.approachPort(0, 1));
         assertTrue(game.deliverCargo(0, 1, waiting));
         assertFalse(game.cancelCargo(0, 1, waiting));
@@ -241,12 +253,12 @@ class PortTradeTest
     @Test
     void rewardDependsOnTotalRegardlessOfMix()
     {
-        checkPayment(Map.of(CLOTHING, 30), 500);
-        checkPayment(Map.of(CLOTHING, 10, FURNITURE, 20), 500);
-        checkPayment(Map.of(GROCERIES, 50), 800);
-        checkPayment(Map.of(CLOTHING, 10, GROCERIES, 10, FURNITURE, 30), 800);
-        checkPayment(Map.of(FURNITURE, 100), 1000);
-        checkPayment(Map.of(CLOTHING, 20, GROCERIES, 50, FURNITURE, 30), 1000);
+        checkPayment(Map.of(CLOTHING, 30), 2500);
+        checkPayment(Map.of(CLOTHING, 10, FURNITURE, 20), 2500);
+        checkPayment(Map.of(GROCERIES, 50), 4000);
+        checkPayment(Map.of(CLOTHING, 10, GROCERIES, 10, FURNITURE, 30), 4000);
+        checkPayment(Map.of(FURNITURE, 100), 7500);
+        checkPayment(Map.of(CLOTHING, 20, GROCERIES, 50, FURNITURE, 30), 7500);
     }
 
     private void checkPayment(Map<Product, Integer> items, int expected)
@@ -288,7 +300,7 @@ class PortTradeTest
         String json = "{\"items\":{\"CLOTHING\":10,\"FURNITURE\":30}}";
         var order = new Gson().fromJson(json, PortTrade.Order.class);
         assertEquals(50, order.total());
-        assertEquals(800, order.reward());
+        assertEquals(4000, order.reward());
         assertEquals(2, order.items().size());
     }
 }

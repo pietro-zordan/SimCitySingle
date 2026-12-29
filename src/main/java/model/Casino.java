@@ -5,6 +5,7 @@ public final class Casino extends Construction
 {
     public static final int MIN = 500, MAX = 2000;
     public static final int MAINTENANCE = 500;
+    public static final int VIP_REVENUE = 2000;
 
     public Casino() { super(MIN, 300, -250_000); }
 

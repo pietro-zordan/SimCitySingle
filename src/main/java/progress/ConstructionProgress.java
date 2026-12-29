@@ -34,6 +34,7 @@ public class ConstructionProgress {
     private Product product;
     private int productionTicks;
     private Port.Cargo cargo;
+    private java.util.List<Integer> portArrivalTicks;
     private int stadiumWork;
 
     // Crea i dati di salvataggio della costruzione con i valori predefiniti delle protezioni.
@@ -106,7 +107,11 @@ public class ConstructionProgress {
                 construction.isTsunamiInsured(), fireProtected, terroristicGroupLifetimeTicks);
 
         if (construction instanceof model.Stadium stadium) progress.stadiumWork = stadium.work();
-        if (construction instanceof Port port) progress.cargo = port.cargo();
+        if (construction instanceof Port port)
+        {
+            progress.cargo = port.cargo();
+            progress.portArrivalTicks = port.saveArrivalTicks();
+        }
         if (construction instanceof Commercial shop)
         {
             progress.product = shop.getProduct();
@@ -218,7 +223,11 @@ public class ConstructionProgress {
 
         construction.setTsunamiInsured(tsunamiInsured);
         if (construction instanceof model.Stadium stadium) stadium.restoreWork(stadiumWork);
-        if (construction instanceof Port port) port.restoreCargo(cargo);
+        if (construction instanceof Port port)
+        {
+            port.restoreCargo(cargo);
+            port.restoreArrivalTicks(portArrivalTicks);
+        }
         if (construction instanceof Commercial shop) shop.restoreProductionTicks(productionTicks);
 
         if (construction instanceof NuclearPlant)

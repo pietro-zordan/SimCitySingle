@@ -240,6 +240,19 @@ class ControllerTest {
         assertNotNull(controller.createProgress());
     }
 
+    @Test
+    void failedTickCheckpointRestoresBudgetTickAndConstructions()
+    {
+        Controller game = new Controller();
+        var checkpoint = game.createTickCheckpoint();
+        game.placeConstruction(ConstructionType.ROAD, 0, 1);
+        game.updateOfOneTick();
+        Controller restored = game.restoreTickCheckpoint(checkpoint);
+        assertEquals(0, restored.getCurrentTick());
+        assertEquals(2500, restored.getBudget());
+        assertTrue(restored.getCellState(0, 1).empty());
+    }
+
     // Verifica il tipo dell'evento attivo restituito dal controller.
     @Test
     void getActiveEventType() {

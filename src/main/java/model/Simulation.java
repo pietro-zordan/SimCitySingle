@@ -143,7 +143,16 @@ public class Simulation{
     }
 
     public PortTrade.State saveTrade() { return trade.save(); }
-    public void restoreTrade(PortTrade.State state) { trade.restore(state); }
+    public void restoreTrade(PortTrade.State state)
+    {
+        trade.restore(state);
+        // I vecchi salvataggi non distinguevano i porti: conserva la quota pregressa
+        // su ciascun porto, solo finché non scadono gli arrivi della vecchia finestra.
+        if (state != null && state.arrivals() != null && !state.arrivals().isEmpty())
+            for (Construction construction : grid.getConstructions())
+                if (construction instanceof Port port && port.saveArrivalTicks().isEmpty())
+                    port.restoreArrivalTicks(state.arrivals());
+    }
 
     public EventState saveEventState()
     {

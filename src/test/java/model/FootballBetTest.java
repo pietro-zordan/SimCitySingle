@@ -135,6 +135,24 @@ class FootballBetTest
         assertEquals(100000, restored.getBudget());
     }
 
+    @Test void officialMatchRevenueIsPaidOnceAndSurvivesReload()
+    {
+        var c = city();
+        assertEquals(0, c.claimMatchRevenue());
+        assertTrue(c.matchCalendar().startFriendly(true));
+        assertEquals(0, c.claimMatchRevenue());
+        double kickoff = c.matchCalendar().kickoff(0);
+        c.matchCalendar().update(kickoff + 1, true);
+        assertEquals(Stadium.MATCH_REVENUE, c.claimMatchRevenue());
+        assertEquals(100000 + Stadium.MATCH_REVENUE, c.getBudget());
+        assertEquals(0, c.claimMatchRevenue());
+        var restored = c.createProgress().restoreController();
+        assertEquals(0, restored.claimMatchRevenue());
+        assertEquals(c.getBudget(), restored.getBudget());
+        restored.matchCalendar().update(restored.matchCalendar().kickoff(1) + 1, true);
+        assertEquals(Stadium.MATCH_REVENUE, restored.claimMatchRevenue());
+    }
+
     @Test void largeWinCannotTurnTheCityBudgetNegative()
     {
         var calendar = new MatchCalendar();

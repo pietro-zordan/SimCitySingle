@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-// Un solo magazzino e una sola quota di arrivi per tutti i porti della città.
+// Magazzino comune, ma quota di arrivi indipendente per ogni porto.
 public final class PortTrade
 {
-    private static final Map<Integer, Integer> REWARDS = Map.of(30, 500, 50, 800, 100, 1000);
+    private static final Map<Integer, Integer> REWARDS = Map.of(30, 2500, 50, 4000, 100, 7500);
     private static final List<Integer> TOTALS = REWARDS.keySet().stream().sorted().toList();
     public static final int CAPACITY_PER_PRODUCT = 150;
     private static final int MAX_ARRIVALS = 3;
@@ -52,7 +52,6 @@ public final class PortTrade
     public record State(Map<Product, Long> stock, List<Integer> arrivals) { }
 
     private final EnumMap<Product, Long> stock = new EnumMap<>(Product.class);
-    private final List<Integer> arrivals = new ArrayList<>();
     long stockOf(Product product) { return stock.getOrDefault(product, 0L); }
 
     void produce(Commercial shop)
@@ -67,8 +66,7 @@ public final class PortTrade
     Order approach(Port port, int tick)
     {
         if (port.cargo().waiting() != null) return null;
-        arrivals.removeIf(arrival -> arrival <= tick - WINDOW);
-        if (arrivals.size() >= MAX_ARRIVALS) return null;
+        if (!port.canAcceptArrival(tick, WINDOW, MAX_ARRIVALS)) return null;
 
         var random = ThreadLocalRandom.current();
         // Prima scegliamo il totale, poi dividiamo i lotti da 10 tra uno o più prodotti.
@@ -87,7 +85,7 @@ public final class PortTrade
         }
         Order order = new Order(items);
         port.enqueue(order);
-        arrivals.add(tick);
+        port.registerArrival(tick);
         return order;
     }
 
@@ -109,14 +107,14 @@ public final class PortTrade
         return true;
     }
 
-    State save() { return new State(Map.copyOf(stock), List.copyOf(arrivals)); }
+    // Il secondo campo rimane per leggere i vecchi salvataggi con quota globale.
+    State save() { return new State(Map.copyOf(stock), List.of()); }
 
     void restore(State state)
     {
         if (state == null) return;
         stock.clear();
         stock.putAll(state.stock);
-        arrivals.clear();
-        arrivals.addAll(state.arrivals);
+
     }
 }

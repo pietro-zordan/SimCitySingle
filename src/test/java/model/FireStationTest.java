@@ -100,6 +100,7 @@ class FireStationTest
     {
         var grid = street();
         grid.restoreConstruction(new FireStation(), 2, 2);
+        grid.restoreConstruction(new FireStation(), 2, 7);
         for (int col = 4; col <= 6; col++) grid.restoreConstruction(new Residential(), 4, col);
         var fire = new Fire(new City(grid, new StandardPolicy()), grid);
         var middle = grid.getCell(4, 5);
@@ -111,6 +112,59 @@ class FireStationTest
         assertTrue(fire.extinguish(grid.getCell(4, 6)));
         assertEquals(3, fire.getInvolvedCells().size());
         assertTrue(fire.getQueuedCells().isEmpty());
+    }
+
+    @Test
+    void oneStationSavesOnlyOneBuildingRegardlessOfAnimationOrReload()
+    {
+        for (boolean animate : new boolean[]{true, false})
+        {
+            var grid = street();
+            grid.restoreConstruction(new FireStation(), 2, 2);
+            grid.restoreConstruction(new Residential(), 4, 3);
+            grid.restoreConstruction(new Residential(), 4, 5);
+            var city = new City(grid, new StandardPolicy());
+            var fire = new Fire(city, grid);
+            var first = grid.getCell(4, 3);
+            var second = grid.getCell(4, 5);
+            fire.igniteBuilding(first);
+            fire.igniteBuilding(second);
+            assertEquals(1, fire.routes().size());
+            if (animate)
+            {
+                assertTrue(fire.extinguish(first, new Position(2, 2)));
+                assertTrue(fire.routes().isEmpty());
+                assertFalse(fire.extinguish(second));
+                var gson = new Gson();
+                var saved = gson.fromJson(gson.toJson(EventState.capture(fire, 0, grid)), EventState.class);
+                fire = (Fire) saved.restore(city, grid, new MissileDefense());
+                assertFalse(fire.extinguish(second));
+            }
+            fire.updateOfOneTick();
+            assertFalse(first.isEmpty());
+            assertTrue(second.isEmpty());
+            assertTrue(fire.getUsedStations().isEmpty());
+        }
+    }
+
+    @Test
+    void twoStationsSaveTwoBuildingsAndOnlyTheirOwnAssignedTargets()
+    {
+        var grid = street();
+        grid.restoreConstruction(new FireStation(), 2, 2);
+        grid.restoreConstruction(new FireStation(), 2, 7);
+        grid.restoreConstruction(new Residential(), 4, 3);
+        grid.restoreConstruction(new Residential(), 4, 6);
+        var fire = new Fire(new City(grid, new StandardPolicy()), grid);
+        var first = grid.getCell(4, 3);
+        var second = grid.getCell(4, 6);
+        fire.igniteBuilding(first);
+        fire.igniteBuilding(second);
+        assertFalse(fire.extinguish(first, new Position(2, 7)));
+        assertTrue(fire.extinguish(first, new Position(2, 2)));
+        fire.updateOfOneTick();
+        assertFalse(first.isEmpty());
+        assertFalse(second.isEmpty());
     }
 
     @Test

@@ -16,7 +16,7 @@ import model.EnergyManager.Position;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 
 // Coordinate locali della griglia: mezzo, manichette e getti seguono anche lo zoom.
 final class FireBrigadeView extends Canvas
@@ -47,7 +47,7 @@ final class FireBrigadeView extends Canvas
 
     private final GraphicsContext g = getGraphicsContext2D();
     private final Map<Position, Mission> missions = new LinkedHashMap<>();
-    private Predicate<Position> finish = p -> false;
+    private BiPredicate<Position, Position> finish = (station, target) -> false;
     private double step;
 
     FireBrigadeView()
@@ -65,7 +65,7 @@ final class FireBrigadeView extends Canvas
         setVisible(!missions.isEmpty());
     }
 
-    void onArrival(Predicate<Position> finish) { this.finish = finish; }
+    void onArrival(BiPredicate<Position, Position> finish) { this.finish = finish; }
 
     void dispatch(Controller controller, double time)
     {
@@ -159,7 +159,7 @@ final class FireBrigadeView extends Canvas
                 pos = pos.add(side.multiply(8 * Math.min(1, parked / SPRAY_START)));
             }
             m.previous = pos;
-            if (engine.spraying && parked >= PUT_OUT && finish.test(engine.target)) engine.spraying = false;
+            if (engine.spraying && parked >= PUT_OUT && finish.test(engine.station, engine.target)) engine.spraying = false;
 
             // Un solo suono per tipo, anche se intervengono più caserme.
             boolean jet = engine.spraying && parked > SPRAY_START;

@@ -896,8 +896,13 @@ public class Simulation{
 
     public boolean extinguish(int row, int column)
     {
+        return extinguish(row, column, null);
+    }
+
+    public boolean extinguish(int row, int column, EnergyManager.Position station)
+    {
         if (!(activeEvent instanceof Fire fire) || !grid.isInside(row, column)
-                || !fire.extinguish(grid.getCell(row, column))) return false;
+                || !fire.extinguish(grid.getCell(row, column), station)) return false;
         finishFireIfContained(fire);
         return true;
     }

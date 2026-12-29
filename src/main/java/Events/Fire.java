@@ -38,6 +38,8 @@ public class Fire extends Event{
 
     // Conserva l'abbinamento fra edificio e caserma quando un'altra squadra finisce prima.
     private final Map<Cell, Position> assigned = new LinkedHashMap<>();
+    // Ogni caserma può salvare un solo edificio nella stessa ondata dell'incendio.
+    private final Set<Position> usedStations = new LinkedHashSet<>();
 
     // Inizializza l'incendio e il valore necessario per il suo avvio casuale.
     public Fire(City city, Grid grid) {
@@ -160,7 +162,8 @@ public class Fire extends Event{
         for (Cell target : cellsToBurnNextTick)
         {
             if (!isBurnable(target)) continue;
-            var routes = FireStation.routes(grid, target, cellsToBurnNextTick, grid.getFireStationCount());
+            var routes = FireStation.routes(grid, target, cellsToBurnNextTick, grid.getFireStationCount())
+                    .stream().filter(route -> !usedStations.contains(route.get(0))).toList();
             choices.put(target, routes);
             for (var route : routes)
             {
@@ -217,9 +220,24 @@ public class Fire extends Event{
     // Si salva la costruzione raggiunta. Le scintille possono aver già acceso i vicini.
     public boolean extinguish(Cell target)
     {
+        return extinguish(target, null);
+    }
+
+    // Se l'intervento arriva dalla GUI deve corrispondere al mezzo realmente assegnato.
+    public boolean extinguish(Cell target, Position station)
+    {
+        routes();
+        Position assignedStation = assigned.get(target);
+        if (assignedStation == null || station != null && !station.equals(assignedStation)) return false;
+        return completeIntervention(target, assignedStation);
+    }
+
+    private boolean completeIntervention(Cell target, Position station)
+    {
         if (!cellsToBurnNextTick.contains(target) || !isBurnable(target)
-                || FireStation.route(grid, target, cellsToBurnNextTick).isEmpty()) return false;
+                || !usedStations.add(station)) return false;
         cellsToBurnNextTick.remove(target);
+        assigned.remove(target);
         spread(target);
         return true;
     }
@@ -227,17 +245,21 @@ public class Fire extends Event{
     @Override
     public void updateOfOneTick()
     {
+        // Completa solo gli interventi assegnati ai mezzi ancora disponibili.
+        // Si fissano i percorsi prima di distruggere gli edifici rimasti.
+        for (var route : routes())
+            completeIntervention(destination(route), route.get(0));
+
         for (Cell cell : new ArrayList<>(cellsToBurnNextTick))
-        {
-            // Saltare l'animazione non deve modificare il risultato del soccorso.
-            if (!extinguish(cell)) burn(cell);
-        }
+            burn(cell);
         cellsToBurnNextTick.clear();
         for (Cell cell : queued)
         {
             if (isBurnable(cell)) cellsToBurnNextTick.add(cell);
         }
         queued.clear();
+        assigned.clear();
+        usedStations.clear();
         generation++;
         city.refreshStatistics();
     }
@@ -249,6 +271,17 @@ public class Fire extends Event{
     }
 
     public List<Cell> getQueuedCells() { return new ArrayList<>(queued); }
+
+    public List<Position> getUsedStations() { return new ArrayList<>(usedStations); }
+
+    public void restoreUsedStations(List<Position> stations)
+    {
+        usedStations.clear();
+        if (stations != null)
+            for (Position station : stations)
+                if (station != null && grid.isInside(station.row(), station.column()))
+                    usedStations.add(station);
+    }
 
     public void restoreSpread(int elapsed, List<Cell> saved)
     {
@@ -287,6 +320,7 @@ public class Fire extends Event{
     {
         cellsToBurnNextTick.clear();
         assigned.clear();
+        usedStations.clear();
         involvedCells.clear();
         queued.clear();
         generation = 0;

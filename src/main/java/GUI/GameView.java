@@ -790,8 +790,8 @@ public final class GameView implements GameObserver
         });
         dayNight.raining.addListener((property, previous, raining) -> syncRain());
         syncRain();
-        dayNight.brigade().onArrival(target ->
-                canInteract() && controller.extinguish(target.row(), target.column()));
+        dayNight.brigade().onArrival((station, target) ->
+                canInteract() && controller.extinguish(target.row(), target.column(), station));
         // Il volo passa davanti alla mappa e dietro ai pannelli. Non entra nel layout.
         centralContent.getChildren().addAll(background.flight(), background.flock(), dayNight.effects());
         leftPanel.setViewOrder(-1);

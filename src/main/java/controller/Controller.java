@@ -863,7 +863,12 @@ public final class Controller
 
     public boolean extinguish(int row, int column)
     {
-        if (!simulation.extinguish(row, column)) return false;
+        return extinguish(row, column, null);
+    }
+
+    public boolean extinguish(int row, int column, EnergyManager.Position station)
+    {
+        if (!simulation.extinguish(row, column, station)) return false;
         notifyObservers();
         return true;
     }

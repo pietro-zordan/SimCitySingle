@@ -23,9 +23,12 @@ final class CruiseShip extends javafx.scene.layout.Pane
             new Stop(0,WHITE),new Stop(0.23,GOLD),new Stop(1,Color.TRANSPARENT));
     private final Canvas wash = new Canvas(460, 162);
     private final Canvas hull = new Canvas(460, 162);
-    private final Canvas lamps = new Canvas(460, 162);
+    // Il ponte dei passeggeri si allunga quando si lascia spazio a un mercantile.
+    private final Canvas lamps = new Canvas(460, 270);
     private double start = Double.NaN;
+    private HarborView harbor;
     private HarborView.Berth port;
+    private double lastMove, previousLane;
     private StreetTraffic.Cell pier;
     private CruiseShuttle shuttle;
     StreetTraffic.Cell pier() { return pier; }
@@ -43,11 +46,13 @@ final class CruiseShip extends javafx.scene.layout.Pane
         paintHull(hull.getGraphicsContext2D());
     }
 
+    boolean southernDock() { return side == HarborView.Side.SOUTH; }
     boolean active() { return !Double.isNaN(start); }
     void cancel()
     {
         if (shuttle != null) shuttle.clear();
         shuttle = null;
+        harbor = null;
         start = Double.NaN;
         pier = null;
         setVisible(false);
@@ -61,6 +66,9 @@ final class CruiseShip extends javafx.scene.layout.Pane
         if (dock == null) return false;
         start = now;
         this.shuttle = shuttle;
+        this.harbor = harbor;
+        lastMove = now;
+        previousLane = 0;
         side = dock.side();
         lastPaint = -1;
         return true;
@@ -78,7 +86,7 @@ final class CruiseShip extends javafx.scene.layout.Pane
         width = w;
         height = h;
         // Sul lato sud la corsia passa fra la costa e i pulsanti di costruzione.
-        scale = Math.min(1.05, dock.unit() / (side == HarborView.Side.SOUTH ? 59 : 49));
+        scale = Math.min(1.05, dock.unit() / (southernDock() ? 63 : 49));
         setScaleX(scale);
         setScaleY(scale);
         setVisible(true);
@@ -103,15 +111,22 @@ final class CruiseShip extends javafx.scene.layout.Pane
         double before = port.before(width,height);
         double after = port.after(width,height);
         // Sosta accanto alle portacontainer, senza impegnare un posto o attraversare la griglia.
-        double stop = (after > before ? 1 : -1) * 211 * scale;
+        double stop = (after >= 380 * scale || after >= before ? 1 : -1) * 220 * scale;
         double along = stop + d * (d < 0 ? before + stop + 160 * scale : after - stop + 160 * scale);
-        boolean south = side == HarborView.Side.SOUTH;
+        boolean south = southernDock();
         double bend = south ? 0 : Math.min(1, Math.abs(d) * 5);
-        double offshore = ((south ? 48 : 54) + 70 * bend + 1.4 * Math.sin(age * 1.7)) * scale;
+        double lane = harbor.cruiseLane(port, along, scale, ((south ? 48 : 54) + 70*bend)*scale);
+        // Rientra gradualmente anche se una barca viene rimossa durante la manovra.
+        double elapsed = Math.max(0, now - lastMove);
+        lane = Math.max(lane, (previousLane - elapsed*80)*scale);
+        double turn = elapsed > 0 ? (previousLane - lane/scale)/elapsed : 0;
+        previousLane = lane/scale;
+        lastMove = now;
+        double offshore = lane + 1.4 * Math.sin(age * 1.7) * scale;
         double a = Math.toRadians(angle);
         double x = port.x() + along * Math.cos(a) + offshore * Math.sin(a);
         double y = port.y() + along * Math.sin(a) - offshore * Math.cos(a);
-        setRotate(angle + Math.sin(age * 1.1) * 0.55 + Math.signum(-d) * Math.sin(bend * Math.PI) * 6);
+        setRotate(angle + Math.sin(age * 1.1) * 0.55 + Math.max(-3, Math.min(3, turn * 0.08)) * Math.min(1, speed*10));
         relocate(x - 230, y - 81);
         if (now - lastPaint > 0.064)
         {
@@ -120,6 +135,27 @@ final class CruiseShip extends javafx.scene.layout.Pane
             if (age >= ARRIVAL && age < DEPARTURE)
                 shuttle.gangway(lamps.getGraphicsContext2D(), now, -stop / scale, offshore / scale);
         }
+    }
+
+    // Per le barche da diporto la corsia libera è quella esterna.
+    // La distanza cresce gradualmente già prima di incrociare la prua.
+    BoatTraffic.Pose pass(BoatTraffic.Trip trip, BoatTraffic.Pose boat)
+    {
+        if (!isVisible()) return boat;
+        boolean vertical = side == HarborView.Side.EAST || side == HarborView.Side.WEST;
+        if (trip.vertical() != vertical || side == HarborView.Side.NORTH
+                || vertical && trip.left() != (side == HarborView.Side.WEST)) return boat;
+        double dx = boat.x() - (getLayoutX() + 230);
+        double dy = boat.y() - (getLayoutY() + 81);
+        double gap = Math.abs(vertical ? dy : dx) - 154*scale - 36*boat.scale();
+        double t = Math.max(0, Math.min(1, 1 - gap/(200*scale)));
+        double sign = vertical && trip.left() ? -1 : 1;
+        double height = trip.type() == BoatTraffic.Type.SAIL ? 56 : 40;
+        double offset = 55*scale + height*boat.scale() - sign*(vertical ? dx : dy);
+        if (offset <= 0 || t == 0) return boat;
+        double shift = sign*offset*t*t*(3-2*t);
+        return new BoatTraffic.Pose(boat.x() + (vertical ? shift : 0), boat.y() + (vertical ? 0 : shift),
+                boat.scale(), boat.tilt());
     }
 
     private static void box(GraphicsContext g, Color color, double x, double y, double w, double h, double r)
@@ -224,7 +260,7 @@ final class CruiseShip extends javafx.scene.layout.Pane
         var g = lamps.getGraphicsContext2D();
         for (var layer : new GraphicsContext[]{water,g})
         {
-            layer.clearRect(0,0,460,162);
+            layer.clearRect(0,0,460,layer.getCanvas().getHeight());
             layer.save();
             layer.translate(230,81);
         }

@@ -24,6 +24,7 @@ final class BoatTraffic extends Canvas
     private static final Color FOAM = Color.web("#e1ffff");
     private static final Color GOLD = Color.web("#ffe48b");
     private final long seed;
+    private final CruiseShip cruise;
     private long day = -1;
     private Trip[] trips;
     final BoatWake trail = new BoatWake();
@@ -32,8 +33,11 @@ final class BoatTraffic extends Canvas
     private double screenWidth, screenHeight, cell, offsetX, offsetY;
     private Bounds shore;
 
-    BoatTraffic(long seed)
+    BoatTraffic(long seed) { this(seed, null); }
+
+    BoatTraffic(long seed, CruiseShip cruise)
     {
+        this.cruise = cruise;
         this.seed = seed;
         setManaged(false);
         setMouseTransparent(true);
@@ -88,6 +92,12 @@ final class BoatTraffic extends Canvas
         return new Pose(along, coast.getMaxY() + channel * 0.67 + drift, scale, tilt);
     }
 
+    private Pose course(Trip trip, double w, double h, Bounds coast, double progress, double cellSize)
+    {
+        Pose boat = position(trip, w, h, coast, progress, cellSize);
+        return cruise == null ? boat : cruise.pass(trip, boat);
+    }
+
     Trip passingTrip()
     {
         if (current == null || !isVisible()) return null;
@@ -116,7 +126,7 @@ final class BoatTraffic extends Canvas
     {
         if (current == null) return;
         double elapsed = time - day * DayCycle.SECONDS - current.start;
-        Pose p = position(current, screenWidth, screenHeight, shore, elapsed / current.duration, cell);
+        Pose p = course(current, screenWidth, screenHeight, shore, elapsed / current.duration, cell);
         relocate(p.x - offsetX, p.y - offsetY);
     }
 
@@ -132,7 +142,7 @@ final class BoatTraffic extends Canvas
         {
             double progress = (time % DayCycle.SECONDS - trip.start) / trip.duration;
             if (trip == swallowed || progress < 0 || progress >= 1) continue;
-            Pose p = position(trip, w, h, coast, progress, cellSize);
+            Pose p = course(trip, w, h, coast, progress, cellSize);
             if (p.scale <= 0) break;
             if (trip != current || w != screenWidth || h != screenHeight || !coast.equals(shore)) trail.reset();
             current = trip;

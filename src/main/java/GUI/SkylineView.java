@@ -29,7 +29,7 @@ final class SkylineView extends Pane
     final CoastFrame frame = new CoastFrame();
     final CruiseShip cruise = new CruiseShip();
     private final IslandWater water = new IslandWater();
-    final BoatTraffic boats = new BoatTraffic(new Random().nextLong());
+    final BoatTraffic boats = new BoatTraffic(new Random().nextLong(), cruise);
     private final Canvas disc = new Canvas();
     private final Canvas aircraft = new Canvas(220, 42);
     private final Canvas flock = new Canvas(150, 100);
@@ -125,9 +125,9 @@ final class SkylineView extends Pane
         water.update(w, h, coast, light, seconds, snow, sunset, dawn);
         frame.update(grid, coast);
         drawSky(w, h);
-        boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         harbor.draw(w, h, grid, coast, time, lighting.lights(), snow);
         cruise.update(time, w, h, harbor.cruiseDock(cruise.pier()));
+        boats.draw(w, h, coast, viewport.cellSizeOnScreen(), time, lighting.lights(), snow, rain.clouds());
         var scene = life.sceneAt(time);
         moveFlights(scene, w, h);
         drawPassages(w, h, coast, scene == WaterfrontLife.Scene.METEOR);
@@ -136,9 +136,9 @@ final class SkylineView extends Pane
     void moveTraffic(double time)
     {
         this.time = time;
-        boats.move(time);
         harbor.moveShip(time);
         cruise.move(time);
+        boats.move(time);
         moveFlights(life.sceneAt(time), getWidth(), getHeight());
     }
 

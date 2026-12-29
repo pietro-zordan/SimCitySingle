@@ -87,6 +87,34 @@ final class HarborView extends Pane
         return pier != null && pier.isVisible() ? pier.dock : null;
     }
 
+    // Gli scafi viaggiano nella stessa direzione lungo una costa. La crociera
+    // comincia a scostarsi prima di raggiungere la poppa della nave più vicina.
+    double cruiseLane(Berth port, double along, double scale, double lane)
+    {
+        double heading = Math.toRadians(port.heading());
+        double cos = Math.cos(heading), sin = Math.sin(heading);
+        double result = lane;
+        for (Ship ship : ships)
+        {
+            if (!ship.isVisible()) continue;
+            Berth dock = ship.pier.dock;
+            if (dock == null || dock.side != port.side) continue;
+            double dx = ship.getLayoutX() + ship.getWidth()/2 - port.x;
+            double dy = ship.getLayoutY() + ship.getHeight()/2 - port.y;
+            double gap = dx*cos + dy*sin - along;
+            // Ingombri comprensivi della rotazione della prua e del rollio.
+            double margin = Math.abs(gap) - 154*scale - 0.79*dock.unit;
+            double turn = 4*dock.unit;
+            // A fianco del pontile si rientra lentamente dopo aver superato la coda.
+            if (gap < 0 && dock.equals(port))
+                turn = Math.min(turn, Math.max(12*scale, 66*scale - 0.79*dock.unit));
+            double t = Math.max(0, Math.min(1, 1 - margin/turn));
+            double outer = dx*sin - dy*cos + 0.47*dock.unit + 55*scale;
+            result = Math.max(result, lane + (outer-lane)*t*t*(3-2*t));
+        }
+        return result;
+    }
+
     boolean hasPorts() { return !piers.isEmpty(); }
 
     void reset(double width, double height, double step)

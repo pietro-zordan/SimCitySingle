@@ -31,6 +31,10 @@ final class CruiseShip extends javafx.scene.layout.Pane
     private static final double FINAL_APPROACH = 8;
     private double queueGap;
     private double docking = Double.NaN;
+    private boolean announced;
+    private Runnable onDock = () -> { };
+
+    void setOnDock(Runnable action) { onDock = action; }
     private StreetTraffic.Cell pier;
     private CruiseShuttle shuttle;
     StreetTraffic.Cell pier() { return pier; }
@@ -68,6 +72,7 @@ final class CruiseShip extends javafx.scene.layout.Pane
         var dock = harbor.cruiseDock(pier);
         if (dock == null) return false;
         start = now;
+        announced = false;
         this.shuttle = shuttle;
         this.harbor = harbor;
         queueGap = harbor.queueGap();
@@ -84,6 +89,11 @@ final class CruiseShip extends javafx.scene.layout.Pane
         if (Double.isNaN(docking) && now >= start + ARRIVAL && harbor.berthFree(now))
             docking = now + FINAL_APPROACH;
         if (now >= docking + AFTER_DOCKING) cancel();
+        else if (!announced && now >= docking)
+        {
+            announced = true;
+            if (now < docking + STAY) onDock.run();
+        }
     }
 
     void update(double now, double w, double h, HarborView.Berth dock)

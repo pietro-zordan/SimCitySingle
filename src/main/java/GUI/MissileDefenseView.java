@@ -16,6 +16,7 @@ import java.util.function.Consumer;
 public final class MissileDefenseView
 {
     private final Controller controller;
+    private final Runnable onRepair;
     private final Consumer<String> toastHandler;
 
     private final Button missileDefenseButton = new Button("Missile Defense");
@@ -36,7 +37,7 @@ public final class MissileDefenseView
     private boolean missileDefenseOfferShown;
 
     // Crea il pannello della difesa antimissile e registra il gestore delle notifiche.
-    public MissileDefenseView(Controller controller, Consumer<String> toastHandler)
+    public MissileDefenseView(Controller controller, Consumer<String> toastHandler, Runnable onRepair)
     {
         if (controller == null || toastHandler == null)
         {
@@ -44,6 +45,7 @@ public final class MissileDefenseView
         }
 
         this.controller = controller;
+        this.onRepair = onRepair;
         this.toastHandler = toastHandler;
         configureMissileDefense();
     }
@@ -206,6 +208,7 @@ public final class MissileDefenseView
 
         if (controller.repairMissileDefense())
         {
+            onRepair.run();
             missileDefenseBox.setVisible(false);
 
             toastHandler.accept(
@@ -230,6 +233,7 @@ public final class MissileDefenseView
 
         if (controller.repairMissileDefenseFully())
         {
+            onRepair.run();
             missileDefenseBox.setVisible(false);
             toastHandler.accept("Missile Defense restored to 3/3 for " + cost + " €.");
         }

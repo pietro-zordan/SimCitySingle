@@ -11,6 +11,7 @@ final class SeaHunt extends Canvas
 {
     static final double BITE = 1.15;
     private final SeaJump jump;
+    private final SoundManager sound;
     private final IntConsumer onLoss;
     private int cycle = -1;
     private HarborView.Ship ship;
@@ -23,6 +24,7 @@ final class SeaHunt extends Canvas
     SeaHunt(SoundManager sound, IntConsumer onLoss)
     {
         super(420, 300);
+        this.sound = sound;
         this.onLoss = onLoss;
         setManaged(false);
         setMouseTransparent(true);
@@ -43,6 +45,26 @@ final class SeaHunt extends Canvas
         caught = false;
         cycle = -1;
         setVisible(false);
+    }
+
+    private SoundManager.Vessel vessel()
+    {
+        if (ship != null)
+        {
+            return switch (ship.type % 6)
+            {
+                case 1 -> SoundManager.Vessel.YACHT;
+                case 3 -> SoundManager.Vessel.SPEEDBOAT;
+                case 5 -> SoundManager.Vessel.SAIL;
+                default -> SoundManager.Vessel.CARGO;
+            };
+        }
+        return switch (trip.type())
+        {
+            case YACHT -> SoundManager.Vessel.YACHT;
+            case SAIL -> SoundManager.Vessel.SAIL;
+            case SPEEDBOAT -> SoundManager.Vessel.SPEEDBOAT;
+        };
     }
 
     boolean draw(double time, DayNightView sea, double width, double height, Bounds coast)
@@ -87,6 +109,7 @@ final class SeaHunt extends Canvas
                 caught = ship == null ? sea.boats().devour(trip) : sea.harbor().devour(ship, sea.seconds());
                 if (caught)
                 {
+                    sound.playBite(vessel(), (point.getX() / width - 0.5) * 1.2);
                     if (ship != null && ship.order != null) onLoss.accept(ship.order.reward());
                     target.setScaleX(1);
                     target.setScaleY(1);

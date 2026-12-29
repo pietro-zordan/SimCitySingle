@@ -88,6 +88,8 @@ class CruiseRouteTest
 
     @Test void touristsWaitEvenWhenTheQueueLastsLongerThanTheOriginalCruise()
     {
+        Runnable horn = mock(Runnable.class);
+        cruise.setOnDock(horn);
         traffic.reset(31, 20, 20);
         for (int col = 8; col <= 10; col++) traffic.updateRoad(new StreetTraffic.Cell(18, col), true);
         traffic.updateRoad(new StreetTraffic.Cell(17, 8), true);
@@ -104,7 +106,10 @@ class CruiseRouteTest
         assertTrue(docking > 53);
         frame(docking-0.1);
         assertFalse(shuttle.active());
+        verifyNoInteractions(horn);
         frame(docking);
+        frame(docking + 0.2);
+        verify(horn).run();
         assertTrue(shuttle.active());
         frame(docking+26);
         assertFalse(cruise.active());

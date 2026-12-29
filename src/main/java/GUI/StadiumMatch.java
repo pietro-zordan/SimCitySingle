@@ -77,11 +77,17 @@ final class StadiumMatch
         {
             if (!ready || game != fixture) finished = false;
             else if (active()) finished = true;
-            if (active() && sound != null) sound.stopStadiumWave();
+            if (active() && sound != null)
+            {
+                sound.stopStadiumWave();
+                if (finished) sound.playFullTime();
+            }
             elapsed = -1;
             return;
         }
         finished = false;
+        // La stessa gara può tornare visibile dopo una pausa o un evento.
+        if (game != fixture && time < 0.6 && sound != null) sound.playKickoff();
         // Un solo boato per gol. Ricaricando a metà esultanza non parte una seconda volta.
         int score = MatchArt.goals(time, game);
         if (active() && game == fixture && score > MatchArt.goals(elapsed, game)

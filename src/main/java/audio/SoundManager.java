@@ -27,6 +27,9 @@ public class SoundManager
     private double rainIntensity;
     private final AudioTrack seaTheme;
     private final AudioTrack monsterTheme;
+    public enum Vessel { CARGO, SAIL, SPEEDBOAT, YACHT }
+    private final EnumMap<Vessel, AudioTrack> bites = new EnumMap<>(Vessel.class);
+    private final AudioTrack kickoff, fullTime, shieldCharge, linerHorn, cargoPaid;
     private final AudioTrack stadiumWave;
     private final AudioTrack fireworks;
     private final AudioTrack seaBubbles;
@@ -95,6 +98,15 @@ public class SoundManager
         seaTheme.setVolume(0.35);
         monsterTheme = loadClip("sea_monster.wav");
         monsterTheme.setVolume(0.45);
+        bites.put(Vessel.CARGO, loadClip("bite_cargo.wav"));
+        bites.put(Vessel.SAIL, loadClip("bite_sail.wav"));
+        bites.put(Vessel.SPEEDBOAT, loadClip("bite_speed.wav"));
+        bites.put(Vessel.YACHT, loadClip("bite_yacht.wav"));
+        kickoff = loadClip("kickoff.wav");
+        fullTime = loadClip("full_time.wav");
+        shieldCharge = loadClip("shield_charge.wav");
+        linerHorn = loadClip("liner_horn.wav");
+        cargoPaid = loadClip("cargo_paid.wav");
         stadiumWave = loadClip("stadium_wave.wav");
         fireworks = loadClip("victory.wav");
         seaBubbles = loadClip("sea_bubbles.wav");
@@ -469,7 +481,9 @@ public class SoundManager
             seaTheme.stop();
             monsterTheme.stop();
         }
-        stadiumWave.stop();
+        stopStadiumWave();
+        linerHorn.stop();
+        cargoPaid.stop();
         fireworks.stop();
         // Il meteo della città continua anche durante l'incontro.
         policeSiren.stop();
@@ -488,6 +502,7 @@ public class SoundManager
         monsterTheme.stop();
         seaBreach.stop();
         seaPlunge.stop();
+        for (AudioTrack bite : bites.values()) bite.stop();
         // La traccia corretta riparte dal prossimo aggiornamento dell'orologio.
     }
 
@@ -496,7 +511,27 @@ public class SoundManager
         if (siteAudible()) stadiumWave.play(0.43, 0, pitch);
     }
 
-    public void stopStadiumWave() { stadiumWave.stop(); }
+    public void stopStadiumWave()
+    {
+        stadiumWave.stop();
+        kickoff.stop();
+        fullTime.stop();
+    }
+
+    public void playKickoff() { if (siteAudible()) kickoff.play(0.37); }
+    public void playFullTime() { if (siteAudible()) fullTime.play(0.37); }
+    public void playCruiseHorn() { if (!atSea) linerHorn.play(0.51); }
+    public void playCargoPaid() { cargoPaid.play(0.56); }
+    public void playShieldCharge()
+    {
+        shieldCharge.stop();
+        shieldCharge.play(0.58);
+    }
+
+    public void playBite(Vessel vessel, double balance)
+    {
+        bites.get(vessel).play(0.69, balance, 1);
+    }
 
     public void playFirework(double pan, double speed)
     {
@@ -718,7 +753,9 @@ public class SoundManager
 
     public void stopAmbience()
     {
-        stadiumWave.stop();
+        stopStadiumWave();
+        linerHorn.stop();
+        cargoPaid.stop();
         fireworks.stop();
         policeSiren.stop();
         setFireBrigade(0, false);
@@ -746,8 +783,11 @@ public class SoundManager
     {
         setNewsRotor(0);
         policeSiren.stop();
-        stadiumWave.stop();
+        stopStadiumWave();
+        linerHorn.stop();
+        cargoPaid.stop();
         fireworks.stop();
+        shieldCharge.stop();
         stopSeaBubbles();
         if (atSea) stopSea();
         achievementSound.stop();

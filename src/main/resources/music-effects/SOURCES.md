@@ -175,3 +175,12 @@ siren fades as the engine arrives. The spray follows the visible water jets.
 `sea_monster.wav` is an original instrumental cue generated with OpenAI Sound.
 The brass, strings and low drums were pitched down, retimed and faded to match
 the three jumps of the 10.05-second encounter. Stereo PCM16 at 44.1 kHz.
+
+## Harbor, referee and missile defense
+
+Original effects generated with OpenAI Sound, edited and mixed in mono PCM16 at
+22.05 kHz. The referee uses one isolated whistle for `kickoff.wav` and two short
+blasts followed by one long blast for `full_time.wav`. The arrival horn is
+`liner_horn.wav`, the register and coin chimes are `cargo_paid.wav` and the
+shield recharge is `shield_charge.wav`. The four `bite_*.wav` cues distinguish
+a metal cargo hull, breaking timber, a speedboat motor and a yacht.

@@ -169,17 +169,7 @@ public final class GameView implements GameObserver
 
         configureTsunamiInsuranceButton();
         configureNuclearFireProtection();
-        missileDefenseView = new MissileDefenseView(controller,
-                new Consumer<String>()
-                {
-                    // Mostra i messaggi ricevuti come notifiche temporanee.
-                    @Override
-                    public void accept(String message)
-                    {
-                        showToast(message);
-                    }
-                }
-        );
+        missileDefenseView = new MissileDefenseView(controller, this::showToast, soundManager::playShieldCharge);
 
         gridView = new GridView(controller,
                 new Consumer<String>()
@@ -819,7 +809,8 @@ public final class GameView implements GameObserver
         dayNight.setStadiumAvailability(() -> !tickInProgress && controller.hasOpenStadium());
         dayNight.start(soundManager, controller.matchCalendar());
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
-        dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract));
+        dayNight.cruise().setOnDock(soundManager::playCruiseHorn);
+        dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract, soundManager::playCargoPaid));
         gameScene.addEventFilter(KeyEvent.ANY, event ->
         {
             // Una pressione prolungata deve cambiare lo stato una volta sola.

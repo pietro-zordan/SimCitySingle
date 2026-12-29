@@ -22,6 +22,7 @@ final class CargoView
 {
     private final Controller controller;
     private final BooleanSupplier canTrade;
+    private final Runnable onDelivery;
     private final StackPane root;
     private final VBox card = new VBox(4);
     private final Label title = new Label();
@@ -33,10 +34,11 @@ final class CargoView
     private int shownTick = -1;
     private String phase;
 
-    CargoView(Scene scene, Controller controller, BooleanSupplier canTrade)
+    CargoView(Scene scene, Controller controller, BooleanSupplier canTrade, Runnable onDelivery)
     {
         this.controller = controller;
         this.canTrade = canTrade;
+        this.onDelivery = onDelivery;
         root = (StackPane) scene.getRoot();
         card.setManaged(false);
         card.setMouseTransparent(true);
@@ -84,6 +86,7 @@ final class CargoView
     boolean deliver(int row, int column, PortTrade.Order order)
     {
         if (!controller.deliverCargo(row, column, order)) return false;
+        onDelivery.run();
         // La vendita modifica anche le scorte mostrate sulla nave in attesa.
         shownTick = -1;
         return true;

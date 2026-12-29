@@ -23,6 +23,20 @@ class StadiumMatchTest
     }
 
     @Test
+    void whistlesOnlyOnceAtKickoffAndAtNaturalFullTime()
+    {
+        build(0, 5);
+        for (double t : new double[]{0, 0.1, 0.25, 47.8, -1, -1}) match.advance(t, win, true, sound);
+        verify(sound).playKickoff();
+        verify(sound).playFullTime();
+        clearInvocations(sound);
+        match.advance(27, draw, true, sound);
+        match.cancel();
+        match.advance(-1, draw, true, sound);
+        verifyNoInteractions(sound);
+    }
+
+    @Test
     void zoomFollowsTheLiveFixtureUntilTheWhistle()
     {
         build(5, Stadium.BUILD_TICKS);

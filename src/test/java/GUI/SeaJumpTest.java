@@ -141,10 +141,37 @@ class SeaJumpTest
         for (double t : new double[]{0, 6})
             harbor.draw(1400, 900, coast, coast, t, 0, 0);
 
-        var hunt = new SeaHunt(mock(SoundManager.class), loss -> {});
+        var sound = mock(SoundManager.class);
+        var hunt = new SeaHunt(sound, loss -> {});
         assertTrue(hunt.draw(0.7, sea, 1400, 900, coast));
         double scale = SeaJump.monsterScale(1400, 900);
         assertEquals(scale, Math.abs(hunt.getScaleX()));
         assertEquals(scale, hunt.getScaleY());
+        verify(sound, never()).playBite(any(), anyDouble());
+        when(market.cancel(0, 7, order)).thenReturn(true);
+        for (double t : new double[]{1.14, 1.16, 1.33, 1.55}) hunt.draw(t, sea, 1400, 900, coast);
+        verify(sound).playBite(eq(SoundManager.Vessel.CARGO), anyDouble());
+    }
+
+    @Test
+    void eachLeisureHullHasItsOwnBite()
+    {
+        var grid = new BoundingBox(430, 60, 619, 619);
+        var sea = mock(DayNightView.class);
+        when(sea.harbor()).thenReturn(new HarborView());
+        var boats = new BoatTraffic(53);
+        when(sea.boats()).thenReturn(boats);
+        var audio = mock(SoundManager.class);
+        var hunt = new SeaHunt(audio, loss -> fail());
+        for (double now : new double[]{20, 72, 125})
+        {
+            boats.draw(1400, 900, grid, 30, now, 0, 0, 0);
+            hunt.reset();
+            for (double t : new double[]{0.4, 1, 1.16, 1.45}) assertTrue(hunt.draw(t, sea, 1400, 900, grid));
+            assertNull(boats.passingTrip());
+        }
+        for (var vessel : new SoundManager.Vessel[]{SoundManager.Vessel.YACHT,
+                SoundManager.Vessel.SPEEDBOAT, SoundManager.Vessel.SAIL})
+            verify(audio).playBite(eq(vessel), anyDouble());
     }
 }

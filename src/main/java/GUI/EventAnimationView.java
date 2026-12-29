@@ -700,6 +700,7 @@ public final class EventAnimationView
         var wave = day.wave();
         wave.begin(tsunamiDirection, tsunamiAdvancementLength, gridView.getGridVisualWidth(),
                 gridView.getGridVisualHeight(), day.getLighting().lights());
+        gridView.prepareStadiumFlood(tsunamiDirection, tsunamiAdvancementLength);
         tsunamiTransition = new Transition()
         {
             {
@@ -713,6 +714,11 @@ public final class EventAnimationView
                 try
                 {
                     double phase = wave.draw(fraction, day);
+                    if (gridView.drawStadiumFlood(phase))
+                    {
+                        day.getCityLife().match.cancel();
+                        soundManager.stopStadiumWave();
+                    }
                     // Anche con un fotogramma in ritardo ogni fila viene raggiunta una volta sola.
                     while (tsunamiCurrentStep < tsunamiAdvancementLength && phase >= tsunamiCurrentStep + 2)
                     {

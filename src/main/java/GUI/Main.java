@@ -44,6 +44,7 @@ public class Main
 {
     private static final String SAVE_FILE_PATH = "progress.json";
     private static final String DEMO_FILE_PATH = "city-demo.json";
+    private static final String TSUNAMI_DEMO = "city-tsunami.json";
     private String activeSavePath = SAVE_FILE_PATH;
 
     private static final String ACHIEVEMENTS_FILE_PATH = "achievements.json";
@@ -107,6 +108,7 @@ public class Main
 
         Button loadButton = new Button("Carica simulazione");
         Button demoButton = new Button("Città avanzata (demo)");
+        Button tsunamiButton = new Button("Tsunami allo stadio (demo)");
 
         Button achievementsButton = new Button("Achievements");
         Button shortcutsButton = new Button("Scorciatoie");
@@ -121,6 +123,7 @@ public class Main
         startButton.setPrefWidth(200);
         loadButton.setPrefWidth(200);
         demoButton.setPrefWidth(200);
+        tsunamiButton.setPrefWidth(200);
         achievementsButton.setPrefWidth(200);
         shortcutsButton.setPrefWidth(200);
         String menuButtonStyle = "-fx-background-color: #fff7e8; -fx-text-fill: #7d561f;"
@@ -131,6 +134,7 @@ public class Main
         startButton.setStyle(menuButtonStyle);
         loadButton.setStyle(menuButtonStyle);
         demoButton.setStyle(menuButtonStyle);
+        tsunamiButton.setStyle(menuButtonStyle);
         achievementsButton.setStyle(menuButtonStyle);
         shortcutsButton.setStyle(menuButtonStyle);
 
@@ -171,6 +175,12 @@ public class Main
             loadGame(DEMO_FILE_PATH);
         });
 
+        tsunamiButton.setOnAction(event ->
+        {
+            soundManager.playLoadGameSound();
+            loadGame(TSUNAMI_DEMO);
+        });
+
         achievementsButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
@@ -186,7 +196,7 @@ public class Main
 
         shortcutsButton.setOnAction(event -> showShortcuts());
 
-        VBox layout = new VBox(15, startButton, loadButton, demoButton, achievementsButton, shortcutsButton);
+        VBox layout = new VBox(15, startButton, loadButton, demoButton, tsunamiButton, achievementsButton, shortcutsButton);
 
         // Aggiunge il pulsante per riprendere una partita già iniziata.
         if (controller != null)
@@ -365,14 +375,16 @@ public class Main
         try
         {
             AchievementManager manager = achievementManager;
-            if (DEMO_FILE_PATH.equals(filePath))
+            boolean tsunamiDemo = TSUNAMI_DEMO.equals(filePath);
+            if (tsunamiDemo || DEMO_FILE_PATH.equals(filePath))
             {
                 manager = new AchievementManager();
             }
             controller = progressManager.loadGame(filePath, manager);
-            activeSavePath = filePath;
-
+            // Il modello iniziale della costa resta sempre rigiocabile.
+            activeSavePath = tsunamiDemo ? "city-tsunami-save.json" : filePath;
             showGameScreen();
+            if (tsunamiDemo) gameView.startCoastalDemo();
         }
         catch (IOException | IllegalArgumentException | IllegalStateException exception)
         {

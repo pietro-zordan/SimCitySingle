@@ -130,6 +130,7 @@ public final class GameView implements GameObserver
     private boolean defeatSoundPlayed;
     private volatile boolean tickInProgress;
     private final TickGate tickGate = new TickGate();
+    private final PauseTransition coastalDemo = new PauseTransition(Duration.seconds(3));
     private final PauseTransition tickCooldown = new PauseTransition(Duration.millis(TickGate.COOLDOWN_MILLIS));
     private final AtomicBoolean refreshScheduled = new AtomicBoolean(false);
     private AnimationTimer performanceTimer;
@@ -1018,6 +1019,13 @@ public final class GameView implements GameObserver
         else controller.matchCalendar().startFriendly(true);
     }
 
+    // Lascia il tempo di vedere lo stadio e di completare il primo disegno del molo.
+    void startCoastalDemo()
+    {
+        coastalDemo.setOnFinished(event -> triggerPortTsunami());
+        coastalDemo.playFromStart();
+    }
+
     // Avvia lo stesso tsunami degli eventi casuali, compresi danni, animazione e assicurazione.
     private void triggerPortTsunami()
     {
@@ -1847,6 +1855,7 @@ public final class GameView implements GameObserver
     public void close()
     {
         closed = true;
+        coastalDemo.stop();
         tickCooldown.stop();
         if (performanceTimer != null)
         {

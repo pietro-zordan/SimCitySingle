@@ -64,6 +64,40 @@ class TsunamiTest {
         }
     }
 
+    @Test
+    void coastalDemoLosesTheWholeStadiumAndItsCalendar() throws java.io.IOException
+    {
+        var game = new progress.ProgressManager().loadGame("city-tsunami.json");
+        assertTrue(game.hasOpenStadium());
+        assertTrue(game.triggerPortTsunami(19,10));
+        assertEquals("DOWN",game.getActiveTsunamiDirection());
+        assertFalse(game.hasOpenStadium());
+        assertFalse(game.hasPendingExplosions());
+        for (int r=17; r<=19; r++)
+            for (int c=11; c<=13; c++) assertTrue(game.getCellState(r,c).empty());
+        game.updateFootball();
+        assertEquals(0,game.matchCalendar().firstKickoff());
+        assertFalse(game.createProgress().restoreController().hasOpenStadium());
+    }
+
+    @Test
+    void hittingOnlyOneRowOfSeatsDestroysTheStadiumOnceOnEachCoast()
+    {
+        for (int[] pos : new int[][]{{0,8,4,10}, {19,8,15,10}, {8,0,10,4}, {8,19,10,15}})
+        {
+            Grid island = new Grid();
+            island.restoreConstruction(new Port(), pos[0], pos[1]);
+            var stadium = new Stadium();
+            stadium.restoreWork(Stadium.BUILD_TICKS);
+            island.restoreConstruction(stadium,pos[2],pos[3]);
+            var wave = Tsunami.fromPort(new City(island,new StandardPolicy()),island,pos[0],pos[1]);
+            wave.start();
+            assertEquals(1,wave.getDestroyedBuildings().stream().filter(e -> e.construction() == stadium).count());
+            for (int r=pos[2]-1; r<=pos[2]+1; r++)
+                for (int c=pos[3]-1; c<=pos[3]+1; c++) assertTrue(island.getCell(r,c).isEmpty());
+        }
+    }
+
     // Verifica che lo tsunami distrugga gli edifici colpiti e aggiorni le statistiche.
     @Test
     void testTsunamiStartDestroysBuildingsAndUpdatesStats() {

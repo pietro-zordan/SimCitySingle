@@ -48,7 +48,7 @@ class FireEngineTest
                 List.of(first, second), List.of(first, second), List.of()));
         var brigade = new FireBrigadeView();
         brigade.reset(619, 619, 31);
-        brigade.onArrival(p -> game.extinguish(p.row(), p.column()));
+        brigade.onArrival((station, p) -> game.extinguish(p.row(), p.column(), station));
         brigade.dispatch(game, 0);
         assertTrue(brigade.draw(3.2).water());
         brigade.draw(9);
@@ -151,7 +151,7 @@ class FireEngineTest
         var game = city();
         var brigade = new FireBrigadeView();
         brigade.reset(619, 619, 31);
-        brigade.onArrival(p -> game.extinguish(p.row(), p.column()));
+        brigade.onArrival((station, p) -> game.extinguish(p.row(), p.column(), station));
         brigade.dispatch(game, 0);
 
         // Cinque celle di viaggio, poi 0,65 secondi per preparare le manichette.

@@ -10,6 +10,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MatchCalendarTest
 {
+    // La stagione viene cancellata al caricamento se lo stadio non esiste più.
+    private Controller cityWithStadium()
+    {
+        Grid grid = new Grid();
+        grid.placeConstruction(new Road(), 3, 5);
+        Stadium stadium = new Stadium();
+        stadium.restoreWork(Stadium.BUILD_TICKS);
+        grid.placeConstruction(stadium, 5, 5);
+        return new Controller(grid, new policies.StandardPolicy(), 300000, 0, 0);
+    }
+
     @Test
     void playsOnlyOnTheFirstAvailableEveningAndEverySevenDays()
     {
@@ -36,7 +47,7 @@ class MatchCalendarTest
     @Test
     void keepsTimeAndFixtureOnSaveAndSupportsOlderCities()
     {
-        Controller controller = new Controller();
+        Controller controller = cityWithStadium();
         MatchCalendar calendar = controller.matchCalendar();
         calendar.update(5, true);
         calendar.update(MatchCalendar.EVENING + MatchCalendar.WEEK + 12.5, true);
@@ -56,7 +67,7 @@ class MatchCalendarTest
     @Test
     void friendlyChangesOnlyTheSkyAndSurvivesSaving()
     {
-        Controller controller = new Controller();
+        Controller controller = cityWithStadium();
         var calendar = controller.matchCalendar();
         calendar.update(20, false);
         assertFalse(calendar.startFriendly(false));
@@ -97,7 +108,7 @@ class MatchCalendarTest
     @Test
     void skippingOfficialMatchPersistsWithoutShiftingTheNextOne()
     {
-        Controller controller = new Controller();
+        Controller controller = cityWithStadium();
         var calendar = controller.matchCalendar();
         calendar.update(20, true);
         assertEquals("Partita stasera", calendar.status());
@@ -115,7 +126,7 @@ class MatchCalendarTest
     @Test
     void leavingAFriendlyDoesNotSkipTheOfficialGame()
     {
-        Controller controller = new Controller();
+        Controller controller = cityWithStadium();
         var calendar = controller.matchCalendar();
         calendar.update(20, true);
         assertTrue(calendar.startFriendly(true));

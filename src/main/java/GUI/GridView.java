@@ -1503,6 +1503,50 @@ public final class GridView
         drawEffects();
     }
 
+    private StadiumFlood stadiumFlood;
+    private CellPosition floodedCorner;
+
+    // Cerca il primo settore colpito anche se il centro supera le quattro file di costa.
+    void prepareStadiumFlood(String direction, int depth)
+    {
+        var wave = dayNight.wave();
+        int length = wave.horizontal() ? renderedStates[0].length : renderedStates.length;
+        for (int step=0; step<depth; step++)
+        {
+            int line = wave.line(step);
+            for (int i=0; i<length; i++)
+            {
+                int row = wave.horizontal() ? line : i;
+                int col = wave.horizontal() ? i : line;
+                var state = renderedStates[row][col];
+                if (state == null || state.stadium() == null) continue;
+                if (controller.getCellState(row,col).stadium() != null) return;
+                var section = state.stadium();
+                int top = row-section.row(), left = col-section.column();
+                floodedCorner = new CellPosition(top, left);
+                stadiumFlood = new StadiumFlood(cellX(left), cellY(top), section.work(), direction, step, depth);
+                return;
+            }
+        }
+    }
+
+    boolean drawStadiumFlood(double phase)
+    {
+        // Se la causa è la centrale, lascia il crollo all'onda d'urto nucleare.
+        if (stadiumFlood == null || pendingStadium != null || stadiumImpact != null) return false;
+        boolean contact = stadiumFlood.start(phase);
+        if (contact)
+        {
+            int top = floodedCorner.row(), left = floodedCorner.column();
+            for (int row=top; row<top+3; row++)
+                for (int col=left; col<left+3; col++)
+                    renderCell(row, col, controller.getCellState(row,col), false);
+            canvasLayer.getChildren().add(stadiumFlood);
+        }
+        stadiumFlood.draw(phase, dayNight.wave());
+        return contact;
+    }
+
     // Aggiorna solo la fila ormai sommersa. Il riflusso rivela la costa dopo i danni.
     void floodLine(boolean horizontal, int line)
     {
@@ -1520,6 +1564,9 @@ public final class GridView
     void clearTsunami()
     {
         dayNight.wave().clear();
+        if (stadiumFlood != null) canvasLayer.getChildren().remove(stadiumFlood);
+        stadiumFlood = null;
+        floodedCorner = null;
     }
 
     private StadiumImpact stadiumImpact;

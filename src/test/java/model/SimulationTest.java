@@ -43,6 +43,7 @@ class SimulationTest {
     @Test
     void seaMonsterHasOneWinningDrawOutOfThirtyFive()
     {
+        simulation = new Simulation(city, grid, 400, 0);
         var random = mock(java.util.Random.class);
         int hits = 0;
         for (int draw = 0; draw < 35; draw++)
@@ -58,6 +59,7 @@ class SimulationTest {
     @Test
     void disablingTheMonsterSkipsEveryDrawUntilReenabled()
     {
+        simulation = new Simulation(city, grid, 400, 0);
         var random = mock(java.util.Random.class);
         simulation.setSeaMonsterDisabled(true);
         for (int i = 0; i < 1000; i++) assertFalse(simulation.rollSeaMonster(random));
@@ -71,13 +73,36 @@ class SimulationTest {
     @Test
     void firePreventsEvenAWinningMonsterDraw()
     {
+        simulation = new Simulation(city, grid, 400, 0);
         var fire = mock(Fire.class);
-        when(fire.canBeChosen(0)).thenReturn(true);
+        when(fire.canBeChosen(400)).thenReturn(true);
         when(fire.canStart()).thenReturn(true);
         simulation.startEvent(fire);
         var random = mock(java.util.Random.class);
         assertFalse(simulation.rollSeaMonster(random));
         verifyNoInteractions(random);
+    }
+
+    @Test
+    void monsterUnlocksAt400AndWaitsFiftyTicksAfterAnEncounter()
+    {
+        var random = mock(java.util.Random.class);
+        var early = new Simulation(city, grid, 399, 0);
+        assertFalse(early.rollSeaMonster(random));
+        var cooling = new Simulation(city, grid, 449, 0);
+        cooling.restoreLastSeaMonsterTick(400);
+        assertFalse(cooling.rollSeaMonster(random));
+        verifyNoInteractions(random);
+
+        when(random.nextInt(35)).thenReturn(0);
+        var first = new Simulation(city, grid, 400, 0);
+        assertTrue(first.rollSeaMonster(random));
+        first.registerSeaMonsterEncounter();
+        assertEquals(400, first.getLastSeaMonsterTick());
+        assertFalse(first.rollSeaMonster(random));
+        var ready = new Simulation(city, grid, 450, 0);
+        ready.restoreLastSeaMonsterTick(400);
+        assertTrue(ready.rollSeaMonster(random));
     }
 
     @Test

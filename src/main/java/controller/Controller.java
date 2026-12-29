@@ -613,6 +613,10 @@ public final class Controller
 
     public boolean seaMonsterThisTick() { return simulation.seaMonsterThisTick(); }
 
+    public void registerSeaMonsterEncounter() { simulation.registerSeaMonsterEncounter(); }
+
+    public void restoreLastSeaMonsterTick(Integer tick) { simulation.restoreLastSeaMonsterTick(tick); }
+
     public boolean isSeaMonsterDisabled() { return simulation.isSeaMonsterDisabled(); }
 
     public void setSeaMonsterDisabled(boolean disabled)

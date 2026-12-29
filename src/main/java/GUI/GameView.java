@@ -500,6 +500,7 @@ public final class GameView implements GameObserver
             if (controller.seaMonsterThisTick() && canInteract() && !eventNeedsMap() && !fireResponseActive())
             {
                 sea.startEncounter();
+                controller.registerSeaMonsterEncounter();
             }
         }
         finally

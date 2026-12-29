@@ -49,6 +49,9 @@ public class Simulation{
     private boolean blackoutOccurredThisTick;
     private boolean seaMonsterThisTick;
     private boolean seaMonsterDisabled;
+    private static final int SEA_MONSTER_MIN_TICK = 400;
+    private static final int SEA_MONSTER_COOLDOWN = 50;
+    private int lastSeaMonsterTick = -1;
 
     private final CrimeManager crimeManager;
     private final PortTrade trade = new PortTrade();
@@ -633,7 +636,23 @@ public class Simulation{
 
     boolean rollSeaMonster(Random random)
     {
-        return !seaMonsterDisabled && !(activeEvent instanceof Fire) && random.nextInt(35) == 0;
+        return !seaMonsterDisabled && currentTick >= SEA_MONSTER_MIN_TICK
+                && (lastSeaMonsterTick < 0 || currentTick - lastSeaMonsterTick >= SEA_MONSTER_COOLDOWN)
+                && !(activeEvent instanceof Fire) && random.nextInt(35) == 0;
+    }
+
+    // Il cooldown parte solo quando l'incontro automatico viene effettivamente mostrato.
+    public void registerSeaMonsterEncounter()
+    {
+        lastSeaMonsterTick = currentTick;
+        seaMonsterThisTick = false;
+    }
+
+    public int getLastSeaMonsterTick() { return lastSeaMonsterTick; }
+
+    public void restoreLastSeaMonsterTick(Integer tick)
+    {
+        lastSeaMonsterTick = tick != null && tick >= SEA_MONSTER_MIN_TICK && tick <= currentTick ? tick : -1;
     }
 
     public boolean seaMonsterThisTick() { return seaMonsterThisTick; }

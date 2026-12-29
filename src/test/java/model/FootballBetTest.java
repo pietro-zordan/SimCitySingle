@@ -111,12 +111,13 @@ class FootballBetTest
         assertFalse(c.updateFootball());
         assertEquals(100000,c.getBudget());
         var saved = c.createProgress().restoreController().matchCalendar();
+        assertEquals(0, saved.firstKickoff());
+        assertEquals(1, saved.stadiumGeneration());
+        assertEquals(0, saved.refundedRound());
         var city = new City(new Grid(), new StandardPolicy());
         saved.update(100, true);
-        assertThrows(IllegalStateException.class, () -> saved.bet(city, 0, Market.RESULT, 0, 100));
-        saved.update(2100, true);
-        saved.bet(city, 1, Market.RESULT, 0, 100);
-        assertEquals(1, saved.ticket().round());
+        saved.bet(city, 0, Market.RESULT, 0, 100);
+        assertEquals(0, saved.ticket().round());
     }
 
     @Test void stadiumDestroyedDuringTheMatchRefundsAndCancelsTheRound()
@@ -133,6 +134,50 @@ class FootballBetTest
         var restored = c.createProgress().restoreController();
         assertFalse(restored.updateFootball());
         assertEquals(100000, restored.getBudget());
+    }
+
+    @Test void rebuiltStadiumStartsFreshWithoutReusingOldMailOrMatchRevenue()
+    {
+        Grid grid = new Grid();
+        grid.placeConstruction(new Road(), 3, 4);
+        grid.placeConstruction(new PowerPlant(), 2, 4);
+        grid.placeConstruction(new Casino(), 3, 5);
+        Stadium old = new Stadium();
+        old.restoreWork(Stadium.BUILD_TICKS);
+        grid.placeConstruction(old, 5, 5);
+        Controller c = new Controller(grid, new StandardPolicy(), 500000, 850, 0);
+        var calendar = c.matchCalendar();
+        calendar.update(20, true);
+        assertTrue(c.updateFootball());
+        String oldInvitation = calendar.invitation(0);
+        double kickoff = calendar.kickoff(0);
+        calendar.update(kickoff + 1, true);
+        assertEquals(Stadium.MATCH_REVENUE, c.claimMatchRevenue());
+        calendar.skipMatch();
+        c.removeConstruction(4, 4);
+        assertTrue(c.updateFootball());
+        assertEquals(0, calendar.firstKickoff());
+        assertEquals(0, calendar.skippedRound());
+        assertEquals(0, calendar.paidMatchRound());
+        assertEquals(kickoff + 1, calendar.seconds());
+        assertFalse(c.updateFootball());
+
+        c.placeConstruction(ConstructionType.STADIUM, 5, 5);
+        assertFalse(c.hasOpenStadium());
+        assertFalse(c.updateFootball());
+        ((Stadium) grid.stadiumCenter().getConstruction()).restoreWork(Stadium.BUILD_TICKS);
+        calendar.update(kickoff + 2, true);
+        assertTrue(calendar.kickoff(0) > kickoff);
+        calendar.update(calendar.kickoff(0) - 1, true);
+        assertTrue(c.updateFootball());
+        assertNotEquals(oldInvitation, calendar.invitation(0));
+        c.placeBet(0, Market.RESULT, 0, 500);
+        var restored = c.createProgress().restoreController();
+        assertEquals(calendar.invitation(0), restored.matchCalendar().invitation(0));
+        assertEquals(500, restored.matchCalendar().ticket().stake());
+        restored.matchCalendar().update(restored.matchCalendar().kickoff(0) + 1, true);
+        assertEquals(Stadium.MATCH_REVENUE, restored.claimMatchRevenue());
+        assertEquals(0, restored.claimMatchRevenue());
     }
 
     @Test void officialMatchRevenueIsPaidOnceAndSurvivesReload()

@@ -256,6 +256,7 @@ public final class Controller
             throw new IllegalStateException("This construction is available from tick " + construction.getUnlockTick());
         }
 
+        if (type == ConstructionType.STADIUM) resetLostStadium();
         city.placeConstruction(construction, row, column);
 
         simulation.tryToPlaceMasonicLodge();
@@ -316,6 +317,8 @@ public final class Controller
     // Avanza di un tick e indica se la GUI deve segnalare una nuova attività criminale.
     public boolean updateOfOneTick()
     {
+        // Prima di un'eventuale ricostruzione assicurativa chiude la stagione del vecchio stadio.
+        resetLostStadium();
         boolean showCrimeWarning = simulation.updateOfOneTick();
 
         if (simulation.getCurrentTick() == 2)
@@ -936,14 +939,27 @@ public final class Controller
 
     public int claimMatchRevenue()
     {
-        return calendar.claimMatchRevenue(city, hasOpenStadium());
+        return hasOpenStadium() ? calendar.claimMatchRevenue(city, true) : 0;
     }
 
     private int offeredRound = -1;
 
+    // Una stagione appartiene allo stadio distrutto, non al prossimo impianto.
+    // Prima di azzerare il calendario conserva il risultato o rimborsa la puntata pendente.
+    private boolean resetLostStadium()
+    {
+        if (hasOpenStadium() || !calendar.hasStadiumHistory()) return false;
+        MailMessage result = calendar.settle(city, false, getCurrentTick());
+        if (result != null) getMailbox().addMessage(result);
+        calendar.resetStadium();
+        offeredRound = -1;
+        return true;
+    }
+
     // Il calendario scorre fra i tick. La GUI chiama questo metodo solo a simulazione libera.
     public boolean updateFootball()
     {
+        if (resetLostStadium()) return true;
         if (calendar.ticket() != null)
         {
             MailMessage result = calendar.settle(city, hasOpenStadium(), getCurrentTick());
@@ -956,7 +972,7 @@ public final class Controller
         int round = calendar.openRound();
         if (round < 0 || offeredRound == round || grid.activeCasinos() == 0 || !hasOpenStadium()) return false;
         offeredRound = round;
-        return getMailbox().addMessage(new MailMessage(FootballBet.invitation(round), "Casinò Venezia",
+        return getMailbox().addMessage(new MailMessage(calendar.invitation(round), "Casinò Venezia",
                 "È possibile scommettere sulla partita di stasera!",
                 "SimCity   –   " + FootballMatch.opponent(round), getCurrentTick()));
     }
@@ -993,6 +1009,7 @@ public final class Controller
     // Crea i dati necessari per salvare lo stato attuale della partita.
     public Progress createProgress()
     {
+        resetLostStadium();
         Progress progress = Progress.fromGame(grid, city, simulation);
         progress.saveCalendar(calendar);
         return progress;

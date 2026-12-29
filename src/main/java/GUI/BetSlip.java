@@ -59,6 +59,8 @@ final class BetSlip extends VBox
         {
             try
             {
+                if (!id.equals(game.matchCalendar().invitation(round)))
+                    throw new IllegalStateException("Scommesse chiuse per questa partita.");
                 game.placeBet(round, market, pick, amount());
                 refresh();
             }
@@ -132,10 +134,10 @@ final class BetSlip extends VBox
         if (closed) return;
         var calendar = game.matchCalendar();
         var ticket = calendar.ticket();
-        if (ticket != null && id.equals(FootballBet.invitation(ticket.round())))
+        if (ticket != null && id.equals(calendar.invitation(ticket.round())))
             message.setText("Puntata registrata   " + ticket.stake() + " €   ·   " + ticket.label()
                     + "\nVincita potenziale   " + ticket.payout() + " €");
-        else if (round < 0 || calendar.openRound() != round || !id.equals(FootballBet.invitation(round)))
+        else if (round < 0 || calendar.openRound() != round || !id.equals(calendar.invitation(round)))
             message.setText("Scommesse chiuse per questa partita.");
         else if (calendar.refunded(round)) message.setText("Puntata già rimborsata per questa partita.");
         else

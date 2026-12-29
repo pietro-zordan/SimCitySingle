@@ -19,12 +19,62 @@ public final class MatchCalendar
     // Come skippedRound, zero indica che nessuna giornata è stata rimborsata.
     private int refundedRound;
     private int paidMatchRound;
+    private int stadiumGeneration;
     public int refundedRound() { return refundedRound; }
     public int paidMatchRound() { return paidMatchRound; }
     public void restorePaidMatchRound(int round) { paidMatchRound = Math.max(0, round); }
     public boolean refunded(int round) { return round >= 0 && refundedRound == round + 1; }
 
     public long season() { return season; }
+
+    public int stadiumGeneration() { return stadiumGeneration; }
+
+    public void restoreStadiumGeneration(int generation)
+    {
+        stadiumGeneration = Math.max(0, generation);
+        current = null;
+    }
+
+    // Mantiene gli identificativi delle vecchie partite, ma non li riutilizza nel nuovo stadio.
+    public String invitation(int round)
+    {
+        return stadiumGeneration == 0 ? FootballBet.invitation(round)
+                : "casino_match_" + stadiumGeneration + "_" + round;
+    }
+
+    private String resultId(int round)
+    {
+        return stadiumGeneration == 0 ? "casino_result_" + round
+                : "casino_result_" + stadiumGeneration + "_" + round;
+    }
+
+    private long footballSeed()
+    {
+        // Il calendario degli altri eventi del casinò continua a usare il seme originale.
+        return season ^ (stadiumGeneration * 0x9E3779B97F4A7C15L);
+    }
+
+    public boolean hasStadiumHistory()
+    {
+        return firstKickoff != 0 || friendlies != 0 || ticket != null;
+    }
+
+    // Da chiamare dopo aver rimborsato o regolato l'eventuale schedina rimasta.
+    // L'orologio della città non viene azzerato.
+    public void resetStadium()
+    {
+        firstKickoff = 0;
+        friendlyStart = 0;
+        friendlies = 0;
+        skippedRound = 0;
+        refundedRound = 0;
+        paidMatchRound = 0;
+        ticket = null;
+        current = null;
+        currentRound = 0;
+        exhibition = false;
+        stadiumGeneration++;
+    }
     public FootballBet ticket() { return ticket; }
 
     public void restoreSeason(Long seed, FootballBet bet, int refundedRound)
@@ -44,7 +94,7 @@ public final class MatchCalendar
         {
             currentRound = round;
             exhibition = friendly;
-            current = FootballMatch.draw(season, round, friendly);
+            current = FootballMatch.draw(footballSeed(), round, friendly);
         }
         return current;
     }
@@ -91,7 +141,7 @@ public final class MatchCalendar
         double start = kickoff(round);
         boolean refund = !stadiumOpen && seconds < start + DURATION && skippedRound != round + 1;
         if (!refund && seconds < start + DURATION && skippedRound != round + 1) return null;
-        var score = FootballMatch.draw(season, round, false).score();
+        var score = FootballMatch.draw(footballSeed(), round, false).score();
         boolean won = score.pick(ticket.market()) == ticket.pick();
         long paid = refund ? ticket.stake() : won ? ticket.payout() : 0;
         if (refund)
@@ -111,7 +161,7 @@ public final class MatchCalendar
         if (credited < paid) body += "\nRaggiunto il saldo massimo della città.";
         city.credit(credited);
         ticket = null;
-        return new MailMessage("casino_result_" + round, "Casinò Venezia", subject, body, tick);
+        return new MailMessage(resultId(round), "Casinò Venezia", subject, body, tick);
     }
     private double firstKickoff;
     private double friendlyStart;

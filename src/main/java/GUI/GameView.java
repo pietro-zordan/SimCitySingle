@@ -815,6 +815,7 @@ public final class GameView implements GameObserver
         {
             sea.bindPanel(panel);
         }
+        dayNight.setStadiumAvailability(() -> !tickInProgress && controller.hasOpenStadium());
         dayNight.start(soundManager, controller.matchCalendar());
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract));
@@ -900,18 +901,23 @@ public final class GameView implements GameObserver
     private void onClock()
     {
         if (closed || tickInProgress || controller.isGameOver()) return;
-        int matchRevenue = controller.claimMatchRevenue();
-        if (controller.updateFootball())
+        // La scena del crollo usa ancora i giocatori e il risultato della vecchia partita.
+        // Chiude la stagione appena l'animazione ha finito, prima di riaprire i comandi.
+        if (!blockingAnimation() || controller.hasOpenStadium())
         {
-            mailboxView.refresh();
-            statusView.updateBudget();
+            if (controller.updateFootball())
+            {
+                mailboxView.refresh();
+                statusView.updateBudget();
+            }
+            int matchRevenue = controller.claimMatchRevenue();
+            if (matchRevenue > 0)
+            {
+                statusView.updateBudget();
+                showToast("Incasso partita   ·   +" + matchRevenue + " €");
+            }
+            mailboxView.refreshBet();
         }
-        if (matchRevenue > 0)
-        {
-            statusView.updateBudget();
-            showToast("Incasso partita   ·   +" + matchRevenue + " €");
-        }
-        mailboxView.refreshBet();
         var day = gridView.getDayNight();
         if (!day.getCityLife().vip.ready() && day.cruise().active()) day.cruise().cancel();
         var event = specialEvents.due(day.seconds(), controller.matchCalendar().season());

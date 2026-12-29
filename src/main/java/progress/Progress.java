@@ -30,6 +30,7 @@ public class Progress
     private int skippedRound;
     private int refundedRound;
     private int paidMatchRound;
+    private int stadiumGeneration;
     private Long season;
     private model.FootballBet ticket;
     private int lastPolicyChangeTick;
@@ -198,6 +199,7 @@ public class Progress
         skippedRound = calendar.skippedRound();
         refundedRound = calendar.refundedRound();
         paidMatchRound = calendar.paidMatchRound();
+        stadiumGeneration = calendar.stadiumGeneration();
     }
 
     // Restituisce il tick della partita salvata.
@@ -333,6 +335,7 @@ public class Progress
         controller.matchCalendar().restore(gameSeconds, firstKickoff, friendlyStart, friendlies, skippedRound);
         controller.matchCalendar().restoreSeason(season, ticket, refundedRound);
         controller.matchCalendar().restorePaidMatchRound(paidMatchRound);
+        controller.matchCalendar().restoreStadiumGeneration(stadiumGeneration);
         controller.restoreBankruptcyState(criticalTicks);
         controller.restoreTrade(trade);
         controller.setSeaMonsterDisabled(seaMonsterDisabled);

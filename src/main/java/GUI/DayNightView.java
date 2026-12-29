@@ -86,6 +86,7 @@ final class DayNightView
     Runnable onMapFrame = () -> { };
     private boolean atSea;
     private boolean decidingTick;
+    private java.util.function.BooleanSupplier stadiumAvailable = () -> true;
     private SoundManager soundManager;
 
     private final AnimationTimer timer = new AnimationTimer()
@@ -99,7 +100,7 @@ final class DayNightView
                 startedAt = now;
             }
             seconds = resumedAt + (now - startedAt) / 1_000_000_000.0;
-            calendar.update(seconds, cityLife.match.hasOpenStadium());
+            calendar.update(seconds, cityLife.match.hasOpenStadium() && stadiumAvailable.getAsBoolean());
             if (lastFrame == 0 || now - lastFrame >= FRAME_INTERVAL)
             {
                 lastFrame = now;
@@ -435,6 +436,8 @@ final class DayNightView
     }
 
     CityLife getCityLife() { return cityLife; }
+
+    void setStadiumAvailability(java.util.function.BooleanSupplier available) { stadiumAvailable = available; }
 
     void start(SoundManager soundManager, MatchCalendar calendar)
     {

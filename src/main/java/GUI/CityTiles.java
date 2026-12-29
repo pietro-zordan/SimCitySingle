@@ -695,7 +695,7 @@ final class CityTiles
         }
     }
 
-    private static void box(GraphicsContext g, Color fill, int x, int y, int w, int h)
+    private static void box(GraphicsContext g, Color fill, double x, double y, double w, double h)
     {
         g.setFill(fill);
         g.fillRect(x, y, w, h);

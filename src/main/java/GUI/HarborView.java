@@ -232,7 +232,6 @@ final class HarborView extends Pane
                 pier.dock = new Berth(dock.side, dock.x, dock.y, unit);
             }
             pier.paint(lights, snow);
-            if (ready && !pier.loaded && market != null) restoreShips(pier, time);
         }
 
         // L'ultima traccia si dissolve indipendentemente dalla nave successiva.
@@ -244,10 +243,32 @@ final class HarborView extends Pane
             if (!wake.isVisible()) getChildren().remove(fading.remove(i));
         }
 
-        // Il blocco degli scambi non arresta la navigazione. Congela soltanto la sosta
-        // al molo, così al termine dell'evento resta tempo per eseguire la consegna.
+        advanceTrade(time);
         for (Ship ship : ships)
-            ship.pause(!ship.pier.isVisible() || (!ready && ship.moored && !ship.departed), time);
+        {
+            ship.setVisible(ship.pier.isVisible());
+            if (resized || !ship.isVisible()) ship.trail.reset();
+            if (!ship.isVisible()) continue;
+            Motion pose = ship.pose(w, h, ship.pausedAt >= 0 ? ship.pausedAt : time);
+            drawShip(ship, ship.pier.dock, pose, time, lights);
+        }
+        if (market != null) market.refresh(ships, time, ready);
+    }
+
+    // Arrivi, soste e consegne seguono l'orologio, non la porzione di mappa disegnata.
+    void advanceTrade(double time)
+    {
+        if (piers.isEmpty()) return;
+        boolean ready = market == null || market.ready();
+        if (ready && market != null)
+        {
+            for (Pier pier : piers.values())
+                if (!pier.loaded) restoreShips(pier, time);
+        }
+
+        // Durante un evento bloccante si conserva il tempo di sosta, anche fuori inquadratura.
+        for (Ship ship : ships)
+            ship.pause(!ready && ship.moored && !ship.departed, time);
         if (ready)
         {
             advanceVisits(time);
@@ -255,21 +276,17 @@ final class HarborView extends Pane
         }
         for (Ship ship : ships)
         {
-            ship.setVisible(ship.pier.isVisible());
-            if (resized || !ship.isVisible()) ship.trail.reset();
-            if (!ship.isVisible()) continue;
-            Motion pose = ship.pose(w, h, ship.pausedAt >= 0 ? ship.pausedAt : time);
-            ship.moored = pose.moored;
-            if (ready && pose.moored && ship.order != null && !ship.paid && ship.lastAttempt != market.tick())
+            double now = ship.pausedAt >= 0 ? ship.pausedAt : time;
+            double age = now - ship.started;
+            ship.moored = !ship.queued && !ship.departed && ship.advanceAt < 0 && age >= 10 && age <= 18;
+            if (ready && ship.moored && ship.order != null && !ship.paid && ship.lastAttempt != market.tick())
             {
                 // Il magazzino può rifornirsi solo al tick successivo.
                 ship.lastAttempt = market.tick();
                 ship.paid = market.deliver(ship.pier.row, ship.pier.col, ship.order);
                 if (ship.paid) ship.paidAt = time;
             }
-            drawShip(ship, ship.pier.dock, pose, time, lights);
         }
-        if (market != null) market.refresh(ships, time, ready);
     }
 
     private void restoreShips(Pier pier, double time)
@@ -295,7 +312,7 @@ final class HarborView extends Pane
                 Integer id = piers.higherKey(cursor);
                 cursor = id == null ? piers.firstKey() : id;
                 Pier pier = piers.get(cursor);
-                if (!pier.isVisible() || pier.count != pass) continue;
+                if ((market == null && !pier.isVisible()) || pier.count != pass) continue;
                 if (pass == 1 && (pier.first == null || pier.first.order == null)) continue;
                 Order order = market == null ? null : market.approach(pier.row, pier.col);
                 // In partita non sostituire un arrivo negato con una barca da diporto.
@@ -521,7 +538,7 @@ final class HarborView extends Pane
             setManaged(false);
         }
 
-        // Zoom e animazioni bloccanti non consumano il tempo di sosta.
+        // Solo le animazioni bloccanti sospendono il tempo di sosta, non lo zoom.
         void pause(boolean paused, double time)
         {
             if (paused && pausedAt < 0) pausedAt = time;

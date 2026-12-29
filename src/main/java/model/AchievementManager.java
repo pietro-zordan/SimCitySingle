@@ -2,6 +2,7 @@ package model;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 
@@ -65,6 +66,22 @@ public class AchievementManager {
     public Set<Achievement> getUnlockedAchievements()
     {
         return new HashSet<>(unlockedAchievements);
+    }
+
+    // Copia anche le notifiche non ancora mostrate, per annullare un tick fallito.
+    public record State(Set<Achievement> unlocked, List<Achievement> pending) { }
+
+    public State saveState()
+    {
+        return new State(Set.copyOf(unlockedAchievements), List.copyOf(newlyUnlockedAchievements));
+    }
+
+    public void restoreState(State state)
+    {
+        unlockedAchievements.clear();
+        unlockedAchievements.addAll(state.unlocked());
+        newlyUnlockedAchievements.clear();
+        newlyUnlockedAchievements.addAll(state.pending());
     }
 
     // Azzera gli obiettivi sbloccati e le notifiche in attesa.

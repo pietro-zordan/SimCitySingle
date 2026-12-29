@@ -399,6 +399,19 @@ public final class GameView implements GameObserver
         }
         if (!tickGate.tryStart()) return;
 
+        final Controller.TickCheckpoint checkpoint;
+        try
+        {
+            checkpoint = controller.createTickCheckpoint();
+        }
+        catch (RuntimeException error)
+        {
+            tickGate.finishCooldown();
+            eventAnimationView.forgetMatch();
+            showToast("Unable to prepare tick: " + error.getMessage());
+            return;
+        }
+
         tickInProgress = true;
         nextTurnButton.setDisable(true);
         // Il filtro della scena blocca anche i comandi da tastiera durante il calcolo.
@@ -441,7 +454,7 @@ public final class GameView implements GameObserver
                     @Override
                     public void handle(WorkerStateEvent event)
                     {
-                        failTick(tickTask.getException());
+                        failTick(tickTask.getException(), checkpoint);
                     }
                 }
         );
@@ -452,7 +465,7 @@ public final class GameView implements GameObserver
         }
         catch (RuntimeException error)
         {
-            failTick(error);
+            failTick(error, checkpoint);
         }
     }
 
@@ -495,29 +508,13 @@ public final class GameView implements GameObserver
         }
     }
 
-    // Segnala l'errore e sblocca la schermata anche se il calcolo non termina.
-    private void failTick(Throwable error)
+    // Il controller può essere stato modificato solo in parte: non riabilitare la vecchia vista.
+    private void failTick(Throwable error, Controller.TickCheckpoint checkpoint)
     {
-        tickInProgress = false;
-        if (closed)
-        {
-            return;
-        }
-
+        if (closed) return;
         System.err.println("Unable to advance tick:");
         error.printStackTrace();
-
-        try
-        {
-            syncRain();
-            refreshScheduled.set(false);
-            updateDisplayedState();
-            showToast("Unable to advance tick: " + error.getMessage());
-        }
-        finally
-        {
-            releaseTickControls();
-        }
+        navigation.recoverFailedTick(checkpoint);
     }
 
     // Non si accodano click: il turno successivo aspetta anche un breve intervallo grafico.

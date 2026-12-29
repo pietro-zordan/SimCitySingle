@@ -138,10 +138,19 @@ class CityTest {
 
         employmentGrid.restoreConstruction(new Residential(), 5, 5);
 
-        employmentGrid.restoreConstruction(new Industrial(), 5, 6);
+        Industrial industry = new Industrial();
+        employmentGrid.restoreConstruction(industry, 5, 6);
+        PowerPlant plant = new PowerPlant();
+        industry.connectToPowerPlant(plant);
 
         City employmentCity = new City(employmentGrid, defaultPolicy, 2500);
 
+        assertEquals(0, employmentCity.getGlobalUnemployed());
+        plant.suspend();
+        employmentCity.refreshStatistics();
+        assertEquals(10, employmentCity.getGlobalUnemployed());
+        plant.resume();
+        employmentCity.refreshStatistics();
         assertEquals(0, employmentCity.getGlobalUnemployed());
     }
 

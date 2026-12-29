@@ -82,7 +82,11 @@ public class City
             happiness += construction.getHappinessImpact();
             maintenance += construction.getMaintenanceCost();
 
-            totalEmployeeSlots += construction.getNumberOfEmployee();
+            // Un edificio senza energia non offre posti di lavoro effettivi.
+            if (construction.isPowered())
+            {
+                totalEmployeeSlots += construction.getNumberOfEmployee();
+            }
         }
 
         maintenance += administrativeCost(population);

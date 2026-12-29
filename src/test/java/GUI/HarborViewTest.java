@@ -171,17 +171,17 @@ class HarborViewTest
         harbor.draw(1400, 900, grid, grid, 16, 0, 0);
         verify(market, times(2)).deliver(0, 7, first);
 
-        // Se lo zoom nasconde il porto, il tempo di sosta non scade.
+        // Anche fuori inquadratura la prima nave parte e la successiva consegna.
         var cropped = new BoundingBox(430, 200, 619, 479);
         harbor.draw(1400, 900, grid, cropped, 17, 0, 0);
-        harbor.draw(1400, 900, grid, cropped, 40, 0, 0);
-        harbor.draw(1400, 900, grid, grid, 47, 0, 0);
         verify(market, never()).depart(0, 7, first);
-        harbor.draw(1400, 900, grid, grid, 49, 0, 0);
+        harbor.draw(1400, 900, grid, cropped, 19, 0, 0);
         verify(market).depart(0, 7, first);
         verify(market, never()).deliver(0, 7, waiting);
-        harbor.draw(1400, 900, grid, grid, 52, 0, 0);
+        harbor.draw(1400, 900, grid, cropped, 22, 0, 0);
         verify(market).deliver(0, 7, waiting);
+        harbor.draw(1400, 900, grid, grid, 23, 0, 0);
+        verify(market, times(1)).deliver(0, 7, waiting);
     }
 
     @Test

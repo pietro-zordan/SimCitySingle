@@ -71,15 +71,22 @@ public final class MatchCalendar
         if (ticket == null) return null;
         int round = ticket.round();
         double start = kickoff(round);
-        boolean refund = !stadiumOpen && seconds < start;
+        boolean refund = !stadiumOpen && seconds < start + DURATION && skippedRound != round + 1;
         if (!refund && seconds < start + DURATION && skippedRound != round + 1) return null;
         var score = FootballMatch.draw(season, round, false).score();
         boolean won = score.pick(ticket.market()) == ticket.pick();
         long paid = refund ? ticket.stake() : won ? ticket.payout() : 0;
-        if (refund) refundedRound = round + 1;
+        if (refund)
+        {
+            refundedRound = round + 1;
+            // Una gara interrotta non riparte se lo stadio torna disponibile.
+            if (seconds >= start) skippedRound = round + 1;
+        }
         long credited = Math.min(paid, Integer.MAX_VALUE - (long) city.getBudget());
         String subject = refund ? "Puntata rimborsata" : won ? "Scommessa vinta" : "Scommessa persa";
-        String result = refund ? "Stadio non disponibile prima del calcio d’inizio."
+        String result = refund
+                ? (seconds < start ? "Stadio non disponibile prima del calcio d’inizio."
+                        : "Partita interrotta: stadio non disponibile.")
                 : "SimCity   " + score + "   " + FootballMatch.opponent(round);
         String body = result + "\n\nPronostico   " + ticket.label() + "\nPuntata   " + ticket.stake()
                 + " €\nAccredito   " + credited + " €";

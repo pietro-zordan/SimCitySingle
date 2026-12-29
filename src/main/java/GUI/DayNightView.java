@@ -378,6 +378,10 @@ final class DayNightView
         {
             skyline.draw(lighting, seconds, snow.cover(), rain, weather.type() == WeatherCycle.Type.STORM);
         }
+        else
+        {
+            skyline.harbor.advanceTrade(seconds);
+        }
     }
 
     // Colori di sfondo e accenti cambiano insieme. Il testo resta ad alto contrasto.

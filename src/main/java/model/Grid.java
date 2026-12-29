@@ -580,9 +580,23 @@ public class Grid
 
     public boolean hasStadium()
     {
+        return hasStadium((row, column) -> false);
+    }
+
+    // Un impianto è utilizzabile solo quando tutte le nove sezioni sono disponibili.
+    public boolean hasStadium(java.util.function.BiPredicate<Integer, Integer> unavailable)
+    {
         for (Cell cell : occupiedCells.values())
-            if (cell.getConstruction() instanceof Stadium stadium && stadium.work() == Stadium.BUILD_TICKS)
-                return true;
+        {
+            if (!(cell.getConstruction() instanceof Stadium stadium)
+                    || !stadium.isCenter(cell.getRow(), cell.getColumn())
+                    || stadium.work() != Stadium.BUILD_TICKS) continue;
+            boolean open = true;
+            for (int row = cell.getRow() - 1; row <= cell.getRow() + 1; row++)
+                for (int column = cell.getColumn() - 1; column <= cell.getColumn() + 1; column++)
+                    if (unavailable.test(row, column)) open = false;
+            if (open) return true;
+        }
         return false;
     }
 

@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.channels.FileChannel;
 import com.google.gson.JsonParseException;
 import controller.Controller;
 import model.AchievementManager;
@@ -36,11 +39,30 @@ public class ProgressManager
             throw new IllegalArgumentException("progress.Progress cannot be null");
         }
 
-        Path path = Path.of(filePath);
-
-        try (Writer writer = Files.newBufferedWriter(path))
+        Path path = Path.of(filePath).toAbsolutePath();
+        // Scrive nella stessa cartella: il file precedente rimane intatto fino alla sostituzione.
+        Path temporary = Files.createTempFile(path.getParent(), "simcity-", ".tmp");
+        try
         {
-            gson.toJson(progress, writer);
+            try (Writer writer = Files.newBufferedWriter(temporary))
+            {
+                gson.toJson(progress, writer);
+            }
+            catch (RuntimeException error)
+            {
+                throw new IOException("Unable to serialize the game", error);
+            }
+            try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE))
+            {
+                channel.force(true);
+            }
+            // Se il filesystem non supporta la sostituzione atomica, il salvataggio fallisce
+            // senza rischiare di sovrascrivere quello precedente.
+            Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        }
+        finally
+        {
+            Files.deleteIfExists(temporary);
         }
     }
 

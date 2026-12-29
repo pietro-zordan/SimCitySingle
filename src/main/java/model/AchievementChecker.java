@@ -193,6 +193,38 @@ public class AchievementChecker
         energyCrisisResidentials.clear();
     }
 
+    // Le coordinate permettono di ritrovare le case nella griglia ricostruita dal checkpoint.
+    public record State(boolean tracked, boolean failed, boolean hadResidential,
+                        Set<EnergyManager.Position> residentials) { }
+
+    public State saveState(Grid grid)
+    {
+        Set<EnergyManager.Position> positions = new HashSet<>();
+        if (energyCrisisTracked)
+        {
+            for (int row = 0; row < grid.getNumberOfRows(); row++)
+                for (int column = 0; column < grid.getNumberOfColumns(); column++)
+                    if (grid.getCell(row, column).getConstruction() instanceof Residential residential
+                            && energyCrisisResidentials.contains(residential))
+                        positions.add(new EnergyManager.Position(row, column));
+        }
+        return new State(energyCrisisTracked, energyCrisisFailed || hasResidentialReachedZeroPopulation(),
+                energyCrisisHadResidential, Set.copyOf(positions));
+    }
+
+    public void restoreState(State state, Grid grid)
+    {
+        resetEnergyCrisisTracking();
+        energyCrisisTracked = state.tracked();
+        energyCrisisFailed = state.failed();
+        energyCrisisHadResidential = state.hadResidential();
+        for (EnergyManager.Position position : state.residentials())
+        {
+            if (grid.getCell(position.row(), position.column()).getConstruction() instanceof Residential residential)
+                energyCrisisResidentials.add(residential);
+        }
+    }
+
     // Sblocca l'obiettivo associato all'accettazione dell'invito alla loggia.
     public void onFreemasonryChoice(FreemasonryChoice choice)
     {

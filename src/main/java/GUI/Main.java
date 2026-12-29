@@ -439,6 +439,32 @@ public class Main
         showGameScreen();
     }
 
+    // Un errore nel modello non deve permettere di continuare o salvare una partita a metà tick.
+    @Override
+    public void recoverFailedTick(Controller.TickCheckpoint checkpoint)
+    {
+        String message;
+        try
+        {
+            controller = controller.restoreTickCheckpoint(checkpoint);
+            showGameScreen();
+            message = "Turno annullato. È stato ripristinato lo stato precedente.";
+        }
+        catch (RuntimeException error)
+        {
+            error.printStackTrace();
+            controller = null;
+            showHomeScreen();
+            message = "Ripristino non riuscito. Carica l’ultimo salvataggio per continuare.";
+        }
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.initOwner(stage);
+        alert.setTitle("Errore di simulazione");
+        alert.setHeaderText("Impossibile completare Next Tick");
+        alert.setContentText(message);
+        alert.show();
+    }
+
     // Chiude la schermata di gioco attualmente aperta.
     private void closeGameView()
     {

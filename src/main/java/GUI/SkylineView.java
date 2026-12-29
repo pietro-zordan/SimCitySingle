@@ -114,10 +114,18 @@ final class SkylineView extends Pane
         if (!storm || rain.rainbow() == 0) sunSide = 0;
         double w = getWidth();
         double h = getHeight();
-        if (viewport == null || w <= 0 || h <= 0) return;
+        if (viewport == null || w <= 0 || h <= 0)
+        {
+            harbor.advanceTrade(seconds);
+            return;
+        }
         Bounds grid = viewport.fullIsland(this);
         Bounds coast = viewport.visibleIsland(this, grid);
-        if (coast.getWidth() <= 0 || coast.getHeight() <= 0) return;
+        if (coast.getWidth() <= 0 || coast.getHeight() <= 0)
+        {
+            harbor.advanceTrade(seconds);
+            return;
+        }
         double clear = Math.min(1, light.sun() / 0.82 + light.moon());
         DayCycle.Blend phase = DayCycle.blend(skyTime, DayCycle.SECONDS);
         sunset = phase.weight(DayCycle.Phase.DUSK) * clear;

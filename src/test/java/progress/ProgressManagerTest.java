@@ -118,6 +118,23 @@ class ProgressManagerTest {
         assertEquals(5, loadedConstruction.getColumn());
     }
 
+    @Test
+    void failedSerializationPreservesPreviousSave() throws IOException
+    {
+        Path file = tempDirectory.resolve("progress.json");
+        progressManager.save(createProgress(), file.toString());
+        String original = Files.readString(file);
+        Progress invalid = new Progress(20, 14, 1800, PolicyType.ENVIRONMENTAL,
+                List.of(new ConstructionProgress(ConstructionType.ROAD, 5, 5, 0, 0, 0, Double.NaN, 0)));
+        assertThrows(IOException.class, () -> progressManager.save(invalid, file.toString()));
+        assertEquals(original, Files.readString(file));
+        assertEquals(20, progressManager.load(file.toString()).getCurrentTick());
+        try (var files = Files.list(tempDirectory))
+        {
+            assertEquals(1, files.count());
+        }
+    }
+
     // Verifica che non sia possibile salvare dati nulli.
     @Test
     void saveRejectsNullProgress() {

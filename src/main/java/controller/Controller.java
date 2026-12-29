@@ -820,7 +820,7 @@ public final class Controller
         simulation.setRaining(raining);
     }
 
-    public boolean hasOpenStadium() { return grid.hasStadium(); }
+    public boolean hasOpenStadium() { return grid.hasStadium(simulation::isCellOnFire); }
 
     // Per vedere la scena anche fra due giornate di campionato, usa un'amichevole.
     public boolean triggerStadiumMissile()
@@ -934,7 +934,7 @@ public final class Controller
     {
         if (calendar.ticket() != null)
         {
-            MailMessage result = calendar.settle(city, grid.hasStadium(), getCurrentTick());
+            MailMessage result = calendar.settle(city, hasOpenStadium(), getCurrentTick());
             if (result != null)
             {
                 getMailbox().addMessage(result);
@@ -942,7 +942,7 @@ public final class Controller
             }
         }
         int round = calendar.openRound();
-        if (round < 0 || offeredRound == round || grid.activeCasinos() == 0 || !grid.hasStadium()) return false;
+        if (round < 0 || offeredRound == round || grid.activeCasinos() == 0 || !hasOpenStadium()) return false;
         offeredRound = round;
         return getMailbox().addMessage(new MailMessage(FootballBet.invitation(round), "Casinò Venezia",
                 "È possibile scommettere sulla partita di stasera!",
@@ -951,13 +951,32 @@ public final class Controller
 
     public void placeBet(int round, FootballMatch.Market market, int pick, int stake)
     {
-        if (grid.activeCasinos() == 0 || !grid.hasStadium())
+        if (grid.activeCasinos() == 0 || !hasOpenStadium())
             throw new IllegalStateException("Servono un casinò alimentato e uno stadio completato");
         calendar.bet(city, round, market, pick, stake);
         notifyObservers();
     }
 
     public MatchCalendar matchCalendar() { return calendar; }
+
+    // Stato precedente a Next Tick, mantenuto in memoria senza toccare il salvataggio su disco.
+    public record TickCheckpoint(Progress progress, AchievementManager.State achievements,
+                                 AchievementChecker.State checker, int offeredRound) { }
+
+    public TickCheckpoint createTickCheckpoint()
+    {
+        return new TickCheckpoint(createProgress(), achievementManager.saveState(),
+                achievementChecker.saveState(grid), offeredRound);
+    }
+
+    public Controller restoreTickCheckpoint(TickCheckpoint checkpoint)
+    {
+        Controller restored = checkpoint.progress().restoreController(achievementManager);
+        restored.achievementChecker.restoreState(checkpoint.checker(), restored.grid);
+        restored.offeredRound = checkpoint.offeredRound();
+        achievementManager.restoreState(checkpoint.achievements());
+        return restored;
+    }
 
     // Crea i dati necessari per salvare lo stato attuale della partita.
     public Progress createProgress()

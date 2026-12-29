@@ -9,4 +9,7 @@ public interface GameNavigation
 
     // Interrompe la partita corrente e ne avvia una nuova.
     void restartGame();
+
+    // Sostituisce la partita danneggiata con lo stato precedente al tick.
+    void recoverFailedTick(controller.Controller.TickCheckpoint checkpoint);
 }

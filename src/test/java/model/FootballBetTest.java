@@ -119,6 +119,22 @@ class FootballBetTest
         assertEquals(1, saved.ticket().round());
     }
 
+    @Test void stadiumDestroyedDuringTheMatchRefundsAndCancelsTheRound()
+    {
+        var c = city();
+        c.placeBet(0, Market.RESULT, 0, 500);
+        double kickoff = c.matchCalendar().kickoff(0);
+        c.matchCalendar().update(kickoff + 10, true);
+        c.removeConstruction(5, 5);
+        assertTrue(c.updateFootball());
+        assertEquals(100000, c.getBudget());
+        assertNull(c.matchCalendar().ticket());
+        assertEquals(-1, c.matchCalendar().matchTime());
+        var restored = c.createProgress().restoreController();
+        assertFalse(restored.updateFootball());
+        assertEquals(100000, restored.getBudget());
+    }
+
     @Test void largeWinCannotTurnTheCityBudgetNegative()
     {
         var calendar = new MatchCalendar();

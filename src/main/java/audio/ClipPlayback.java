@@ -28,6 +28,8 @@ final class ClipPlayback implements AutoCloseable
     private final Thread worker = new Thread(this::stream, "simcity-audio");
     private final AtomicBoolean reconnect = new AtomicBoolean();
     private volatile boolean closed;
+    private volatile long silentUntil = System.nanoTime();
+    private float gain = 1;
 
     interface Output
     {
@@ -99,10 +101,31 @@ final class ClipPlayback implements AutoCloseable
     // La richiesta dell'utente non deve mai attendere la chiusura del dispositivo.
     void reconnect() { reconnect.set(true); }
 
+    // Le tracce continuano ad avanzare anche nel breve silenzio prima del boato.
+    void quietFor(int millis)
+    {
+        silentUntil = System.nanoTime() + millis * 1_000_000L;
+    }
+
+    // Raccorda il volume in un blocco di 10 ms senza scatti tra i canali.
+    void applyVolume(float[] samples, long now)
+    {
+        float target = now - silentUntil < 0 ? 0 : 1;
+        if (gain == 1 && target == 1) return;
+        for (int i = 0; i < samples.length; i += 2)
+        {
+            float level = gain + (target - gain) * (i + 2) / samples.length;
+            samples[i] *= level;
+            samples[i + 1] *= level;
+        }
+        gain = target;
+    }
+
     private void mix()
     {
         Arrays.fill(stereo, 0);
         for (AudioTrack track : tracks) track.mix(stereo);
+        applyVolume(stereo, System.nanoTime());
         for (int i = 0; i < stereo.length; i++)
         {
             int value = Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(stereo[i])));

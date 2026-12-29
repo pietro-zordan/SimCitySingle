@@ -370,6 +370,8 @@ public class SoundManager
         tsunamiPlayer.stop();
     }
 
+    public void quietBeforeBlast(int millis) { clips.quietFor(millis); }
+
     // Riproduce il boato nucleare interrompendo l'eventuale suono dell'impatto.
     public void playNuclearExplosionSound()
     {

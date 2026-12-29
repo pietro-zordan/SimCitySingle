@@ -9,6 +9,7 @@ import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.StrokeLineCap;
+import model.ConstructionType;
 import model.ExplosionInfo;
 
 import java.util.function.IntConsumer;
@@ -17,6 +18,15 @@ import java.util.function.IntConsumer;
 // Le dimensioni sono nelle coordinate originali delle tessere, prima dello zoom.
 final class BlastView extends Canvas
 {
+    static final int CHARGE_MS = 140;
+    private static final Color ICE = Color.web("#82fbff");
+    private static final Color BLUE = Color.web("#188bff");
+    private static final Color LIME = Color.web("#99ff6b");
+    private static final Color SOOT = Color.web("#15192c");
+    private static final Color CINDER = Color.web("#333449");
+    private static final RadialGradient FLASH = new RadialGradient(0, 0, 0.5, 0.5, 0.5, true,
+            CycleMethod.NO_CYCLE, new Stop(0, Color.WHITE), new Stop(0.24, ICE),
+            new Stop(0.53, Color.web("#22aaff99")), new Stop(1, Color.TRANSPARENT));
     private static final Color INK = Color.web("#29253e");
     private static final Color ASH = Color.web("#514967");
     private static final Color SMOKE = Color.web("#817993");
@@ -100,16 +110,19 @@ final class BlastView extends Canvas
         g.translate(getWidth() / 2, getHeight() / 2);
         g.setLineCap(StrokeLineCap.ROUND);
         double range = (hit.getRadius() + 0.5) * (GridView.CELL_SIZE + 1);
-        double wave = Math.min(1, ms / (delay * (hit.getRadius() + 0.5)));
-        double flash = 1 - ease(fraction, 0.02, 0.36);
-        g.setGlobalAlpha(0.78 * flash);
-        g.setFill(GLOW);
-        double glow = range * (0.56 + wave * 0.5);
-        g.fillOval(-glow, -glow, glow * 2, glow * 2);
-        shock(wave, range);
-        if (hit.isNuclear()) mushroom(fraction);
-        else burst(fraction);
-        sparks(fraction, range);
+        if (hit.isNuclear()) reactor(ms, range);
+        else
+        {
+            double wave = Math.min(1, ms / (delay * (hit.getRadius() + 0.5)));
+            double flash = 1 - ease(fraction, 0.02, 0.36);
+            g.setGlobalAlpha(0.78 * flash);
+            g.setFill(GLOW);
+            double glow = range * (0.56 + wave * 0.5);
+            g.fillOval(-glow, -glow, glow * 2, glow * 2);
+            shock(wave, range);
+            burst(fraction);
+            sparks(fraction, range);
+        }
         g.restore();
     }
 
@@ -175,177 +188,228 @@ final class BlastView extends Canvas
         g.fill();
     }
 
-    // Le polveri corrono sul terreno, la colonna sale e la sommità si espande più lentamente.
-    private void mushroom(double t)
+    // La torre si spacca lungo l'asse della cupola. Il lampo rimane locale alla mappa.
+    private void reactor(double ms, double range)
     {
-        double rise = 1 - Math.pow(1 - t, 3);
-        double height = 8 + 79 * rise + 18 * t;
-        double spread = 0.16 + 0.84 * (1 - (1 - t) * (1 - t));
-        double heat = 1 - ease(t, 0.12, 0.79);
-        double drift = 11 * t * t;
-        double curl = Math.sin(t * 9);
+        if (ms < CHARGE_MS)
+        {
+            double u = ms / CHARGE_MS;
+            halo(46 - 25*u, 0.85, FLASH);
+            g.setFill(SOOT);
+            g.setGlobalAlpha(1);
+            g.fillRoundRect(-15, -15, 30, 30, 4, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                g.save();
+                g.translate(side*2*u, 0);
+                g.rotate(side*9*u);
+                g.beginPath();
+                g.rect(side < 0 ? -15 : 1, -15, side < 0 ? 16 : 14, 30);
+                g.clip();
+                g.translate(-15, -15);
+                CityTiles.draw(g, ConstructionType.NUCLEAR_PLANT);
+                g.restore();
+            }
+            halo(8 + 14*u, u, FLASH);
+            return;
+        }
 
-        g.save();
-        g.setGlobalAlpha(0.26 * (1 - t));
-        g.setFill(INK);
-        g.fillOval(-78 * rise, -21 * rise, 156 * rise, 46 * rise);
-        g.setGlobalAlpha(1);
-        g.save();
-        g.transform(spread, 0, -drift / 100, height / 100, 0, 0);
-        column(curl, heat);
-        g.restore();
-
-        g.save();
-        g.scale(0.13 + rise, 0.32 + rise * 0.68);
-        g.setGlobalAlpha(1 - ease(t, 0.37, 0.92));
-        groundDust(heat, curl);
-        g.restore();
-
-        g.translate(drift, -height);
-        g.scale(spread, 0.3 + 0.58 * rise + 0.12 * t);
-        crown(heat, curl);
-        g.restore();
-
-        g.setGlobalAlpha(1 - ease(t, 0.06, 0.26));
-        star(22 + 60 * rise, GOLD);
-        star(15 + 44 * rise, HOT);
+        double t = (ms - CHARGE_MS) / (duration - CHARGE_MS);
+        double rings = ms < delay ? (ms - CHARGE_MS) / (delay - CHARGE_MS) : ms / delay;
+        pressure(rings / (hit.getRadius() + 0.5), range);
+        plume(t);
+        fragments(t, range);
+        double flash = 1 - ease(t, 0.025, 0.19);
+        if (flash > 0)
+        {
+            halo(range * (0.49 + 0.53*ease(t, 0, 0.1)), flash, FLASH);
+            g.setGlobalAlpha(flash);
+            g.setFill(Color.WHITE);
+            double w = range * (0.36 + 0.58*ease(t, 0, 0.08));
+            g.fillOval(-w, -2*flash, 2*w, 4*flash);
+            g.fillOval(-3*flash, -w*0.52, 6*flash, w*1.04);
+        }
     }
 
-    // Il fumo si stringe alla base del vortice e si apre sotto la nube.
-    private void column(double curl, double heat)
+    private void halo(double r, double alpha, RadialGradient paint)
     {
-        g.setFill(INK.interpolate(RED, heat * 0.8));
+        g.setGlobalAlpha(alpha);
+        g.setFill(paint);
+        g.fillOval(-r, -r, 2*r, 2*r);
+    }
+
+    // Il fronte segue gli anelli di danno. I banchi di polvere rimangono nella scia.
+    private void pressure(double u, double range)
+    {
+        if (u >= 1) return;
+        double r = range * u;
+        double fade = 1 - ease(u, 0.82, 1);
+        g.setGlobalAlpha(fade * 0.33);
+        g.setStroke(BLUE);
+        g.setLineWidth(13);
+        g.strokeOval(-r, -r, 2*r, 2*r);
+        g.setGlobalAlpha(fade * 0.8);
+        g.setLineWidth(4);
+        g.setStroke(ICE);
+        g.strokeOval(-r, -r, 2*r, 2*r);
+        g.setStroke(Color.WHITE);
+        g.setLineWidth(1.7);
+        g.strokeOval(-r-2, -r-2, 2*r+4, 2*r+4);
+        for (int i = 0; i < 30; i++)
+        {
+            double a = i * 2.4;
+            double d = r * (0.75 + 0.14*Math.sin(i*17));
+            double size = (4 + i%6) * u;
+            double x = d*Math.cos(a), y = d*Math.sin(a);
+            g.setGlobalAlpha(0.38 * fade);
+            g.setFill(ASH);
+            g.fillOval(x-1.6*size, y, 3.2*size, 0.6*size);
+            g.setFill(STEAM);
+            g.fillOval(x-size, y-size*0.7, 1.75*size, size);
+            g.fillOval(x, y-size*0.36, 1.2*size, 0.8*size);
+            g.setFill(Color.WHITE);
+            g.fillOval(x-size*0.78, y-size*0.74, size, size*0.36);
+            g.setGlobalAlpha(fade);
+            g.setStroke(ICE);
+            g.setLineWidth(1.4);
+            g.strokeLine(x*1.12, y*1.12, x*1.06, y*1.06);
+        }
+    }
+
+    // Lingue di fuoco di altezze diverse, poi fumo scuro che si arriccia e deriva.
+    private void plume(double t)
+    {
+        double heat = 1 - ease(t, 0.13, 0.58);
+        double spread = 1 - Math.pow(1-t, 5);
+        halo(48 + 55*spread, 0.9*heat, GLOW);
+        g.setGlobalAlpha(0.35);
+        g.setFill(SOOT);
+        g.fillOval(-51*spread, -10*spread, 102*spread, 27*spread);
+        // I riccioli condividono un solo profilo che cambia mentre il vento li allontana.
+        double drift = 32*t*t;
+        double rise = 62*t;
+        double density = ease(t, 0.06, 0.31) * (1 - 0.64*ease(t, 0.56, 1));
+        g.setGlobalAlpha(density);
+        g.save();
+        g.translate(drift, -rise);
+        g.scale(spread, spread);
+        smoke(t, 1, 0, SOOT);
+        smoke(t, 0.95, -2, CINDER);
+        smoke(t, 0.8, -6, ASH);
+        smoke(t, 0.77, -2, CINDER);
+        smoke(t, 0.68, 6, INK);
+        // Piccole lingue di fumo si staccano dal fronte in salita.
+        for (int i = 0; i < 10; i++)
+        {
+            double u = (t*1.6 + i*0.37)%1;
+            double x = 52*Math.sin(i*3.47) + u*16;
+            double y = -10 - 49*u + 10*Math.cos(8*i);
+            double size = (7 + i%3*3) * Math.sin(Math.PI*u);
+            g.setGlobalAlpha(density * (1-u));
+            g.setFill(i%2 == 0 ? CINDER : ASH);
+            g.fillOval(x-size, y-size, size*2, size*1.7);
+            g.fillOval(x, y-1.2*size, size*1.4, size*1.5);
+        }
+        g.restore();
+        if (heat <= 0) return;
+        g.setGlobalAlpha(heat);
+        g.save();
+        g.translate(0, -t*24);
+        g.scale(heat, heat);
+        fire(t, spread, 1, RED);
+        fire(t, spread, 0.86, ORANGE);
+        fire(t, spread, 0.67, GOLD);
+        fire(t, spread, 0.41, HOT);
+        g.restore();
+        halo(37*heat, heat, GLOW);
+    }
+
+    private void smoke(double t, double scale, double offset, Color color)
+    {
+        g.save();
+        g.translate(0, offset);
+        g.scale(scale, scale);
+        g.setFill(color);
         g.beginPath();
-        g.moveTo(-44, 3);
-        g.bezierCurveTo(-31, -8, -20, -8, -19, -25);
-        g.quadraticCurveTo(-10, -31, -15 + 3 * curl, -50);
-        g.bezierCurveTo(-21, -54, -13, -65, -44, -91);
-        g.lineTo(45, -91);
-        g.bezierCurveTo(23, -78, 26, -68, 16, -60);
-        g.quadraticCurveTo(19, -51, 12 + 3 * curl, -45);
-        g.bezierCurveTo(10, -28, 24, -23, 21, -18);
-        g.quadraticCurveTo(25, -9, 47, 2);
+        double x = 51, y = 0;
+        g.moveTo(x, y);
+        for (int i = 1; i <= 14; i++)
+        {
+            double a = i*Math.PI/7;
+            double r = 51 + Math.sin(a)*(9*Math.cos(4*a+7*t) + 5*Math.sin(6*a-5*t));
+            double nextX = r*Math.cos(a), nextY = r*Math.sin(a)*0.68;
+            double curl = 0.48 + 0.23*Math.sin(i*9 + 9*t);
+            double dx = (nextY-y)*curl, dy = (x-nextX)*curl;
+            g.bezierCurveTo(x + dx, y + dy, nextX + dx, nextY + dy, nextX, nextY);
+            x = nextX;
+            y = nextY;
+        }
+        g.fill();
+        g.restore();
+    }
+
+    private void fire(double t, double spread, double scale, Color color)
+    {
+        g.setFill(color);
+        g.beginPath();
+        for (int i = 0; i < 36; i++)
+        {
+            double a = i*Math.PI/18;
+            double length = (0.43 + spread) * scale * (1 + 0.12*Math.sin(i+30*t));
+            double r = length * (i%2 == 0 ? 37 + 17*Math.cos(7*a) : 22);
+            double x = r*Math.cos(a), y = r*Math.sin(a) - 0.22*r;
+            if (i%2 == 0) g.lineTo(x, y);
+            else g.quadraticCurveTo(x*0.72, y*0.72, x+4*Math.sin(a), y-4*Math.cos(a));
+        }
         g.closePath();
         g.fill();
-
-        g.setFill(ASH.interpolate(ORANGE, heat));
-        g.beginPath();
-        g.moveTo(-30, 0);
-        g.quadraticCurveTo(-14, -12, -16, -24);
-        g.bezierCurveTo(-3, -34, -12 + 4 * curl, -70, -29, -85);
-        g.lineTo(35, -85);
-        g.quadraticCurveTo(11, -66, 10 + 3 * curl, -47);
-        g.quadraticCurveTo(4, -26, 29, 0);
-        g.fill();
-        g.setFill(SMOKE.interpolate(GOLD, heat));
-        g.beginPath();
-        g.moveTo(-20, -6);
-        g.bezierCurveTo(0, -32, -5, -57, -19, -77);
-        g.lineTo(-2, -69);
-        g.lineTo(12, -79);
-        g.bezierCurveTo(-9 + 9 * curl, -50, 10, -28, 6, -23);
-        g.lineTo(4, -36);
-        g.quadraticCurveTo(3, -16, -20, -6);
-        g.fill();
     }
 
-    private void groundDust(double heat, double curl)
+    // Schegge di metallo e vetro con traiettorie balistiche. Gli ultimi tizzoni salgono col fumo.
+    private void fragments(double t, double range)
     {
-        g.setFill(ASH.interpolate(RED, heat * 0.7));
-        g.beginPath();
-        g.moveTo(-78, 7);
-        g.quadraticCurveTo(-75, -3, -63, -3);
-        g.bezierCurveTo(-61, -14, -48, -9, -42, -13);
-        g.quadraticCurveTo(-30, -26, -13, -14);
-        g.quadraticCurveTo(-6, -19, 8, -12);
-        g.bezierCurveTo(20, -26, 43, -19, 49, -10);
-        g.quadraticCurveTo(56, -13, 61, -5);
-        g.quadraticCurveTo(74, -7, 81, 5);
-        g.quadraticCurveTo(62, 16, 43, 11);
-        g.quadraticCurveTo(30, 23, 18, 17);
-        g.quadraticCurveTo(0, 28, -18, 16);
-        g.quadraticCurveTo(-35, 20, -42, 12);
-        g.quadraticCurveTo(-58, 14, -78, 7);
-        g.fill();
-        g.setFill(SMOKE.interpolate(ORANGE, heat));
-        g.beginPath();
-        g.moveTo(-67, 3);
-        g.quadraticCurveTo(-47, -3, -38, -7);
-        g.quadraticCurveTo(-23, -22 + curl * 5, -9, -8);
-        g.quadraticCurveTo(-1, -14, 8, -9);
-        g.quadraticCurveTo(24, -19, 38, -9);
-        g.quadraticCurveTo(58, -4, 65, 3);
-        g.quadraticCurveTo(52, 1, 38, 6);
-        g.quadraticCurveTo(29, -1, 15, 11);
-        g.quadraticCurveTo(5, 6, -9, 13);
-        g.quadraticCurveTo(-21, 1, -35, 6);
-        g.quadraticCurveTo(-48, -1, -67, 3);
-        g.fill();
-    }
-
-    // Un profilo continuo per la sommità, con un bordo rovente che si raffredda
-    // dal lato esterno verso il punto in cui arriva la colonna.
-    private void crown(double heat, double curl)
-    {
-        double roll = curl * 4;
-        g.setFill(INK.interpolate(RED, heat * 0.68));
-        g.beginPath();
-        g.moveTo(-70, 9);
-        g.bezierCurveTo(-82, 5, -80, -12, -65, -14);
-        g.quadraticCurveTo(-62, -29, -43, -26 - roll);
-        g.bezierCurveTo(-35, -39, -25, -35, -19, -38);
-        g.bezierCurveTo(-8, -49 - roll, 16, -46, 22, -37);
-        g.quadraticCurveTo(41, -41, 49, -26 + roll);
-        g.quadraticCurveTo(67, -27, 70, -12);
-        g.bezierCurveTo(87, -5, 78, 11, 68, 12);
-        g.quadraticCurveTo(60, 25, 41, 19);
-        g.quadraticCurveTo(29, 29, 14, 22);
-        g.quadraticCurveTo(1, 28, -14, 23);
-        g.quadraticCurveTo(-34, 30, -45, 18);
-        g.quadraticCurveTo(-63, 23, -70, 9);
-        g.fill();
-
-        g.setFill(ASH.interpolate(ORANGE, heat));
-        g.beginPath();
-        g.moveTo(-71, 6);
-        g.quadraticCurveTo(-79, -8, -60, -11);
-        g.quadraticCurveTo(-57, -26, -41, -22 - roll);
-        g.quadraticCurveTo(-33, -36, -16, -34);
-        g.bezierCurveTo(-6, -45 - roll, 12, -43, 21, -33);
-        g.quadraticCurveTo(39, -37, 46, -21 + roll);
-        g.quadraticCurveTo(62, -25, 67, -9);
-        g.quadraticCurveTo(81, -2, 70, 7);
-        g.quadraticCurveTo(59, -4, 50, 3);
-        g.quadraticCurveTo(41, 13, 30, 5 + roll);
-        g.quadraticCurveTo(15, 11, 2, 8);
-        g.quadraticCurveTo(-12, 18, -32, 6 - roll);
-        g.quadraticCurveTo(-48, 11, -52, 3);
-        g.quadraticCurveTo(-59, -2, -71, 6);
-        g.fill();
-
-        g.setFill(SMOKE.interpolate(GOLD, heat));
-        g.beginPath();
-        g.moveTo(-58, -8);
-        g.quadraticCurveTo(-50, -22 - roll, -37, -17);
-        g.quadraticCurveTo(-32, -33, -14, -29);
-        g.quadraticCurveTo(4, -46 - roll, 19, -28);
-        g.quadraticCurveTo(36, -33, 45, -13 + roll);
-        g.quadraticCurveTo(34, -21, 22, -13);
-        g.quadraticCurveTo(9, -22, -8, -11);
-        g.quadraticCurveTo(-19, -17, -31, -8);
-        g.quadraticCurveTo(-43, -15, -58, -8);
-        g.fill();
-
-        g.setGlobalAlpha(heat);
-        g.setFill(GOLD);
-        g.beginPath();
-        g.moveTo(-53, 13);
-        g.quadraticCurveTo(-34, 17, -27, 11);
-        g.quadraticCurveTo(-12, 21, 4, 13);
-        g.quadraticCurveTo(18, 16, 31, 11);
-        g.quadraticCurveTo(45, 16, 56, 10);
-        g.bezierCurveTo(29, 25, -28, 29, -53, 13);
-        g.fill();
+        for (int i = 0; i < 47; i++)
+        {
+            double u = t * (1.24 + 0.23*(i%6));
+            if (u >= 1) continue;
+            double a = i*2.4 + hit.getColumn();
+            double d = range * (0.53 + 0.1*(i%5));
+            double x = d*Math.cos(a)*u;
+            double y = d*Math.sin(a)*u*0.81 - range*u*(1-u)*(0.65 + 0.32*(i%4));
+            g.setGlobalAlpha(1 - ease(u, 0.58, 1));
+            boolean glass = i%3 == 1;
+            g.setStroke(glass ? ICE : ORANGE);
+            g.setLineWidth(i%3 == 0 ? 2.7 : 1.3);
+            double tail = 0.08*(1-u);
+            g.strokeLine(x - d*Math.cos(a)*tail, y - (d*Math.sin(a)*0.81
+                    - range*(1-2*u)*(0.65 + 0.32*(i%4)))*tail, x, y);
+            g.save();
+            g.translate(x, y);
+            g.rotate(790*u + i*45);
+            if (i%3 == 0)
+            {
+                g.setFill(SOOT);
+                g.fillRect(-3, -2.5, 7, 5);
+                g.setFill(ORANGE);
+                g.fillRect(-3, -2.5, 6, 2);
+            }
+            g.setFill(glass ? Color.WHITE : HOT);
+            g.beginPath();
+            g.moveTo(-2, -1.6); g.lineTo(3, -1); g.lineTo(-1, 2);
+            g.fill();
+            g.restore();
+        }
+        for (int i = 0; i < 24; i++)
+        {
+            double u = (t - 0.38 - (i%7)*0.039)*2.65;
+            if (u <= 0 || u >= 1) continue;
+            double x = Math.sin(i*2.4)*(13 + i%6*5) + 9*u;
+            double y = 8*Math.cos(i*2.4) - u*(28 + i%5*10);
+            g.setGlobalAlpha(Math.sin(Math.PI*u));
+            g.setStroke(i%3 == 0 ? GOLD : LIME);
+            g.setLineWidth(1.9);
+            g.strokeLine(x, y, x-1, y+3);
+        }
     }
 
     private void puff(double x, double y, double r, Palette palette)
@@ -362,8 +426,7 @@ final class BlastView extends Canvas
 
     private void sparks(double t, double range)
     {
-        int count = hit.isNuclear() ? 32 : 16;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < 16; i++)
         {
             double u = t * (1.08 + 0.12 * (i % 5));
             if (u >= 1) continue;

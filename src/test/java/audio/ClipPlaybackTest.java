@@ -14,6 +14,26 @@ class ClipPlaybackTest
     private final AudioTrack tick = new AudioTrack(new short[]{100, 200, 300}, 1, 44100);
 
     @Test
+    void preBlastSilenceFadesBothChannelsAndExpiresWithoutAResumeCommand()
+    {
+        var mixer = new ClipPlayback();
+        long start = System.nanoTime();
+        mixer.quietFor(140);
+        float[] block = {8, 4, 8, 4};
+        mixer.applyVolume(block, start);
+        assertArrayEquals(new float[]{4, 2, 0, 0}, block);
+        block = new float[]{8, 4, 8, 4};
+        mixer.applyVolume(block, start + 60_000_000L);
+        assertArrayEquals(new float[4], block);
+        block = new float[]{8, 4, 8, 4};
+        mixer.applyVolume(block, System.nanoTime() + 150_000_000L);
+        assertArrayEquals(new float[]{4, 2, 8, 4}, block);
+        block = new float[]{8, 4, 8, 4};
+        mixer.applyVolume(block, System.nanoTime() + 160_000_000L);
+        assertArrayEquals(new float[]{8, 4, 8, 4}, block);
+    }
+
+    @Test
     void rotorLoopsAndStopsWithoutOpeningAnAudioDevice()
     {
         var mixer = new ClipPlayback();

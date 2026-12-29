@@ -1362,10 +1362,7 @@ public final class EventAnimationView
         nextTurnButton.setDisable(true);
         gridView.clearExplosion();
 
-        if (explosion.isNuclear())
-        {
-            startNuclearExplosionAudio();
-        }
+        if (explosion.isNuclear()) soundManager.quietBeforeBlast(BlastView.CHARGE_MS);
 
         int duration = (explosion.getRadius() + 2) * EXPLOSION_RING_DELAY;
         playBlast(explosion, EXPLOSION_RING_DELAY, duration, this::finishExplosionAnimation);
@@ -1383,6 +1380,7 @@ public final class EventAnimationView
         blastTransition = new Transition()
         {
             private boolean collapsed;
+            private boolean awaitingBoom = hit.isNuclear();
 
             {
                 setCycleDuration(Duration.millis(total));
@@ -1395,6 +1393,11 @@ public final class EventAnimationView
                 try
                 {
                     double elapsed = fraction * total;
+                    if (awaitingBoom && elapsed >= BlastView.CHARGE_MS)
+                    {
+                        awaitingBoom = false;
+                        startNuclearExplosionAudio();
+                    }
                     if (elapsed <= duration || blast.getOpacity() > 0)
                     {
                         if (missileViewport != null) blast.align(missileViewport, gridView);

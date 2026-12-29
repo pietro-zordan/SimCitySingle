@@ -121,7 +121,6 @@ public final class GameView implements GameObserver
     private int dismissedNuclearProtectionCount = -1;
 
     private final MissileDefenseView missileDefenseView;
-    private final Button stadiumMissile = new Button("Missile sullo stadio");
 
     private final Button demolitionButton = new Button("Demolish");
 
@@ -662,16 +661,9 @@ public final class GameView implements GameObserver
                 eventAnimationView.getHackerAttackPanel(), mailboxView.getView());
         notifications.setAlignment(Pos.BOTTOM_CENTER);
 
-        stadiumMissile.setMaxWidth(Double.MAX_VALUE);
-        stadiumMissile.setFocusTraversable(false);
-        stadiumMissile.setTooltip(new javafx.scene.control.Tooltip(
-                "Distrugge lo stadio ignorando lo scudo. Se necessario avvia un’amichevole."));
-        stadiumMissile.managedProperty().bind(stadiumMissile.visibleProperty());
-        stadiumMissile.setOnAction(e -> triggerStadiumMissile());
-        cancelDemolitionWhenUsed(stadiumMissile);
         VBox actions = new VBox(10, loanView.getActionButton(), loanView.getRequestBox(),
                 tsunamiInsuranceButton, tsunamiInsuranceBox, nuclearFireProtectionBox,
-                missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton, stadiumMissile);
+                missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton);
         actions.setAlignment(Pos.TOP_CENTER);
         actions.getStyleClass().add("city-actions");
         // Evita la cornice vuota quando non ci sono ancora azioni disponibili.
@@ -848,6 +840,8 @@ public final class GameView implements GameObserver
                 KeyCombination.SHIFT_DOWN), this::toggleSeaMonster);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.G, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::startFriendly);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.X, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), this::triggerStadiumMissile);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), () ->
         {
@@ -985,6 +979,11 @@ public final class GameView implements GameObserver
     private void triggerStadiumMissile()
     {
         if (!canInteract() || tickGate.isBusy() || sea.isVisible()) return;
+        if (!controller.hasOpenStadium())
+        {
+            showToast("Serve uno stadio completato.");
+            return;
+        }
         var day = gridView.getDayNight();
         if (controller.matchCalendar().matchTime() < 0 && !eventSlotFree(day, 0))
         {
@@ -1599,7 +1598,6 @@ public final class GameView implements GameObserver
         refreshTsunamiInsuranceButton();
         refreshNuclearFireProtection();
         missileDefenseView.refresh();
-        stadiumMissile.setVisible(controller.hasOpenStadium());
         mailboxView.refresh();
         refreshDemolitionButton();
 
@@ -1744,7 +1742,6 @@ public final class GameView implements GameObserver
         refreshTsunamiInsuranceButton();
         refreshNuclearFireProtection();
         missileDefenseView.refresh();
-        stadiumMissile.setVisible(controller.hasOpenStadium());
         mailboxView.refresh();
         refreshDemolitionButton();
 

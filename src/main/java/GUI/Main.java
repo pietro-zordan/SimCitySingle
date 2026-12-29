@@ -295,17 +295,18 @@ public class Main
 
         addShortcut(shortcuts, 8, "Tsunami dal molo (provoca danni)", "⌘ + ⇧ + U");
         addShortcut(shortcuts, 9, "Avvia un’amichevole allo stadio", "⌘ + ⇧ + G");
-        addShortcut(shortcuts, 10, "Lancia i fuochi d’artificio", "⌘ + ⇧ + B");
+        addShortcut(shortcuts, 10, "Missile in partita (distrugge lo stadio e ignora lo scudo)", "⌘ + ⇧ + X");
+        addShortcut(shortcuts, 11, "Lancia i fuochi d’artificio", "⌘ + ⇧ + B");
 
-        addShortcut(shortcuts, 11, "Inseguimento su strade libere", "⌘ + ⇧ + I");
-        addShortcut(shortcuts, 12, "Serata VIP al casinò", "⌘ + ⇧ + V");
-        addShortcut(shortcuts, 13, "Crociera con porto e casinò", "⌘ + ⇧ + C");
-        addSection(shortcuts, 14, "Mappa espansa");
-        addShortcut(shortcuts, 15, "Zoom avanti e indietro", "+ / − o rotellina");
-        addShortcut(shortcuts, 16, "Sposta la visuale", "←  ↑  ↓  →");
+        addShortcut(shortcuts, 12, "Inseguimento su strade libere", "⌘ + ⇧ + I");
+        addShortcut(shortcuts, 13, "Serata VIP al casinò", "⌘ + ⇧ + V");
+        addShortcut(shortcuts, 14, "Crociera con porto e casinò", "⌘ + ⇧ + C");
+        addSection(shortcuts, 15, "Mappa espansa");
+        addShortcut(shortcuts, 16, "Zoom avanti e indietro", "+ / − o rotellina");
+        addShortcut(shortcuts, 17, "Sposta la visuale", "←  ↑  ↓  →");
 
-        addSection(shortcuts, 17, "Menu iniziale");
-        addShortcut(shortcuts, 18, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
+        addSection(shortcuts, 18, "Menu iniziale");
+        addShortcut(shortcuts, 19, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
 
         var list = new javafx.scene.control.ScrollPane(shortcuts);
         list.setFitToWidth(true);

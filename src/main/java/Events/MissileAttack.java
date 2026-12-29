@@ -28,7 +28,7 @@ public class MissileAttack extends Event
         launchNumber = 8; //8
     }
 
-    // Solo per il pulsante di prova. Il lancio normale mantiene sorteggio e intercettazione.
+    // Solo per la scorciatoia di prova. Il lancio normale mantiene sorteggio e intercettazione.
     public static MissileAttack atStadium(City city, Grid grid)
     {
         var center = grid.stadiumCenter();

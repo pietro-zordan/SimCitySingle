@@ -111,6 +111,17 @@ final class StadiumArt
 
     private static void draw(GraphicsContext g, int stage)
     {
+        draw(g, stage, true);
+    }
+
+    // La struttura senza torri si divide in settori. Ogni faro ha una propria cerniera.
+    static Image structure(int stage)
+    {
+        return render(g -> draw(g, stage, false));
+    }
+
+    private static void draw(GraphicsContext g, int stage, boolean towers)
+    {
         boolean open = stage == Stadium.BUILD_TICKS;
         box(g, INK, 0, 0, 92, 92);
         box(g, open ? Color.web("#468779") : Color.web("#ad9071"), 1, 1, 90, 90);
@@ -155,7 +166,7 @@ final class StadiumArt
         if (stage < 3) return;
         stands(g);
         if (stage >= 4) pitch(g);
-        if (open) entrance(g);
+        if (open) entrance(g, towers);
     }
 
     private static void roof(GraphicsContext g)
@@ -247,7 +258,19 @@ final class StadiumArt
         }
     }
 
-    private static void entrance(GraphicsContext g)
+    static void tower(GraphicsContext g, int x, int y)
+    {
+        box(g, INK, x - 1, y, 3, 10);
+        box(g, INK, x - 6, y - 4, 12, 8);
+        box(g, STEEL, x - 5, y - 3, 10, 6);
+        for (int i = -4; i <= 2; i += 3)
+        {
+            box(g, WHITE, x + i, y - 2, 2, 2);
+            box(g, WHITE, x + i, y + 1, 2, 2);
+        }
+    }
+
+    private static void entrance(GraphicsContext g, boolean towers)
     {
         box(g, WALL, 30, 85, 32, 6);
         box(g, STEEL, 32, 87, 28, 1);
@@ -255,20 +278,9 @@ final class StadiumArt
         box(g, INK, 34, 74, 24, 12);
         box(g, RED, 35, 75, 22, 3);
         for (int x = 38; x <= 50; x += 6) box(g, GLASS, x, 80, 4, 5);
-        for (int x : TOWER_X)
-        {
-            for (int y : TOWER_Y)
-            {
-                box(g, INK, x - 1, y, 3, 10);
-                box(g, INK, x - 6, y - 4, 12, 8);
-                box(g, STEEL, x - 5, y - 3, 10, 6);
-                for (int i = -4; i <= 2; i += 3)
-                {
-                    box(g, WHITE, x + i, y - 2, 2, 2);
-                    box(g, WHITE, x + i, y + 1, 2, 2);
-                }
-            }
-        }
+        if (towers)
+            for (int x : TOWER_X)
+                for (int y : TOWER_Y) tower(g, x, y);
         for (int x : new int[]{16, 24, 68, 76})
         {
             g.setFill(INK);

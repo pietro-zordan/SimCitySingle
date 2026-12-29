@@ -7,6 +7,21 @@ public class ExplosionInfo
     private final int column;
     private final int radius;
     private final boolean nuclear;
+    private StadiumHit stadiumHit;
+
+    public record StadiumHit(int row, int column, int work, int ring) { }
+
+    // Prima di liberare le nove celle salva il centro e il primo anello che tocca il perimetro.
+    void recordStadium(int r, int c, Stadium stadium)
+    {
+        var section = stadium.section(r,c);
+        int centerRow = r + 1 - section.row();
+        int centerColumn = c + 1 - section.column();
+        int distance = Math.max(Math.abs(centerRow-row), Math.abs(centerColumn-column));
+        stadiumHit = new StadiumHit(centerRow, centerColumn, section.work(), distance-1);
+    }
+
+    public StadiumHit stadiumHit() { return stadiumHit; }
 
     // Crea le informazioni di un'esplosione non nucleare.
     public ExplosionInfo(int row, int column, int radius)

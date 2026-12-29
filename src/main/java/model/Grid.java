@@ -295,10 +295,10 @@ public class Grid
 
         if (destructionRadius > 0)
         {
-            explosions.add(new ExplosionInfo(row, column,
-                    destructionRadius, construction.getType() == ConstructionType.NUCLEAR_PLANT));
-
-            makeExplosion(row, column, destructionRadius, damage);
+            ExplosionInfo blast = new ExplosionInfo(row, column, destructionRadius,
+                    construction.getType() == ConstructionType.NUCLEAR_PLANT);
+            explosions.add(blast);
+            makeExplosion(blast, damage);
         }
     }
 
@@ -438,14 +438,17 @@ public class Grid
     }
 
     // Distrugge tutte le costruzioni presenti nell'area dell'esplosione.
-    private void makeExplosion(int centerRow, int centerColumn, int radius, List<ReconstructionEntry> damage)
+    private void makeExplosion(ExplosionInfo blast, List<ReconstructionEntry> damage)
     {
-        List<Cell> explosionCells = getExplosionCells(centerRow, centerColumn, radius);
+        List<Cell> explosionCells = getExplosionCells(blast.getRow(), blast.getColumn(), blast.getRadius());
 
         for (Cell cell : explosionCells)
         {
             if (!cell.isEmpty() && !(cell.getConstruction() instanceof Road))
             {
+                // Una reazione a catena può aver già distrutto lo stadio in un altro anello.
+                if (blast.isNuclear() && cell.getConstruction() instanceof Stadium stadium)
+                    blast.recordStadium(cell.getRow(), cell.getColumn(), stadium);
                 removeConstruction(cell.getRow(), cell.getColumn(), damage);
             }
         }

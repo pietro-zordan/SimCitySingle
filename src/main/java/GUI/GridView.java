@@ -44,7 +44,7 @@ import javafx.util.Duration;
 import model.ConstructionType;
 import model.Product;
 import model.PortTrade;
-// import model.ExplosionInfo;
+import model.ExplosionInfo;
 
 // Rappresenta la griglia con due Canvas: uno per gli edifici, uno per gli effetti temporanei.
 // Il modello e il controller restano separati dalla rappresentazione grafica.
@@ -890,6 +890,9 @@ public final class GridView
     // Aggiorna lo stato grafico di una cella e la ridisegna sul Canvas degli edifici.
     private void renderCell(int row, int column, Controller.CellState state, boolean crisisActive)
     {
+        // Se una scossa o l'onda marina ha innescato la centrale, attendi il fronte dell'esplosione.
+        if (pendingStadium != null && Math.abs(row-pendingStadium.row()) <= 1
+                && Math.abs(column-pendingStadium.column()) <= 1) return;
         zoom.invalidateMap();
         boolean affected = crisisActive && isCrisisAffected(row, column, state);
         boolean wasRoad = isRoad(row, column);
@@ -1521,6 +1524,20 @@ public final class GridView
 
     private StadiumImpact stadiumImpact;
     private CellPosition impactCenter;
+    private ExplosionInfo.StadiumHit pendingStadium;
+
+    void waitForStadiumWave(ExplosionInfo.StadiumHit target) { pendingStadium = target; }
+
+    StadiumImpact startNuclearCollapse(ExplosionInfo blast)
+    {
+        var target = blast.stadiumHit();
+        pendingStadium = null;
+        impactCenter = new CellPosition(target.row(), target.column());
+        stadiumImpact = new StadiumImpact(1,1,cellX(target.column()-1),cellY(target.row()-1),blast);
+        canvasLayer.getChildren().add(stadiumImpact);
+        collapseStadium();
+        return stadiumImpact;
+    }
 
     // Il modello ha già applicato i danni. Per riconoscere il bersaglio si usa il disegno precedente.
     StadiumImpact prepareStadiumImpact(int row, int column)

@@ -308,6 +308,21 @@ class ControllerTest {
         assertTrue(restored.getCellState(0, 1).empty());
     }
 
+    // La stima del deficit non deve acquistare realmente l'impianto.
+    @Test
+    void wasteTreatmentDeficitPreviewDoesNotChangeBudget()
+    {
+        Controller controller = new Controller();
+        int budget = controller.getBudget();
+        int maintenance = controller.getMaintenance();
+        long expectedBalance = (long) controller.getEconomy() - maintenance - 160;
+
+        assertEquals(expectedBalance, controller.getProjectedWasteTreatmentBalance());
+        assertTrue(controller.getProjectedWasteTreatmentBalance() < 0);
+        assertEquals(budget, controller.getBudget());
+        assertEquals(maintenance, controller.getMaintenance());
+    }
+
     // Verifica il tipo dell'evento attivo restituito dal controller.
     @Test
     void getActiveEventType() {

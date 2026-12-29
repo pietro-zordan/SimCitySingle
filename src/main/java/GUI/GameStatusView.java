@@ -72,21 +72,26 @@ public final class GameStatusView
         eventBanner.setAlignment(Pos.CENTER);
     }
 
-    // Aggiorna la visualizzazione del budget corrente, evidenziandolo in rosso durante una crisi energetica.
+    // Aggiorna il budget e segnala in rosso il deficit ordinario o una crisi energetica.
     public void updateBudget()
     {
-        budgetLabel.setText("Budget: " + controller.getBudget() + " €");
-
         int admin = controller.getAdministrativeCost();
         int total = controller.getMaintenance();
+        long balance = (long) controller.getEconomy() - total;
+        String budgetText = "Budget: " + controller.getBudget() + " €";
+        if (balance < 0)
+        {
+            budgetText += "\nDeficit: " + (-balance) + " €/tick";
+        }
+        budgetLabel.setText(budgetText);
         budgetLabel.getTooltip().setText("Bilancio ordinario per tick"
                 + "\nEntrate  " + controller.getEconomy() + " €"
                 + "\nManutenzione  " + (total - admin) + " €"
                 + "\nAmministrazione  " + admin + " €"
-                + "\nSaldo  " + (controller.getEconomy() - total) + " €");
+                + "\nSaldo  " + balance + " €");
 
         budgetLabel.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("crisis"),
-                controller.getActiveEventType() == EventType.ENERGY_CRISIS);
+                balance < 0 || controller.getActiveEventType() == EventType.ENERGY_CRISIS);
     }
 
     // Aggiorna le statistiche della città (popolazione, inquinamento, economia, felicita, occupazione e politica attiva).

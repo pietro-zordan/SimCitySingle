@@ -326,16 +326,17 @@ public final class MailboxView
     }
 
     // Consente anche alla scorciatoia della partita di aprire la lettera corretta.
-    void openMessage(String id)
+    boolean openMessage(String id)
     {
         for (MailMessage message : mailbox.getMessages())
         {
             if (id.equals(message.getId()))
             {
                 openMessage(message);
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     private void openMessage(MailMessage message)
@@ -358,6 +359,7 @@ public final class MailboxView
         offer.setManaged(slip != null);
         refresh();
         readerOverlay.setVisible(true);
+        readerOverlay.toFront();
     }
 
     /** Costruisce il lettore centrale con contenuto scorrevole e pulsante Close. */

@@ -110,12 +110,31 @@ class MatchCalendarTest
         assertTrue(calendar.jumpToMatchEvening(true));
         assertEquals(first - 10, calendar.seconds());
         calendar.update(first, true);
-        assertFalse(calendar.jumpToMatchEvening(true));
-        calendar.update(first + MatchCalendar.DURATION, true);
         assertTrue(calendar.jumpToMatchEvening(true));
         assertEquals(first + MatchCalendar.WEEK - 35, calendar.seconds());
         assertEquals(1, calendar.openRound());
         assertEquals(first, calendar.firstKickoff());
+    }
+
+    @Test
+    void shortcutEndsFriendlyAndKeepsExistingTicketForSettlement()
+    {
+        MatchCalendar calendar = new MatchCalendar();
+        calendar.update(20, true);
+        assertTrue(calendar.startFriendly(true));
+        assertTrue(calendar.jumpToMatchEvening(true));
+        assertFalse(calendar.friendlyActive());
+        assertEquals(0, calendar.openRound());
+        Grid grid = new Grid();
+        City city = new City(grid, new policies.StandardPolicy(), 10000);
+        calendar.bet(city, 0, FootballMatch.Market.values()[0], 0, 100);
+        assertTrue(calendar.jumpToMatchEvening(true));
+        assertNotNull(calendar.ticket());
+        calendar.update(calendar.kickoff(0), true);
+        assertTrue(calendar.jumpToMatchEvening(true));
+        assertEquals(1, calendar.openRound());
+        assertNotNull(calendar.settle(city, true, 0));
+        assertNull(calendar.ticket());
     }
 
     @Test

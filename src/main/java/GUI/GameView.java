@@ -813,8 +813,23 @@ public final class GameView implements GameObserver
                 monsterKeyHeld = false;
             if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.D)
                 roadKeyHeld = false;
-            if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.O)
+            if (event.getEventType() == KeyEvent.KEY_RELEASED
+                    && (event.getCode() == KeyCode.O || event.getCode() == KeyCode.F8))
                 matchKeyHeld = false;
+            // Intercetta il comando prima dei controlli JavaFX, anche con una lettera aperta.
+            if (event.getEventType() == KeyEvent.KEY_PRESSED
+                    && (event.getCode() == KeyCode.F8
+                    || (event.getCode() == KeyCode.O && event.isShiftDown()
+                        && (event.isMetaDown() || event.isControlDown()))))
+            {
+                if (!matchKeyHeld)
+                {
+                    matchKeyHeld = true;
+                    jumpToMatchEvening();
+                }
+                event.consume();
+                return;
+            }
             if (tickInProgress) event.consume();
         });
         gameScene.addEventFilter(MouseEvent.ANY, event ->
@@ -838,13 +853,6 @@ public final class GameView implements GameObserver
         });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.G, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::startFriendly);
-        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.O, KeyCombination.SHORTCUT_DOWN,
-                KeyCombination.SHIFT_DOWN), () ->
-        {
-            if (matchKeyHeld || gameScene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) return;
-            matchKeyHeld = true;
-            jumpToMatchEvening();
-        });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.X, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::triggerStadiumMissile);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN,
@@ -1044,36 +1052,52 @@ public final class GameView implements GameObserver
     // Raggiunge il prepartita ufficiale e mostra la lettera con la schedina.
     private void jumpToMatchEvening()
     {
-        if (!canInteract() || tickGate.isBusy() || sea.isVisible()) return;
-        if (!controller.hasOpenStadium() || !controller.hasActiveCasino())
+        if (closed) return;
+        if (!canInteract() || sea.isVisible())
         {
-            showToast("Servono uno stadio completato e un casinò alimentato.");
+            showToast("Comando non disponibile: attendi la fine del turno o dell'animazione.");
+            return;
+        }
+        if (!controller.hasOpenStadium())
+        {
+            showToast("Serve uno stadio completato e non in fiamme.");
+            return;
+        }
+        if (!controller.hasActiveCasino())
+        {
+            showToast("Serve un casinò alimentato.");
             return;
         }
         var day = gridView.getDayNight();
         var life = day.getCityLife();
-        if (eventNeedsMap() || fireResponseActive() || !day.getLights().isVisible()
-                || life.match.active() || day.cruise().active() || life.vip.active()
-                || controller.matchCalendar().matchTime() >= 0)
+        if (eventNeedsMap() || fireResponseActive() || day.cruise().sinking())
         {
-            showToast("Attendi la fine dell'evento o della partita in corso.");
+            showToast("Attendi la fine dell'emergenza in corso.");
             return;
         }
-        if (controller.updateFootball())
-        {
-            mailboxView.refresh();
-            statusView.updateBudget();
-        }
+        // La scorciatoia non deve aspettare che finiscano gli spettacoli ordinari.
+        if (day.cruise().active()) day.cruise().cancel();
+        if (life.vip.active()) life.vip.finish();
+        controller.claimMatchRevenue();
+        controller.updateFootball();
         if (!day.jumpToMatchEvening())
         {
-            showToast("Attendi che la puntata precedente sia regolata.");
+            showToast("Impossibile spostare l'orologio: chiudi eventuali finestre del turno.");
             return;
         }
+        // Il primo aggiornamento può regolare la puntata precedente; il secondo
+        // consegna l'invito della prossima partita senza duplicare lettere o incassi.
+        controller.updateFootball();
         controller.updateFootball();
         mailboxView.refresh();
+        statusView.updateBudget();
         int round = controller.matchCalendar().openRound();
-        if (round >= 0) mailboxView.openMessage(controller.matchCalendar().invitation(round));
-        showToast("Partita ufficiale stasera · scommesse aperte.");
+        if (round < 0 || !mailboxView.openMessage(controller.matchCalendar().invitation(round)))
+        {
+            showToast("Calendario aggiornato, ma invito alle scommesse non disponibile.");
+            return;
+        }
+        showToast("Partita ufficiale stasera · schedina aperta.");
     }
 
     // Lascia il tempo di vedere lo stadio e di completare il primo disegno del molo.

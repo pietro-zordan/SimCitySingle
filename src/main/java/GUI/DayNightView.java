@@ -463,6 +463,8 @@ final class DayNightView
         double before = calendar.seconds();
         if (!calendar.jumpToMatchEvening(stadiumAvailable.getAsBoolean())) return false;
         seconds = calendar.seconds();
+        cityLife.match.cancel();
+        if (soundManager != null) soundManager.stopStadiumWave();
         if (seconds > before)
         {
             // Riancora l'AnimationTimer, altrimenti il fotogramma successivo annulla il salto.

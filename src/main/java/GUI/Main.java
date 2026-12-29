@@ -313,7 +313,7 @@ public class Main
         addShortcut(shortcuts, 14, "Crociera con porto e casinò", "⌘ + ⇧ + C");
         addShortcut(shortcuts, 15, "Gattini che giocano in strada", "⌘ + ⇧ + J");
         addShortcut(shortcuts, 16, "Distruggi la strada sotto il cursore", "⌘ + ⇧ + D");
-        addShortcut(shortcuts, 17, "Vai alla partita ufficiale e apri le scommesse", "⌘ + ⇧ + O");
+        addShortcut(shortcuts, 17, "Vai alla partita ufficiale e apri le scommesse", "⌘ + ⇧ + O / F8");
         addSection(shortcuts, 18, "Mappa espansa");
         addShortcut(shortcuts, 19, "Zoom avanti e indietro", "+ / − o rotellina");
         addShortcut(shortcuts, 20, "Sposta la visuale", "←  ↑  ↓  →");

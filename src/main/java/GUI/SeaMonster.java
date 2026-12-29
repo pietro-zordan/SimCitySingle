@@ -40,6 +40,11 @@ final class SeaMonster
     // Il centro del disegno coincide con il punto della traiettoria calcolato per il salto.
     void draw(double phase, double roll)
     {
+        draw(phase, roll, null, 0);
+    }
+
+    void draw(double phase, double roll, SeaHunt prey, double age)
+    {
         g.save();
         g.translate(-120, -70);
         g.setLineJoin(StrokeLineJoin.ROUND);
@@ -107,7 +112,7 @@ final class SeaMonster
         g.translate(-124, -56);
         // Il muso è rivolto verso il giocatore, perciò la rotazione si vede frontalmente.
         pivot(168, 63, Math.toDegrees(roll));
-        head(phase, turn);
+        head(phase, turn, prey, age);
         g.restore();
         g.restore();
         g.save();
@@ -207,7 +212,7 @@ final class SeaMonster
         g.restore();
     }
 
-    private void head(double phase, double turn)
+    private void head(double phase, double turn, SeaHunt prey, double age)
     {
         shape(CHEEK, 4.5, "M114 44 Q118 22 149 18 L144 9 Q146 3 151 9 Q159 1 159 10 L156 17 Q219 13 224 54 L211 73 L143 98 Q104 91 114 44 Z");
         shape(TEAL, 0, "M115 53 Q121 38 139 35 L158 47 Q201 37 218 46 L163 77 L140 96 Q108 85 115 53");
@@ -235,15 +240,31 @@ final class SeaMonster
         shape(LIGHT, 0, "M124 47 Q130 23 144 28 Q131 31 124 47");
         shape(INK, 0, "M121 45 Q127 25 147 29 L139 25 Q126 26 121 45");
         shape(MINT, 0, "M155 51 Q188 39 217 46 Q190 42 155 53");
-        mouth(turn);
+        double opening = 0.52 + 0.57 * turn;
+        if (prey != null)
+        {
+            // Le fauci scattano al contatto. Il rigonfiamento scorre dalla guancia al collo.
+            double close = SeaHunt.ease((age + 0.035) / 0.185);
+            opening = opening * (1 - close) + 0.16 * close;
+            if (age > 0.06 && age < 0.46)
+            {
+                double u = (age - 0.06) / 0.4;
+                double r = 17 * Math.sin(Math.PI * u);
+                g.setFill(TEAL);
+                g.fillOval(156 - 40*u - r, 72 - r, 2*r, 2*r);
+                g.setFill(SKIN);
+                g.fillOval(156 - 40*u - r, 72 - r, 1.55*r, 1.28*r);
+            }
+        }
+        mouth(opening, prey, age);
     }
 
     // La mandibola si abbassa al culmine del salto e si richiude prima di immergersi.
-    private void mouth(double turn)
+    private void mouth(double opening, SeaHunt prey, double age)
     {
         g.save();
         g.translate(0, 51);
-        g.scale(1, 0.52 + 0.57 * turn);
+        g.scale(1, opening);
         g.translate(0, -51);
         shape(DARK, 4.5, "M136 90 Q138 54 220 50 L228 92 Q213 133 151 108 L135 97 Z");
         shape(SKIN, 0, "M140 93 Q192 123 225 91 Q205 129 143 101 Z");
@@ -254,6 +275,7 @@ final class SeaMonster
         shape(PINK, 0, "M159 86 Q168 75 180 81 L170 82 Z M189 81 Q203 77 207 89 Z");
         shape(GUM, 0, "M178 79 Q187 82 188 94 L182 85 Z M153 89 Q182 104 213 96 Q188 115 153 89");
         shape(PAPER, 0, "M161 84 Q166 79 174 81 L167 82 Z M199 84 L206 88 L203 84 Z");
+        if (prey != null) prey.drawHull(g, age);
         shape(IVORY, 2.4, "M147 73 L154 69 L154 82 Z M157 66 L165 63 L165 76 Z M169 61 L179 58 L177 80 Z M183 58 L191 56 L190 70 Z M195 56 L204 54 L203 70 Z M208 54 L218 53 L214 75 Z");
         shape(IVORY, 2.4, "M144 92 L144 82 L153 96 Z M155 97 L155 84 L163 100 Z M168 102 L166 80 L177 104 Z M182 105 L184 91 L191 105 Z M197 105 L202 82 L206 104 Z M212 102 L216 87 L219 98 Z M221 95 L224 81 L225 89 Z");
         shape(ENAMEL, 0, "M171 62 L177 60 L175 65 Z M210 55 L216 54 L215 60 Z M168 88 L174 102 L170 101 Z M202 90 L204 102 L201 103 Z");

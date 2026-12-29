@@ -231,33 +231,64 @@ final class SeaJump
     }
 
     // L'acqua copre la parte sommersa. Al culmine del salto la bocca coincide con lo scafo.
-    void bite(double time)
+    void bite(double time, SeaHunt prey)
     {
-        double phase = (time - 0.35) / 1.6;
+        double age = time - SeaHunt.BITE;
+        double phase = 0.5 + age / 1.6;
         g.clearRect(0, 0, 420, 300);
         g.save();
         g.translate(270, 150);
         double x = -65 + 148 * (phase - 0.5);
         double y = 138 - 148 * 4 * phase * (1 - phase);
         if (time < 0.9) bubbles(-78, time);
+        g.save();
+        g.translate(0, 21);
+        shadow(x, y - 21, 32, phase);
+        g.restore();
         if (phase > 0 && phase < 1)
         {
             g.save();
             g.beginPath();
-            g.rect(-270, -150, 420, 171);
+            g.moveTo(-270, -150);
+            g.lineTo(150, -150);
+            for (int i = 15; i >= -27; i--) g.lineTo(i * 10, waterline(i, time));
+            g.closePath();
             g.clip();
             g.translate(x, y);
             g.rotate(100 * (phase - 0.5));
-            monster.draw(phase, 0);
+            monster.draw(phase, 0, prey, age);
             g.restore();
         }
         if (lastTime < 0.55 && time >= 0.55 && time < 1.62) soundManager.playSeaBreach();
         if (lastTime < 1.62 && time >= 1.62) soundManager.playSeaPlunge(false);
         lastTime = time;
+        // La schiuma segue lo stesso profilo che nasconde la parte sommersa.
+        if (time > 0.53 && time < 1.91)
+        {
+            g.save();
+            g.setGlobalAlpha(SeaHunt.ease((time - 0.53) / 0.22) * SeaHunt.ease((1.91 - time) / 0.27));
+            for (int k = -24; k <= 13; k++)
+            {
+                double d = k - x / 10;
+                if (Math.abs(d) >= 11) continue;
+                double r = (1 - d*d / 121) * (4 + 1.8 * Math.cos(k * 2.7 + 7 * time));
+                g.setFill(SPRAY);
+                g.fillOval(k * 10 - 1.9*r, waterline(k, time) - r, 3.8*r, 2*r);
+                g.setFill(FOAM);
+                g.fillOval(k * 10 - 1.4*r, waterline(k, time) - r, 2.8*r, r);
+            }
+            g.restore();
+        }
+        prey.spray(g, age);
         g.translate(0, 21);
         splash(-104, time - 0.55, 0.76);
         splash(-16, time - 1.62, 1.15);
         g.restore();
+    }
+
+    private double waterline(int i, double time)
+    {
+        return 21 + 2.1 * Math.sin(i * 1.68 + time * 8) + 1.2 * Math.cos(i * 0.73 - time * 11);
     }
 
     // L'ombra si restringe e si schiarisce man mano che aumenta la distanza dall'acqua.

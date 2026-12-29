@@ -218,7 +218,7 @@ final class BoatTraffic extends Canvas
     }
 
     // Di fianco si distinguono i due ponti dello yacht e il parabrezza del motoscafo.
-    private void hull(GraphicsContext g, Type type, double lights)
+    static void hull(GraphicsContext g, Type type, double lights)
     {
         boolean yacht = type == Type.YACHT;
         g.setLineWidth(2);
@@ -288,7 +288,7 @@ final class BoatTraffic extends Canvas
         }
     }
 
-    private void sail(GraphicsContext g, double time, double lights)
+    static void sail(GraphicsContext g, double time, double lights)
     {
         g.setFill(INK);
         g.fillPolygon(new double[]{-24, 26, 15, -17}, new double[]{-9, -11, 1, 1}, 4);

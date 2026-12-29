@@ -28,6 +28,29 @@ class ControllerTest {
     }
 
     @Test
+    void cruiseWreckAffectsActualHomesAndRefreshesTheCityOnce()
+    {
+        Grid grid = new Grid();
+        for (int i = 0; i < 10; i++) grid.restoreConstruction(new Residential(), 0, i);
+        Controller game = new Controller(grid, new StandardPolicy());
+        TestObserver observer = new TestObserver();
+        game.addObserver(observer);
+
+        assertEquals(57, game.registerCruiseWreck());
+        assertEquals(43, game.getPopulation());
+        assertEquals(43, new Controller(grid, new StandardPolicy()).getPopulation());
+        assertEquals(10, grid.getOccupiedCellCount());
+        assertEquals(1, observer.getRefreshCount());
+        assertEquals(0, game.getCurrentTick());
+
+        assertEquals(43, game.registerCruiseWreck());
+        assertEquals(0, game.getPopulation());
+        assertEquals(0, grid.getOccupiedCellCount());
+        assertEquals(0, game.registerCruiseWreck());
+        assertEquals(2, observer.getRefreshCount());
+    }
+
+    @Test
     void newGameHasNoDemoMailEvenAfterTheSecondTick()
     {
         Controller game = new Controller();

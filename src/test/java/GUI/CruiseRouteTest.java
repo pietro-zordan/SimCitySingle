@@ -161,4 +161,65 @@ class CruiseRouteTest
         assertFalse(cruise.active());
         assertTrue(cruise.launch(17, harbor, shuttle));
     }
+
+    @Test void iceCapsizesOnceOnEveryCoastAndReleasesThePier()
+    {
+        SnowWeather snow = new SnowWeather();
+        snow.toggle(0);
+        double early = CoastalIce.amount(snow.update(3).cover());
+        double frozen = CoastalIce.amount(snow.update(7).cover());
+        for (var cell : new int[][]{{0, 7}, {11, 19}, {19, 10}, {5, 0}})
+        {
+            launch(cell[0], cell[1], 0.8, new Port.Cargo(null, null, false));
+            Runnable plunge = mock(Runnable.class);
+            cruise.setOnPlunge(plunge);
+            assertFalse(cruise.hitIce(0, frozen));
+            var port = harbor.cruiseDock(cruise.pier());
+            double entry = 14*(1-Math.sqrt(port.before(1400,900)/(port.before(1400,900)+160*cruise.getScaleX())));
+            frame(entry+0.01);
+            assertFalse(cruise.hitIce(entry+0.01, frozen));
+            frame(9);
+            assertFalse(cruise.hitIce(9, early));
+            assertTrue(cruise.hitIce(9, frozen));
+            for (int i = 0; i < 55; i++)
+            {
+                double now = 9 + i/10.0;
+                frame(now);
+                assertTrue(cruise.sinking());
+                assertFalse(cruise.hitIce(now, frozen));
+                assertTrue(Double.isNaN(cruise.dockingTime()));
+            }
+            frame(15);
+            verify(plunge).run();
+            assertFalse(cruise.active());
+            assertFalse(cruise.isVisible());
+            assertFalse(cruise.hitIce(15, frozen));
+            assertTrue(cruise.launch(16, harbor, shuttle));
+            frame(30);
+            assertFalse(cruise.sinking());
+            assertTrue(cruise.isVisible());
+            assertEquals(30, cruise.dockingTime());
+            cruise.cancel();
+        }
+    }
+
+    @Test void iceAtDockStopsTheShuttleAndReleasesItsRoads()
+    {
+        traffic.reset(31, 20, 20);
+        for (int col = 8; col <= 10; col++) traffic.updateRoad(new StreetTraffic.Cell(18, col), true);
+        traffic.updateRoad(new StreetTraffic.Cell(17, 8), true);
+        launch(19, 10, 1, new Port.Cargo(null, null, false));
+        frame(15);
+        assertTrue(shuttle.active());
+        assertTrue(cruise.hitIce(15, 1));
+        assertFalse(shuttle.active());
+        assertTrue(traffic.deliveries.isEmpty());
+        frame(16);
+        assertFalse(shuttle.active());
+        harbor.updateCell(19, 10, false);
+        frame(18);
+        assertTrue(cruise.sinking());
+        frame(21);
+        assertFalse(cruise.active());
+    }
 }

@@ -32,8 +32,15 @@ final class CruiseShip extends javafx.scene.layout.Pane
     private double queueGap;
     private double docking = Double.NaN;
     private boolean announced;
+    private Runnable onPlunge = () -> { };
+    private boolean splashPending;
+    private double wreckAt = Double.NaN;
+    private double alongCoast;
+    private double wreckOffset;
+    private static final double ICE_LIMIT = 0.70;
     private Runnable onDock = () -> { };
 
+    void setOnPlunge(Runnable action) { onPlunge = action; }
     void setOnDock(Runnable action) { onDock = action; }
     private StreetTraffic.Cell pier;
     private CruiseShuttle shuttle;
@@ -53,6 +60,23 @@ final class CruiseShip extends javafx.scene.layout.Pane
     }
 
     boolean active() { return !Double.isNaN(start); }
+    boolean sinking() { return !Double.isNaN(wreckAt); }
+
+    // Il ghiaccio può essere già presente alla partenza. Attende che entri in scena lo scafo.
+    boolean hitIce(double now, double ice)
+    {
+        if (!active() || sinking() || !isVisible() || ice < ICE_LIMIT) return false;
+        double entry = Math.min(0, 155*scale - port.before(width, height));
+        if (alongCoast < entry || alongCoast > port.after(width, height)) return false;
+        splashPending = true;
+        wreckAt = now;
+        wreckOffset = alongCoast / port.unit();
+        docking = Double.NaN;
+        shuttle.clear();
+        lastPaint = -1;
+        return true;
+    }
+
     void cancel()
     {
         if (shuttle != null) shuttle.clear();
@@ -61,6 +85,10 @@ final class CruiseShip extends javafx.scene.layout.Pane
         harbor = null;
         docking = Double.NaN;
         start = Double.NaN;
+        wreckAt = Double.NaN;
+        hull.setScaleY(1);
+        hull.setTranslateY(0);
+        hull.setVisible(true);
         pier = null;
         setVisible(false);
     }
@@ -86,6 +114,17 @@ final class CruiseShip extends javafx.scene.layout.Pane
     void advance(double now)
     {
         if (!active()) return;
+        if (sinking())
+        {
+            double elapsed = now - wreckAt;
+            if (elapsed >= CruiseWreck.DURATION) cancel();
+            else if (splashPending && elapsed >= CruiseWreck.SPLASH)
+            {
+                splashPending = false;
+                if (elapsed < CruiseWreck.SPLASH + 0.5) onPlunge.run();
+            }
+            return;
+        }
         if (Double.isNaN(docking) && now >= start + ARRIVAL && harbor.berthFree(now))
             docking = now + FINAL_APPROACH;
         if (now >= docking + AFTER_DOCKING) cancel();
@@ -101,7 +140,13 @@ final class CruiseShip extends javafx.scene.layout.Pane
         if (!active()) return;
         if (dock == null || dock.side() != side)
         {
-            cancel();
+            // Se il molo sparisce durante il naufragio, termina l'effetto sul posto.
+            if (sinking())
+            {
+                advance(now);
+                move(now);
+            }
+            else cancel();
             return;
         }
         advance(now);
@@ -132,7 +177,12 @@ final class CruiseShip extends javafx.scene.layout.Pane
         double before = port.before(width,height) + 160*scale;
         double after = port.after(width,height) + 160*scale;
         double along, speed;
-        if (queueGap > 0 && (Double.isNaN(docking) || now < docking))
+        if (sinking())
+        {
+            along = wreckOffset * port.unit();
+            speed = 0;
+        }
+        else if (queueGap > 0 && (Double.isNaN(docking) || now < docking))
         {
             // Si ferma in fila, mantenendo la prua dietro all'ultima portacontainer.
             double gap = 154*scale + queueGap*port.unit();
@@ -155,12 +205,22 @@ final class CruiseShip extends javafx.scene.layout.Pane
         }
 
         // Una sola rotta parallela alla banchina, con il centro dello scafo al pontile.
+        alongCoast = along;
         double offshore = (42 + Math.sin(age * 1.7))*scale + 0.46*port.unit();
         double a = Math.toRadians(port.heading());
         double x = port.x() + along * Math.cos(a) + offshore * Math.sin(a);
         double y = port.y() + along * Math.sin(a) - offshore * Math.cos(a);
         setRotate(port.heading() + Math.sin(age * 1.1) * 0.25);
         relocate(x - 230, y - 81);
+        if (sinking())
+        {
+            if (now - lastPaint >= 0.03)
+            {
+                lastPaint = now;
+                CruiseWreck.draw(wash, hull, lamps, now - wreckAt);
+            }
+            return;
+        }
         if (now - lastPaint > 0.064)
         {
             lastPaint = now;

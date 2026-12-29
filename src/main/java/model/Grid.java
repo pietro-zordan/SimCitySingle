@@ -632,6 +632,30 @@ public class Grid
         return false;
     }
 
+    // Distribuisce le vittime fra le case più abitate, evitando di svuotarne una se possibile.
+    public int removeResidents(int amount)
+    {
+        var homes = new PriorityQueue<Cell>(Comparator.comparingInt(
+                (Cell cell) -> cell.getConstruction().getPopulation()).reversed());
+        for (Cell cell : occupiedCells.values())
+        {
+            if (cell.getConstruction() instanceof Residential house && !house.hasNoPopulation())
+                homes.add(cell);
+        }
+
+        int lost = 0;
+        while (lost < amount && !homes.isEmpty())
+        {
+            Cell cell = homes.remove();
+            Residential house = (Residential) cell.getConstruction();
+            house.decreasePopulationBy(1);
+            lost++;
+            if (house.hasNoPopulation()) removeConstruction(cell.getRow(), cell.getColumn());
+            else homes.add(cell);
+        }
+        return lost;
+    }
+
     public int activeCasinos()
     {
         return countConstructions(ConstructionType.CASINO, true);

@@ -898,6 +898,18 @@ public final class Controller
 
     public boolean hasActiveCasino() { return grid.activeCasinos() > 0; }
 
+    // Il naufragio modifica le residenze anche se il sindaco non avanza di turno.
+    public int registerCruiseWreck()
+    {
+        int lost = grid.removeResidents(57);
+        if (lost > 0)
+        {
+            city.refreshStatistics();
+            notifyObservers();
+        }
+        return lost;
+    }
+
     public int rewardVipNight()
     {
         if (!hasActiveCasino()) return 0;

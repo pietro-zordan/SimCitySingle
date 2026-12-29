@@ -803,6 +803,7 @@ public final class GameView implements GameObserver
         dayNight.start(soundManager, controller.matchCalendar());
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         dayNight.cruise().setOnDock(soundManager::playCruiseHorn);
+        dayNight.cruise().setOnPlunge(() -> soundManager.playSeaPlunge(true));
         dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract, soundManager::playCargoPaid));
         gameScene.addEventFilter(KeyEvent.ANY, event ->
         {
@@ -915,7 +916,14 @@ public final class GameView implements GameObserver
             mailboxView.refreshBet();
         }
         var day = gridView.getDayNight();
-        if (!day.getCityLife().vip.ready() && day.cruise().active()) day.cruise().cancel();
+        var cruise = day.cruise();
+        if (cruise.active() && !cruise.sinking() && !day.getCityLife().vip.ready()) cruise.cancel();
+        if (cruise.hitIce(day.seconds(), day.seaIce()))
+        {
+            int lost = controller.registerCruiseWreck();
+            String toll = lost == 1 ? "1 vittima" : lost + " vittime";
+            showToast("Nave da crociera capovolta tra i ghiacci  ·  " + toll);
+        }
         var event = specialEvents.due(day.seconds(), controller.matchCalendar().season());
         if (event != null) launchEvent(event, false);
     }

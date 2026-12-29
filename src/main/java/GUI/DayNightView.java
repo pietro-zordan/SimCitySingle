@@ -134,7 +134,7 @@ final class DayNightView
                 if (matchTime >= 0 && cityLife.match.hasOpenStadium())
                 {
                     if (cityLife.vip.active()) cityLife.vip.finish();
-                    if (skyline.cruise.active()) skyline.cruise.cancel();
+                    if (skyline.cruise.active() && !skyline.cruise.sinking()) skyline.cruise.cancel();
                 }
                 cityLife.shuttle.update(seconds, skyline.cruise.pier(), skyline.cruise.dockingTime());
                 cityLife.match.advance(matchTime, calendar.game(), trafficVisible, soundManager);
@@ -411,6 +411,7 @@ final class DayNightView
     }
 
     double seconds() { return seconds; }
+    double seaIce() { return CoastalIce.amount(snow.cover()); }
     Lighting getLighting() { return lighting; }
     BoatTraffic boats() { return skyline.boats; }
     TsunamiWave wave() { return skyline.wave; }

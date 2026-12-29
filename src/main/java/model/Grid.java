@@ -10,7 +10,7 @@ public class Grid
 {
     private static final int INITIAL_GRID_SIZE = 20;
     private static final int GRID_EXPANSION_STEP = 10;
-    private static final int MAX_GRID_SIZE = 30;
+    private static final int MAX_GRID_SIZE = 40;
     private static final double EXPANSION_THRESHOLD = 0.99;
 
     private Traffic traffic;
@@ -81,7 +81,7 @@ public class Grid
         if (numberOfRows < INITIAL_GRID_SIZE || numberOfColumns < INITIAL_GRID_SIZE
                 || numberOfRows > MAX_GRID_SIZE || numberOfColumns > MAX_GRID_SIZE)
         {
-            throw new IllegalArgumentException("Grid dimensions must each be between 20 and 30; "
+            throw new IllegalArgumentException("Grid dimensions must each be between " + INITIAL_GRID_SIZE + " and " + MAX_GRID_SIZE + "; "
                     + "larger saves cannot be loaded without losing cells");
         }
 
@@ -420,6 +420,7 @@ public class Grid
             }
         }
         cells = expanded;
+        traffic = null;
         reconstructionReserved = new boolean[numberOfRows][numberOfColumns];
 
         // Trasferisce lo stesso oggetto, incluse assicurazione, navi e quota degli arrivi.

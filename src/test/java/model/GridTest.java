@@ -363,9 +363,9 @@ class GridTest {
         assertSame(grid.getCell(18,18).getConstruction(), grid.getCell(19,19).getConstruction());
     }
 
-    // Verifica che la griglia non si espanda oltre trenta righe e trenta colonne.
+    // Verifica entrambe le espansioni e il limite massimo di quaranta righe e colonne.
     @Test
-    void gridStopsAtThirtyByThirty()
+    void gridStopsAtFortyByForty()
     {
         Grid expandedGrid = new Grid();
         for (int index = 0; index < 396; index++)
@@ -377,7 +377,37 @@ class GridTest {
         assertEquals(30, expandedGrid.getNumberOfRows());
         assertEquals(30, expandedGrid.getNumberOfColumns());
         assertFalse(expandedGrid.expandIfNeeded());
-        assertThrows(IllegalArgumentException.class, () -> new Grid(40, 40));
+        assertTrue(expandedGrid.trafficEnabled());
+        Construction originalRoad = expandedGrid.getCell(0, 0).getConstruction();
+
+        // Porta la mappa 30x30 a 890 celle occupate, appena sotto il 99%.
+        for (int index = 0; index < 890; index++)
+        {
+            int row = index / 30;
+            int column = index % 30;
+            if (expandedGrid.getCell(row, column).isEmpty())
+                expandedGrid.restoreConstruction(new Road(), row, column);
+        }
+        assertFalse(expandedGrid.expandIfNeeded());
+        expandedGrid.placeConstruction(new Road(), 29, 20);
+        assertEquals(40, expandedGrid.getNumberOfRows());
+        assertEquals(40, expandedGrid.getNumberOfColumns());
+        assertEquals(891, expandedGrid.getOccupiedCellCount());
+        assertSame(originalRoad, expandedGrid.getCell(0, 0).getConstruction());
+        assertTrue(expandedGrid.trafficEnabled());
+        expandedGrid.placeConstruction(new Road(), 39, 39);
+        assertEquals(0, expandedGrid.trafficAt(39, 39));
+
+        // Anche una mappa completamente piena non deve superare il limite.
+        for (int row = 0; row < 40; row++)
+            for (int column = 0; column < 40; column++)
+                if (expandedGrid.getCell(row, column).isEmpty())
+                    expandedGrid.restoreConstruction(new Road(), row, column);
+        assertEquals(1600, expandedGrid.getOccupiedCellCount());
+        assertFalse(expandedGrid.expandIfNeeded());
+        assertEquals(40, new Grid(40, 40).getNumberOfRows());
+        assertThrows(IllegalArgumentException.class, () -> new Grid(41, 40));
+        assertThrows(IllegalArgumentException.class, () -> new Grid(40, 41));
     }
 
     // ---------- countBuildableCells ----------

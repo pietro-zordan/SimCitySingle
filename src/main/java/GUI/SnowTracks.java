@@ -53,7 +53,7 @@ final class SnowTracks
     // Misura la distanza, così una coda al semaforo non deposita centinaia di segmenti.
     private void recordAxle(StreetTraffic.Vehicle car, double time)
     {
-        if (car.bike || car.opacity < 0.5 || car.beyond > 0) return;
+        if (car.bike || car.opacity < 0.5 || car.beyond != 0) return;
         var point = car.position;
         var last = previous.get(car);
         double distance = last == null ? 0 : point.distance(last.x, last.y);

@@ -1,6 +1,9 @@
 package GUI;
 
+import GUI.StreetTrips.Entrance;
+import GUI.StreetTrips.Trip;
 import javafx.geometry.Point2D;
+import model.ConstructionType;
 import util.DayCycle;
 
 import java.util.ArrayDeque;
@@ -11,11 +14,13 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
-// Traffico puramente grafico. La rete cambia soltanto quando cambia una strada.
+// Traffico puramente grafico.
 final class StreetTraffic
 {
     static final int MAX_CARS = 9;
-    private record Gate(Cell cell, Direction outward) { }
+    private static final int MIN_ROADS = 4;
+    private static final int LOCAL_LIMIT = 12;
+    private record District(List<Cell> streets, List<Trip> routes) { }
 
     record Cell(int row, int column)
     {
@@ -128,6 +133,7 @@ final class StreetTraffic
         final boolean bike;
         final Kind kind;
         private ArrayDeque<Direction> remaining = new ArrayDeque<>();
+        Entrance destination;
         boolean starting;
         boolean lastBlock;
         boolean arrived;
@@ -160,11 +166,13 @@ final class StreetTraffic
     private final Random random;
     private final Set<Cell> roads = new HashSet<>();
     final Set<Cell> deliveries = new HashSet<>();
-    final StreetTrips trips = new StreetTrips(roads);
+    private final StreetTrips trips = new StreetTrips(roads);
     private final double[] rest = new double[MAX_CARS + 1];
     private final List<Cell> connected = new ArrayList<>();
     private final List<Vehicle> vehicles = new ArrayList<>();
-    private final List<Gate> gates = new ArrayList<>();
+    private final List<Entrance> gates = new ArrayList<>();
+    private final List<District> districts = new ArrayList<>();
+    private int roadCount;
     private int rows;
     private int columns;
     private double step;
@@ -191,6 +199,8 @@ final class StreetTraffic
         this.columns = columns;
         blastCenter = null;
         gates.clear();
+        districts.clear();
+        roadCount = 0;
         roads.clear();
         deliveries.clear();
         trips.reset();
@@ -284,6 +294,51 @@ final class StreetTraffic
         }
     }
 
+    void updateBuilding(Cell cell, ConstructionType type)
+    {
+        changed |= trips.updateBuilding(cell, type);
+    }
+
+    // Conta le strade collegate fra loro, senza sommare spezzoni isolati in zone diverse.
+    private void rebuild()
+    {
+        connected.clear();
+        gates.clear();
+        districts.clear();
+        roadCount = 0;
+        var unseen = new HashSet<>(roads);
+        for (Cell root : roads)
+        {
+            if (!unseen.remove(root)) continue;
+            var streets = new ArrayList<Cell>();
+            var entrances = new ArrayList<Entrance>();
+            streets.add(root);
+            for (int i = 0; i < streets.size(); i++)
+            {
+                Cell cell = streets.get(i);
+                for (Direction side : DIRECTIONS)
+                {
+                    Cell next = cell.next(side);
+                    if (unseen.remove(next)) streets.add(next);
+                    else if (gateway(cell, side)) entrances.add(new Entrance(cell, side));
+                }
+            }
+            if (streets.size() < MIN_ROADS) continue;
+            if (streets.size() <= LOCAL_LIMIT)
+            {
+                var routes = trips.commutes(streets, entrances);
+                if (routes.isEmpty()) continue;
+                districts.add(new District(streets, routes));
+            }
+            else
+            {
+                connected.addAll(streets);
+                gates.addAll(entrances);
+            }
+            roadCount += streets.size();
+        }
+    }
+
     // I camion impegnano solo strade libere. Evita anche le curve già prenotate da una volante.
     boolean availableForTruck(Cell cell)
     {
@@ -326,6 +381,16 @@ final class StreetTraffic
     {
         Lane lane = vehicle.lane;
         Direction from = lane.in.opposite();
+        if (vehicle.destination != null)
+        {
+            if (!trips.exists(vehicle.destination)) return false;
+            Cell next = lane.target;
+            for (Direction turn : vehicle.remaining)
+            {
+                next = next.next(turn);
+                if (!roads.contains(next)) return false;
+            }
+        }
         return roads.contains(lane.cell)
                 && (vehicle.starting || roads.contains(lane.cell.next(from)) || gateway(lane.cell, from))
                 && (vehicle.lastBlock || roads.contains(lane.target) || gateway(lane.cell, lane.out));
@@ -339,7 +404,8 @@ final class StreetTraffic
         Direction out = vehicle.remaining.pollFirst();
         vehicle.starting = false;
         vehicle.lastBlock = out == null || (!roads.contains(cell.next(out)) && !gateway(cell, out));
-        vehicle.lane = lane(cell, in, vehicle.lastBlock ? in : out);
+        if (vehicle.lastBlock) out = vehicle.destination == null ? in : vehicle.destination.side();
+        vehicle.lane = lane(cell, in, out);
         vehicle.progress = 0;
     }
 
@@ -355,19 +421,60 @@ final class StreetTraffic
         return kind;
     }
 
+    // Un solo mezzo per quartiere piccolo. Parte dietro la facciata e imbocca la corsia.
+    private boolean spawnLocal(int id)
+    {
+        int first = random.nextInt(districts.size());
+        for (int i = 0; i < districts.size(); i++)
+        {
+            District district = districts.get((first + i) % districts.size());
+            if (vehicles.stream().anyMatch(v -> district.streets.contains(v.lane.cell))) continue;
+            Trip trip = district.routes.get(random.nextInt(district.routes.size()));
+            Entrance from = trip.from();
+            if (!availableForTruck(from.street())) continue;
+            var path = new ArrayDeque<>(trip.steps());
+            Lane lane = lane(from.street(), from.side().opposite(), path.removeFirst());
+            Kind kind = Kind.CAR;
+            if (id == MAX_CARS) kind = Kind.BIKE;
+            else if (random.nextInt(5) == 0) kind = Kind.SPORT;
+            Vehicle v = new Vehicle(id, lane, kind);
+            v.remaining = path;
+            v.opacity = 1;
+            v.beyond = -v.kind.halfLength - 2;
+            if (outside(from.building()))
+            {
+                path.addLast(trip.to().side());
+                v.beyond -= 12;
+            }
+            else
+            {
+                v.destination = trip.to();
+                v.starting = true;
+                v.speed = 0;
+            }
+            v.position = lane.a.add(lane.in.forward.multiply(v.beyond));
+            vehicles.add(v);
+            return true;
+        }
+        return false;
+    }
+
     // Mantiene le auto lontane fra loro alla partenza. Nessun veicolo sulle strade isolate.
     private void spawn(int id)
     {
+        if (!districts.isEmpty() && (connected.isEmpty() || random.nextInt(roadCount) >= connected.size())
+                && spawnLocal(id)) return;
+        if (connected.isEmpty()) return;
         boolean bike = id == MAX_CARS;
         boolean localTrip = !gates.isEmpty() && trips.hasBuildings() && random.nextInt(3) == 0;
         for (int attempt = 0; attempt < 16; attempt++)
         {
-            Gate gate = null;
+            Entrance gate = null;
             if (!bike && !gates.isEmpty() && attempt < 10 && (!localTrip || attempt >= 6))
             {
                 gate = gates.get(random.nextInt(gates.size()));
             }
-            Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.cell;
+            Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.street();
             if (gate == null && attempt < 10 && !trips.hasAddress(cell)
                     && (localTrip || exits(cell).size() != 1)) continue;
             if (deliveries.contains(cell) || chase != null && chase.uses(cell)) continue;
@@ -386,7 +493,7 @@ final class StreetTraffic
                 var path = trips.plan(cell, bike, rows, columns, random);
                 if (path.isEmpty()) continue;
                 Direction out = path.removeFirst();
-                Direction in = gate == null ? out : gate.outward.opposite();
+                Direction in = gate == null ? out : gate.side().opposite();
                 Vehicle v = new Vehicle(id, lane(cell, in, out), bike ? Kind.BIKE : nextKind());
                 v.remaining = path;
                 if (gate == null)
@@ -491,7 +598,9 @@ final class StreetTraffic
         double targetSpeed = lane.speed;
         if (!v.remaining.isEmpty() && v.remaining.peekFirst() != lane.out && v.progress > 0.6)
             targetSpeed = Math.min(targetSpeed, 19);
-        if (v.lastBlock) targetSpeed *= Math.max(0.25, 1 - 1.65 * v.progress);
+        boolean parking = v.lastBlock && v.destination != null;
+        if (parking) targetSpeed *= 1 - 0.55 * v.progress;
+        else if (v.lastBlock) targetSpeed *= Math.max(0.25, 1 - 1.65 * v.progress);
         targetSpeed *= pace * v.kind.speed;
         v.speed += Math.max(-42 * dt, Math.min(24 * dt, targetSpeed - v.speed));
         double distance = v.speed * dt;
@@ -510,8 +619,7 @@ final class StreetTraffic
         }
         else
         {
-            // Rallenta in prossimità della destinazione e si ferma al centro del tratto finale.
-            t = Math.min(v.lastBlock ? 0.5 : 1, t + distance / lane.tangent(t).magnitude());
+            t = Math.min(v.lastBlock && !parking ? 0.5 : 1, t + distance / lane.tangent(t).magnitude());
             next = lane.point(t);
         }
         if (blocked(v, next))
@@ -525,14 +633,19 @@ final class StreetTraffic
         v.position = next;
         v.progress = t;
         v.beyond = beyond;
-        if (v.lastBlock && t == 0.5) v.arrived = true;
+        if (parking)
+        {
+            // Si ferma soltanto quando anche la coda è entrata nell'edificio.
+            if (beyond >= v.kind.halfLength + 2) v.arrived = true;
+        }
+        else if (v.lastBlock && t == 0.5) v.arrived = true;
         else if (t == 1 && !outside(lane.target)) enterBlock(v);
     }
 
     // Le due punte seguono l'orologio del cielo, indipendentemente dal meteo e dai tick.
     static int carCount(int population, int roadCount, double seconds)
     {
-        if (population <= 0 || roadCount < 2) return 0;
+        if (population <= 0 || roadCount < MIN_ROADS) return 0;
         double time = DayCycle.fraction(seconds, DayCycle.SECONDS);
         boolean night = time >= 0.705 || time < 0.07;
         boolean rush = time >= 0.13 && time < 0.27 || time >= 0.50 && time < 0.64;
@@ -589,28 +702,18 @@ final class StreetTraffic
             // Una strada appena distrutta può interrompere la corsia nell'anello successivo.
             // In quel caso il veicolo si ferma fino al passaggio dell'onda.
             vehicles.removeIf(v -> !valid(v) && (blastCenter == null || distanceFromBlast(v) > blastRadius));
-            connected.clear();
-            gates.clear();
-            for (Cell cell : roads)
-            {
-                if (exits(cell).isEmpty()) continue;
-                connected.add(cell);
-                for (Direction direction : DIRECTIONS)
-                {
-                    if (gateway(cell, direction)) gates.add(new Gate(cell, direction));
-                }
-            }
+            rebuild();
             changed = false;
         }
         updateChase(dt, seconds, population);
-        if (connected.isEmpty())
+        if (roadCount == 0 && vehicles.isEmpty())
         {
             spawnDelay = 0;
             return vehicles;
         }
 
-        int cars = carCount(population, connected.size(), seconds);
-        boolean cycling = population > 0 && connected.size() >= 6 && night < 0.65 && weather < 0.4;
+        int cars = carCount(population, roadCount, seconds);
+        boolean cycling = population > 0 && roadCount >= 6 && night < 0.65 && weather < 0.4;
         spawnDelay -= dt;
         for (int id = 0; id <= MAX_CARS; id++)
         {
@@ -631,7 +734,10 @@ final class StreetTraffic
                 continue;
             }
             if (blastCenter != null && !valid(current)) continue;
-            if (current.arrived || !wanted || current.waiting > 8)
+            // Se una demolizione blocca le nuove partenze, i mezzi in viaggio raggiungono
+            // comunque l'ultimo tratto percorribile. Chi ha un ingresso termina la manovra.
+            boolean finishTrip = current.destination != null || (roadCount == 0 && population > 0);
+            if (current.arrived || (!wanted && !finishTrip) || current.waiting > 8)
             {
                 current.opacity -= dt * 1.5;
                 if (current.opacity <= 0)

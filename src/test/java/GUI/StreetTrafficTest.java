@@ -4,6 +4,7 @@ import GUI.StreetTraffic.Cell;
 import GUI.StreetTraffic.Direction;
 import GUI.StreetTraffic.Lane;
 import GUI.StreetTraffic.Kind;
+import model.ConstructionType;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -78,62 +79,88 @@ class StreetTrafficTest
     }
 
     @Test
-    void isolatedRoadsDemolitionAndResizeCannotLeaveStrayVehicles()
+    void shortDisconnectedStreetsStayEmptyEvenWithHomesAndPowerPlants()
     {
         var traffic = new StreetTraffic(new Random(5));
-        traffic.reset(31, 32, 32);
-        traffic.updateRoad(new Cell(1, 2), true);
-        assertTrue(traffic.advance(0.1, 10, 500, 0, 0).isEmpty());
-        traffic.updateRoad(new Cell(1, 1), true);
-        var first = traffic.advance(0.05, 10, 500, 0, 0).get(0);
-        boolean pause = false;
-        boolean newTrip = false;
-        for (int i = 1; i < 300; i++)
+        traffic.reset(31, 20, 20);
+        for (int row = 2; row < 19; row += 4)
         {
-            var cars = traffic.advance(0.05, 10 + i * 0.05, 500, 0, 0);
-            if (cars.isEmpty())
+            traffic.updateBuilding(new Cell(row - 1, 1), ConstructionType.RESIDENTIAL);
+            traffic.updateBuilding(new Cell(row + 1, 1), ConstructionType.RESIDENTIAL);
+            traffic.updateBuilding(new Cell(row - 1, 3), ConstructionType.POWER_PLANT);
+            for (int col = 1; col <= 3; col++)
             {
-                pause = true;
-                continue;
-            }
-            assertEquals(1, cars.size());
-            var car = cars.get(0);
-            assertEquals(1, car.lane.cell.row());
-            assertEquals(car.lane.in, car.lane.out);
-            if (car != first)
-            {
-                newTrip = true;
-                break;
+                traffic.updateRoad(new Cell(row, col), true);
+                assertTrue(traffic.advance(0.1, 10, 3500, 0, 0).isEmpty());
             }
         }
-        assertTrue(first.arrived);
-        assertTrue(pause);
-        assertTrue(newTrip);
-        traffic.updateRoad(new Cell(1, 2), false);
-        assertTrue(traffic.advance(0.1, 27, 500, 0, 0).isEmpty());
-        traffic.reset(31, 32, 32);
-        assertTrue(traffic.advance(0.1, 30, 500, 0, 0).isEmpty());
+        for (int i = 0; i < 400; i++)
+            assertTrue(traffic.advance(0.1, i, 3500, 0, 0).isEmpty());
+        assertNull(traffic.chase());
     }
 
     @Test
-    void aDeadEndIsADestinationInsteadOfATurnaround()
+    void commutersTurnIntoTheBuildingAndDisappearOnlyAfterTheTailEnters()
     {
         var traffic = new StreetTraffic(new Random(25));
-        traffic.reset(31, 10, 10);
-        for (int col = 0; col <= 7; col++) traffic.updateRoad(new Cell(3, col), true);
-        var car = traffic.advance(0.05, 10, 80, 1, 0).get(0);
-        double previous = car.position.getX();
-        for (int i = 1; i < 300 && !car.arrived; i++)
+        traffic.reset(31, 20, 20);
+        for (int col = 2; col <= 5; col++) traffic.updateRoad(new Cell(3, col), true);
+        Cell home = new Cell(2, 2);
+        Cell factory = new Cell(4, 5);
+        traffic.updateBuilding(home, ConstructionType.RESIDENTIAL);
+        assertTrue(traffic.advance(0.05, 0, 80, 0, 0).isEmpty());
+        traffic.updateBuilding(factory, ConstructionType.INDUSTRIAL);
+        boolean toWork = false, toHome = false;
+        StreetTraffic.Vehicle previous = null;
+        for (int i = 0; i < 1400; i++)
         {
-            traffic.advance(0.05, 10 + i * 0.05, 80, 1, 0);
-            assertEquals(Direction.EAST, car.lane.out);
-            assertTrue(car.position.getX() >= previous);
-            previous = car.position.getX();
+            var cars = traffic.advance(0.05, i * 0.05, 80, 0, 0);
+            if (cars.isEmpty()) continue;
+            assertEquals(1, cars.size());
+            var car = cars.get(0);
+            if (car != previous)
+            {
+                if (previous != null) assertTrue(previous.arrived);
+                assertTrue(car.beyond < 0);
+                Cell origin = car.lane.cell.next(car.lane.in.opposite());
+                assertEquals(home.equals(origin) ? factory : home, car.destination.building());
+                assertTrue(home.equals(origin) || factory.equals(origin));
+                previous = car;
+            }
+            if (!car.arrived)
+            {
+                assertEquals(1, car.opacity);
+                continue;
+            }
+            assertEquals(1, car.progress);
+            assertTrue(car.beyond >= car.kind.halfLength);
+            assertEquals(car.destination.building(), car.lane.target);
+            assertNotEquals(car.lane.in, car.lane.out);
+            toWork |= car.lane.target.equals(factory);
+            toHome |= car.lane.target.equals(home);
         }
-        assertTrue(car.arrived);
-        assertEquals(new Cell(3, 7), car.lane.cell);
-        assertEquals(0.5, car.progress);
-        assertEquals(0, car.beyond);
+        assertTrue(toWork && toHome);
+    }
+
+    @Test
+    void smallNetworkNeedsConnectedBuildingsAndReactsToDemolitionAndReset()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        for (int col = 0; col < 12; col++) traffic.updateRoad(new Cell(3, col), true);
+        traffic.updateBuilding(new Cell(2, 0), ConstructionType.RESIDENTIAL);
+        var shop = new Cell(2, 11);
+        traffic.updateBuilding(shop, ConstructionType.COMMERCIAL);
+        var gap = new Cell(3, 5);
+        assertEquals(1, traffic.advance(0.1, 0, 500, 0, 0).size());
+        traffic.updateRoad(gap, false);
+        assertTrue(traffic.advance(0.1, 1, 500, 0, 0).isEmpty());
+        traffic.updateRoad(gap, true);
+        assertEquals(1, traffic.advance(0.1, 2, 500, 0, 0).size());
+        traffic.updateBuilding(shop, null);
+        assertTrue(traffic.advance(0.1, 3, 500, 0, 0).isEmpty());
+        traffic.reset(31, 32, 32);
+        assertTrue(traffic.advance(0.1, 4, 500, 0, 0).isEmpty());
     }
 
     @Test
@@ -148,7 +175,7 @@ class StreetTrafficTest
             roads.add(new Cell(7, i));
         }
         var trips = new StreetTrips(roads);
-        trips.updateBuilding(new Cell(8, 5), true);
+        trips.updateBuilding(new Cell(8, 5), ConstructionType.INDUSTRIAL);
         for (int seed = 0; seed < 10; seed++)
         {
             var position = new Cell(1, 1);
@@ -170,8 +197,8 @@ class StreetTrafficTest
     void demolitionFurtherAlongTheRouteStopsTheCarBeforeTheGap()
     {
         var traffic = new StreetTraffic(new Random(9));
-        traffic.reset(31, 10, 10);
-        for (int col = 0; col <= 7; col++) traffic.updateRoad(new Cell(3, col), true);
+        traffic.reset(31, 20, 20);
+        for (int col = 0; col <= 13; col++) traffic.updateRoad(new Cell(3, col), true);
         var car = traffic.advance(0.05, 10, 80, 1, 0).get(0);
         traffic.updateRoad(new Cell(3, 5), false);
         for (int i = 1; i < 300 && !car.arrived; i++)
@@ -271,8 +298,7 @@ class StreetTrafficTest
         var traffic = new StreetTraffic(new Random(7));
         traffic.reset(31, 5, 5);
         var road = new Cell(2, 1);
-        traffic.updateRoad(new Cell(2, 0), true);
-        traffic.updateRoad(road, true);
+        for (int col = 0; col < 5; col++) traffic.updateRoad(new Cell(2, col), true);
         assertTrue(traffic.advance(0.1, 10, 500, 0, 0).get(0).beyond < 0);
         traffic.updateRoad(road, false);
         assertTrue(traffic.advance(0.1, 11, 500, 0, 0).isEmpty());

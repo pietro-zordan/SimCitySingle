@@ -45,10 +45,27 @@ final class StreetSprites
         Point2D point = v.position;
         Point2D direction = v.lane.tangent(v.progress);
         g.save();
+        if (v.destination != null && (v.starting || v.lastBlock))
+        {
+            // Limita il disegno al lato stradale dell'ingresso, compresi fari e riflessi.
+            Point2D edge = v.starting ? v.lane.a : v.lane.d;
+            var side = v.starting ? v.lane.in.opposite() : v.lane.out;
+            double extent = 96;
+            g.beginPath();
+            g.rect(edge.getX() - (1 + side.dx) * extent, edge.getY() - (1 + side.dy) * extent,
+                    2 * extent, 2 * extent);
+            g.clip();
+        }
         g.translate(point.getX(), point.getY());
         g.rotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())) + v.skidAngle);
         g.setGlobalAlpha(v.opacity);
-        if (!v.bike) lighting(g, v.opacity, lights, wet, fog, v.kind.halfLength - 7.5);
+        if (!v.bike)
+        {
+            double intensity = v.opacity;
+            if (v.destination != null)
+                intensity *= Math.max(0, 1 - Math.abs(v.beyond) / v.kind.halfLength);
+            lighting(g, intensity, lights, wet, fog, v.kind.halfLength - 7.5);
+        }
         body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing);
         g.restore();
     }

@@ -434,6 +434,82 @@ final class CityTiles
         if (hasLamp(row, column)) streetLamp(g, row, false);
     }
 
+    // Disegna una singola porzione trasversale della carreggiata, senza marciapiedi interni.
+    static void wideRoad(GraphicsContext g, Road.Kind kind, Road.Section section, Color traffic,
+                         boolean north, boolean east, boolean south, boolean west)
+    {
+        g.save();
+        boolean horizontal = section.axis() == Road.Axis.HORIZONTAL;
+        if (!horizontal)
+        {
+            g.translate(30, 0);
+            g.rotate(90);
+        }
+        int index = horizontal ? section.index() : section.width()-1-section.index();
+        double top = index == 0 ? 3 : 0;
+        double bottom = index == section.width()-1 ? 27 : 30;
+        Color asphalt = traffic == null ? STREET : traffic;
+        box(g, SHADE, 0, 0, 30, 30);
+        box(g, asphalt, 0, top, 30, bottom-top);
+        double total = section.width()*30.0;
+        double center = total/2 - index*30;
+        Color median = kind == Road.Kind.MOTORWAY ? Color.web("#195943")
+                : kind == Road.Kind.EXPRESSWAY ? Color.web("#c2d4e5") : GOLD;
+        double medianWidth = kind == Road.Kind.MOTORWAY ? 10 : kind == Road.Kind.EXPRESSWAY ? 3 : 1;
+        double lo = Math.max(top, center-medianWidth/2), hi = Math.min(bottom, center+medianWidth/2);
+        if (hi > lo) box(g, median, 0, lo, 30, hi-lo);
+        int lanes = kind == Road.Kind.EXPRESSWAY ? 2 : 3;
+        double span = (total/2 - 3 - medianWidth/2)/lanes;
+        g.setStroke(WALL);
+        g.setLineWidth(1);
+        g.setLineDashes(5, 4);
+        for (int lane = 1; lane < lanes; lane++)
+        {
+            double left = center-medianWidth/2-lane*span;
+            double right = center+medianWidth/2+lane*span;
+            if (left > top && left < bottom) g.strokeLine(0,left,30,left);
+            if (right > top && right < bottom) g.strokeLine(0,right,30,right);
+        }
+        g.setLineDashes();
+        // La testata senza prosecuzione è delimitata: niente incroci laterali fittizi.
+        boolean start = horizontal ? west : north;
+        boolean end = horizontal ? east : south;
+        g.setFill(SHADE);
+        if (!start) g.fillRect(0,top,2,bottom-top);
+        if (!end) g.fillRect(28,top,2,bottom-top);
+        g.restore();
+    }
+
+    static void wideSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal,
+                         Road.Section a, Road.Section b, Road.Kind kind, Color traffic, Coast coast)
+    {
+        Color asphalt = traffic == null ? STREET : traffic;
+        if (Road.sameStrip(a,b))
+        {
+            g.setFill(asphalt);
+            g.fillRect(x,y,horizontal ? gap : 30,horizontal ? 30 : gap);
+            if (a.width() == 2)
+            {
+                g.setFill(kind == Road.Kind.EXPRESSWAY ? Color.web("#c2d4e5") : GOLD);
+                g.fillRect(x,y,horizontal ? gap : 30,horizontal ? 30 : gap);
+            }
+            return;
+        }
+        // Un raccordo con una strada stretta mantiene la sua apertura centrale.
+        if (a == null || b == null)
+        {
+            roadSeam(g,x,y,gap,horizontal,coast,traffic);
+            return;
+        }
+        double start = Math.max(a.index()==0 ? 3 : 0, b.index()==0 ? 3 : 0);
+        double end = Math.min(a.index()==a.width()-1 ? 27 : 30, b.index()==b.width()-1 ? 27 : 30);
+        g.setFill(SHADE);
+        g.fillRect(x,y,horizontal ? gap : 30,horizontal ? 30 : gap);
+        g.setFill(asphalt);
+        if (horizontal) g.fillRect(x,y+start,gap,end-start);
+        else g.fillRect(x+start,y,end-start,gap);
+    }
+
     // La mezzeria e le corsie seguono le curve. Negli incroci resta libero il centro.
     private static void laneMarkings(GraphicsContext g, Road.Kind kind, RoadShape shape,
                                      boolean north, boolean east, boolean south, boolean west)

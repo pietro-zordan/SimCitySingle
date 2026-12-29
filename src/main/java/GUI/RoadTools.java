@@ -58,7 +58,9 @@ final class RoadTools
             Button button = new Button(kind.label, icon);
             button.setOnAction(event -> select.accept(kind));
             button.setTooltip(new Tooltip(kind.capacity + " veicoli/tick · " + kind.maintenance
-                    + " €/tick di manutenzione\nTrascina per costruire o ampliare pagando la differenza."));
+                    + " €/tick di manutenzione · larghezza " + kind.width()
+                    + "\nTrascina in orizzontale o verticale; innesti fra categorie consecutive."
+                    + "\nPer ampliare paghi la differenza; servono caselle libere."));
             VBox box = new VBox(2, button, new Label(kind.price + " €  ·  " + kind.capacity + "/tick"));
             box.setAlignment(Pos.CENTER);
             options.add(box);

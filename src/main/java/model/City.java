@@ -249,7 +249,7 @@ public class City
             cost -= calculatePlacementCost(existing);
             if ((long) budget + cost < 0)
                 throw new IllegalStateException("Budget insufficiente per ampliare la strada.");
-            grid.upgradeRoad(existing, target);
+            grid.upgradeRoad(existing, target, row, column);
             updateBudget(cost);
             recalculateStatistics();
             return;

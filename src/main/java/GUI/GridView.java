@@ -479,14 +479,14 @@ public final class GridView
                 drawCell(base, x, y, cell, crisisCells[r][c], snow);
                 DayNightView.paintLights(lights, x, y, r, c, cell);
                 if (!isRoad(r,c)) continue;
-                if (isRoad(r,c+1))
+                if (roadsJoin(r,c,r,c+1))
                 {
-                    CityTiles.roadSeam(base, x+30,y,1,true,coast(r,c),trafficColor(cell));
+                    paintRoadSeam(base,r,c,r,c+1,x+30,y,1,true);
                     snow.roadSeam(x+30,y,1,30,true);
                 }
-                if (isRoad(r+1,c))
+                if (roadsJoin(r,c,r+1,c))
                 {
-                    CityTiles.roadSeam(base, x,y+30,1,false,coast(r,c),trafficColor(cell));
+                    paintRoadSeam(base,r,c,r+1,c,x,y+30,1,false);
                     snow.roadSeam(x,y+30,30,1,true);
                 }
             }
@@ -674,7 +674,7 @@ public final class GridView
             {
                 try
                 {
-                    controller.placeRoad(selectedRoad, row, column);
+                    controller.placeRoad(selectedRoad, row, column, rowStep == 0 ? Road.Axis.HORIZONTAL : Road.Axis.VERTICAL);
                     showDetail(CityDetails.Kind.DUST, row, column);
                     placed++;
                 }
@@ -973,7 +973,9 @@ public final class GridView
             refreshRoadSeam(row, column, true);
             refreshRoadSeam(row, column, false);
         }
-        if (wasRoad != isRoad(row, column))
+        if (wasRoad != isRoad(row, column) || (wasRoad && isRoad(row, column)
+                && (!Objects.equals(previous.roadKind(), state.roadKind())
+                || !Objects.equals(previous.roadSection(), state.roadSection()))))
         {
             redrawRoad(row - 1, column);
             redrawRoad(row + 1, column);
@@ -1018,11 +1020,11 @@ public final class GridView
             gap = view.getVgap();
             gc.clearRect(x, y, CELL_SIZE, gap);
         }
-        boolean connected = isRoad(row, column) && isRoad(nextRow, nextColumn);
+        boolean connected = roadsJoin(row, column, nextRow, nextColumn);
         dayNight.getSnowCover().roadSeam(x, y, horizontal ? gap : CELL_SIZE, horizontal ? CELL_SIZE : gap, connected);
         if (connected)
         {
-            CityTiles.roadSeam(gc, x, y, gap, horizontal, coast(row, column), trafficColor(renderedStates[row][column]));
+            paintRoadSeam(gc, row, column, nextRow, nextColumn, x, y, gap, horizontal);
         }
     }
 
@@ -1043,6 +1045,26 @@ public final class GridView
         }
         Controller.CellState state = renderedStates[row][column];
         return state != null && !state.empty() && state.displayType() == ConstructionType.ROAD;
+    }
+
+    private boolean roadsJoin(int row, int col, int r, int c)
+    {
+        if (!isRoad(row, col) || !isRoad(r, c)) return false;
+        var a = renderedStates[row][col];
+        var b = renderedStates[r][c];
+        if (a.roadKind() == null || b.roadKind() == null) return true;
+        return Road.connects(a.roadKind(), a.roadSection(), b.roadKind(), b.roadSection(), r-row, c-col);
+    }
+
+    private void paintRoadSeam(GraphicsContext gc, int row, int col, int r, int c,
+                               double x, double y, double gap, boolean horizontal)
+    {
+        var a = renderedStates[row][col];
+        var b = renderedStates[r][c];
+        if (a.roadSection() != null || b.roadSection() != null)
+            CityTiles.wideSeam(gc, x, y, gap, horizontal, a.roadSection(), b.roadSection(),
+                    a.roadKind(), trafficColor(a), coast(row, col));
+        else CityTiles.roadSeam(gc, x, y, gap, horizontal, coast(row, col), trafficColor(a));
     }
 
     private void redrawRoad(int row, int column)
@@ -1091,10 +1113,10 @@ public final class GridView
         int row = (int) (y / (CELL_SIZE + view.getVgap()));
         int col = (int) (x / (CELL_SIZE + view.getHgap()));
         boolean road = !empty && state.displayType() == ConstructionType.ROAD;
-        boolean north = road && isRoad(row - 1, col);
-        boolean east = road && isRoad(row, col + 1);
-        boolean south = road && isRoad(row + 1, col);
-        boolean west = road && isRoad(row, col - 1);
+        boolean north = road && roadsJoin(row, col, row - 1, col);
+        boolean east = road && roadsJoin(row, col, row, col + 1);
+        boolean south = road && roadsJoin(row, col, row + 1, col);
+        boolean west = road && roadsJoin(row, col, row, col - 1);
         // Prolunga al bordo solo le strade che arrivano da dentro l'isola.
         if (row == 0 && south) north = true;
         if (row == renderedStates.length - 1 && north) south = true;
@@ -1117,7 +1139,9 @@ public final class GridView
         {
             if (road)
             {
-                CityTiles.road(gc, row, col, north, east, south, west, coast, state.roadKind(), trafficColor(state));
+                if (state.roadSection() != null)
+                    CityTiles.wideRoad(gc, state.roadKind(), state.roadSection(), trafficColor(state), north, east, south, west);
+                else CityTiles.road(gc, row, col, north, east, south, west, coast, state.roadKind(), trafficColor(state));
             }
             else if (state.product() != null)
             {
@@ -1260,9 +1284,14 @@ public final class GridView
             {
                 int row = roadStartRow + i * rowStep;
                 int column = roadStartColumn + i * columnStep;
-                if (!isEarthquakeCell(row, column))
+                for (int offset = 0; offset < selectedRoad.width(); offset++)
                 {
-                    gc.fillRect(cellX(column), cellY(row), CELL_SIZE, CELL_SIZE);
+                    int r = row + (rowStep == 0 ? offset : 0);
+                    int c = column + (rowStep == 0 ? 0 : offset);
+                    if (r < renderedStates.length && c < renderedStates[0].length && !isEarthquakeCell(r, c))
+                    {
+                        gc.fillRect(cellX(c), cellY(r), CELL_SIZE, CELL_SIZE);
+                    }
                 }
             }
         }
@@ -1311,9 +1340,11 @@ public final class GridView
     // Verifica se la cella appartiene alla linea di anteprima delle strade.
     private boolean isRoadPreviewCell(int row, int column)
     {
-        return row >= Math.min(roadStartRow, roadEndRow) && row <= Math.max(roadStartRow, roadEndRow)
+        boolean horizontal = roadStartRow == roadEndRow;
+        return row >= Math.min(roadStartRow, roadEndRow)
+                && row <= Math.max(roadStartRow, roadEndRow) + (horizontal ? selectedRoad.width()-1 : 0)
                 && column >= Math.min(roadStartColumn, roadEndColumn)
-                && column <= Math.max(roadStartColumn, roadEndColumn);
+                && column <= Math.max(roadStartColumn, roadEndColumn) + (horizontal ? 0 : selectedRoad.width()-1);
     }
 
     private boolean canUpgrade(Controller.CellState state)

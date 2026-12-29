@@ -34,11 +34,95 @@ public class Grid
             throw new IllegalStateException("Le strade avanzate richiedono la mappa 30×30.");
     }
 
-    void upgradeRoad(Road road, Road target)
+    void upgradeRoad(Road road, Road target, int row, int column)
     {
         checkRoad(target);
+        if (target.kind().capacity <= road.kind().capacity)
+            throw new IllegalStateException("Scegli una strada di capacità superiore.");
+        if (road.width() > 1)
+        {
+            row = road.anchorRow();
+            column = road.anchorColumn();
+            target.chooseAxis(road.axis());
+        }
+        prepareRoad(target, row, column);
+        validateRoad(target, road);
         road.upgrade(target.kind());
+        road.chooseAxis(target.axis());
+        road.locate(row, column);
+        for (int i = 0; i < road.width(); i++)
+        {
+            Cell cell = getCell(road.rowAt(i), road.columnAt(i));
+            if (cell.isEmpty()) cell.placeConstruction(road);
+        }
         traffic = null;
+        updateRoadConnections();
+        expandIfNeeded();
+    }
+
+    private void prepareRoad(Road road, int row, int column)
+    {
+        if (road.kind().width() > 1 && road.axis() == null) road.chooseAxis(Road.Axis.HORIZONTAL);
+        road.locate(row, column);
+    }
+
+    // Controlla tutta la fascia prima di modificare una sola cella o il budget.
+    private void validateRoad(Road road, Road existing)
+    {
+        boolean connected = false;
+        for (int i = 0; i < road.width(); i++)
+        {
+            int row = road.rowAt(i), column = road.columnAt(i);
+            if (!isInside(row, column) || isCellReservedForReconstruction(row, column))
+                throw new IllegalStateException("Non c'è spazio per tutta la larghezza della strada.");
+            Construction occupant = getCell(row, column).getConstruction();
+            if (occupant != null && occupant != existing)
+                throw new IllegalStateException("Libera tutte le caselle della fascia stradale.");
+            Road.Section section = road.section(row, column);
+            for (int[] direction : ORTHOGONAL_DIRECTIONS)
+            {
+                int dr = direction[0], dc = direction[1], r = row + dr, c = column + dc;
+                if (!isInside(r, c) || !(getCell(r, c).getConstruction() instanceof Road neighbor)
+                        || neighbor == existing) continue;
+                Road.Section other = neighbor.section(r, c);
+                if (!Road.faces(section, dr, dc) || !Road.faces(other, -dr, -dc)) continue;
+                if (Math.abs(road.kind().ordinal() - neighbor.kind().ordinal()) > 1
+                        || !Road.connects(road.kind(), section, neighbor.kind(), other, dr, dc))
+                    throw new IllegalStateException("Innesto non valido: usa strade di categoria consecutiva e allinea le carreggiate.");
+                connected = true;
+            }
+        }
+        if (!connected && (existing == null ? hasAnyRoad() : hasOtherRoad(existing)))
+            throw new IllegalStateException(road.kind() == Road.Kind.CLASSIC
+                    ? "A Road must be adjacent to another Road"
+                    : "Collega il tratto a una strada compatibile dalla testata.");
+    }
+
+    private boolean hasOtherRoad(Road existing)
+    {
+        for (Cell cell : occupiedCells.values())
+            if (cell.getConstruction() instanceof Road road && road != existing) return true;
+        return false;
+    }
+
+    private void occupyRoad(Road road, int row, int column)
+    {
+        road.locate(row, column);
+        for (int i = 0; i < road.width(); i++)
+        {
+            int r = road.rowAt(i), c = road.columnAt(i);
+            if (!isInside(r, c) || !getCell(r, c).isEmpty())
+                throw new IllegalStateException("Fascia stradale fuori mappa o occupata.");
+        }
+        for (int i = 0; i < road.width(); i++)
+            getCell(road.rowAt(i), road.columnAt(i)).placeConstruction(road);
+    }
+
+    boolean roadsConnect(int row, int column, int r, int c)
+    {
+        if (!isInside(r, c) || !(getCell(row, column).getConstruction() instanceof Road a)
+                || !(getCell(r, c).getConstruction() instanceof Road b)) return false;
+        return Road.connects(a.kind(), a.section(row, column), b.kind(), b.section(r, c), r-row, c-column);
     }
 
     private int numberOfRows;
@@ -209,6 +293,20 @@ public class Grid
             throw new IllegalStateException("The cell is already occupied");
         }
 
+        if (construction instanceof Road road)
+        {
+            prepareRoad(road, row, column);
+            validateRoad(road, null);
+            occupyRoad(road, row, column);
+            road.initializeAfterPlacement(this, row, column);
+            energyManager.registerConstruction(road, row, column);
+            updateRoadConnections();
+            energyManager.updatePowerConnections();
+            fillTrappedCellsWithGrass();
+            expandIfNeeded();
+            return;
+        }
+
         if (construction instanceof Stadium stadium)
         {
             if (stadiumCenter() != null || stadiumReservedForReconstruction)
@@ -330,6 +428,12 @@ public class Grid
             damageRow = row + 1 - section.row();
             damageColumn = column + 1 - section.column();
             stadium.vacate(this);
+        }
+        else if (construction instanceof Road road)
+        {
+            if (road.width() == 1) cell.removeConstruction();
+            else for (int i = 0; i < road.width(); i++)
+                getCell(road.rowAt(i), road.columnAt(i)).removeConstruction();
         }
         else cell.removeConstruction();
 
@@ -689,6 +793,20 @@ public class Grid
                 if (stadium.isCenter(cell.getRow(), cell.getColumn()))
                     stadium.setRoadConnected(Stadium.hasRoad(this, cell.getRow(), cell.getColumn()));
             }
+            else if (cell.getConstruction() instanceof Road road)
+            {
+                if (!road.isAnchor(cell.getRow(), cell.getColumn())) continue;
+                boolean linked = false;
+                for (int i = 0; i < road.width(); i++)
+                {
+                    int r = road.width() == 1 ? cell.getRow() : road.rowAt(i);
+                    int c = road.width() == 1 ? cell.getColumn() : road.columnAt(i);
+                    for (int[] d : ORTHOGONAL_DIRECTIONS)
+                        if (roadsConnect(r, c, r+d[0], c+d[1])
+                                && getCell(r+d[0], c+d[1]).getConstruction() != road) linked = true;
+                }
+                road.setRoadConnected(linked);
+            }
             else cell.getConstruction().setRoadConnected(hasAdjacentRoad(cell));
         }
     }
@@ -730,6 +848,7 @@ public class Grid
                 Cell cell = cells[row][column];
 
                 if (cell.getConstruction() instanceof Stadium stadium && !stadium.isCenter(row, column)) continue;
+                if (cell.getConstruction() instanceof Road road && !road.isAnchor(row, column)) continue;
                 if (!cell.isEmpty() && !(cell.getConstruction() instanceof PowerPlant))
                 {
                     boolean mustRemove = cell.updateOfOneTick();
@@ -840,6 +959,7 @@ public class Grid
 
         checkRoad(construction);
         if (construction instanceof Stadium stadium) stadium.occupy(this, row, column, reconstruction);
+        else if (construction instanceof Road road) occupyRoad(road, row, column);
         else cell.placeConstruction(construction);
 
         construction.initializeAfterPlacement(this, row, column);
@@ -890,6 +1010,7 @@ public class Grid
         {
             if (cell.getConstruction() instanceof Stadium stadium
                     && !stadium.isCenter(cell.getRow(), cell.getColumn())) continue;
+            if (cell.getConstruction() instanceof Road road && !road.isAnchor(cell.getRow(), cell.getColumn())) continue;
             constructions.add(cell.getConstruction());
         }
 

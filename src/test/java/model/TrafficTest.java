@@ -96,10 +96,50 @@ class TrafficTest
         grid.restoreConstruction(new Industrial(), 3, 2);
         assertEquals(40, grid.trafficAt(1, 2));
         Controller game = new Controller(grid, new StandardPolicy());
-        game.placeRoad(MOTORWAY, 1, 2);
-        assertEquals(75, grid.trafficAt(1, 2));
-        assertEquals(5, grid.trafficAt(2, 1));
+        game.placeRoad(FOUR_LANES, 1, 2);
+        assertEquals(57, grid.trafficAt(1, 2));
+        assertEquals(23, grid.trafficAt(2, 1));
         assertEquals(80, grid.trafficAt(2, 2));
+    }
+
+    @Test
+    void wideRoadsOccupyFullStripsAndChargeOnce()
+    {
+        Grid grid = new Grid(30, 30);
+        Controller game = new Controller(grid, new StandardPolicy(), 10000, 0, 0);
+        game.placeRoad(FOUR_LANES, 4, 3);
+        game.placeRoad(SIX_LANES, 4, 4, Road.Axis.HORIZONTAL);
+        game.placeRoad(EXPRESSWAY, 4, 5, Road.Axis.HORIZONTAL);
+        game.placeRoad(MOTORWAY, 4, 6, Road.Axis.HORIZONTAL);
+        assertSame(grid.getCell(4,4).getConstruction(), grid.getCell(5,4).getConstruction());
+        assertSame(grid.getCell(4,6).getConstruction(), grid.getCell(6,6).getConstruction());
+        assertEquals(8, grid.getOccupiedCellCount());
+        assertEquals(4, grid.getConstructions().size());
+        assertEquals(7950, game.getBudget());
+        assertEquals(43, game.getMaintenance());
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(CLASSIC, 4, 7));
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(MOTORWAY, 6, 7, Road.Axis.VERTICAL));
+        assertTrue(grid.getCell(4,7).isEmpty());
+        assertTrue(grid.destroyRoad(6,6));
+        for (int row = 4; row <= 6; row++) assertTrue(grid.getCell(row,6).isEmpty());
+    }
+
+    @Test
+    void wideRoadTrafficUsesOneCapacityAndSurvivesSaving()
+    {
+        Grid grid = new Grid(40,40);
+        Controller game = new Controller(grid, new StandardPolicy());
+        game.placeRoad(SIX_LANES, 4,4,Road.Axis.VERTICAL);
+        game.placeRoad(SIX_LANES, 5,4,Road.Axis.VERTICAL);
+        grid.restoreConstruction(new Residential(), 4,3);
+        grid.restoreConstruction(new Industrial(), 5,6);
+        assertEquals(80, grid.trafficAt(4,4));
+        assertEquals(80, grid.trafficAt(4,5));
+        assertEquals(80, grid.trafficAt(5,4));
+        Controller loaded = game.createProgress().restoreController();
+        assertEquals(SIX_LANES, loaded.getCellState(4,5).roadKind());
+        assertEquals(Road.Axis.VERTICAL, loaded.getCellState(4,5).roadSection().axis());
+        assertEquals(80, loaded.getCellState(4,5).traffic());
     }
 
     @Test

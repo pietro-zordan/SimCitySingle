@@ -29,6 +29,7 @@ public final class Traffic
 
     private final int width;
     private final int[] capacity;
+    private final int[] representative;
     private final int[][] neighbors;
     private final double[] homes, services, load;
     private final int[] queue, distance;
@@ -39,6 +40,8 @@ public final class Traffic
         width = grid.getNumberOfColumns();
         int size = width * grid.getNumberOfRows();
         capacity = new int[size];
+        representative = new int[size];
+        Arrays.fill(representative, -1);
         neighbors = new int[size][];
         homes = new double[size];
         services = new double[size];
@@ -47,27 +50,38 @@ public final class Traffic
         distance = new int[size];
         flow = new double[size];
 
-        // Le nove celle dello stadio condividono la stessa costruzione e la stessa domanda.
-        Map<Construction, List<Integer>> entrances = new LinkedHashMap<>();
+        // Ogni fascia larga ha un unico nodo, capacità e carico, anche se occupa più celle.
+        Map<Construction, java.util.Set<Integer>> entrances = new LinkedHashMap<>();
+        Map<Integer, java.util.Set<Integer>> links = new LinkedHashMap<>();
         for (int i = 0; i < size; i++)
         {
             int row = i / width, col = i % width;
             if (!(grid.getCell(row, col).getConstruction() instanceof Road road)) continue;
-            capacity[i] = road.kind().capacity;
-            int[] adjacent = new int[4];
-            int count = 0;
+            int node = road.width() == 1 ? i : road.anchorRow() * width + road.anchorColumn();
+            representative[i] = node;
+            capacity[node] = road.kind().capacity;
+            links.computeIfAbsent(node, key -> new java.util.LinkedHashSet<>());
+        }
+        for (int i = 0; i < size; i++)
+        {
+            int node = representative[i];
+            if (node < 0) continue;
+            int row = i / width, col = i % width;
             for (int[] direction : directions)
             {
                 int r = row + direction[0], c = col + direction[1];
                 if (!grid.isInside(r, c)) continue;
                 Construction building = grid.getCell(r, c).getConstruction();
-                if (building instanceof Road) adjacent[count++] = r * width + c;
+                if (building instanceof Road)
+                {
+                    int next = representative[r * width + c];
+                    if (next != node && grid.roadsConnect(row, col, r, c)) links.get(node).add(next);
+                }
                 else if (building != null && DEMAND.containsKey(building.getType()))
-                    entrances.computeIfAbsent(building, key -> new ArrayList<>()).add(i);
+                    entrances.computeIfAbsent(building, key -> new java.util.LinkedHashSet<>()).add(node);
             }
-            neighbors[i] = Arrays.copyOf(adjacent, count);
         }
-
+        links.forEach((node, adjacent) -> neighbors[node] = adjacent.stream().mapToInt(Integer::intValue).toArray());
         entrances.forEach((building, roads) -> {
             if (building instanceof Stadium stadium && stadium.work() < Stadium.BUILD_TICKS) return;
             double[] group = building instanceof Residential ? homes : services;
@@ -128,6 +142,7 @@ public final class Traffic
 
     int at(int row, int column)
     {
-        return (int) Math.round(load[row * width + column]);
+        int node = representative[row * width + column];
+        return node < 0 ? 0 : (int) Math.round(load[node]);
     }
 }

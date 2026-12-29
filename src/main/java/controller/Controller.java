@@ -36,8 +36,15 @@ public final class Controller
 
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                             boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
-                            Road.Kind roadKind, int traffic)
+                            Road.Kind roadKind, int traffic, Road.Section roadSection)
     {
+        public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
+                         boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
+                         Road.Kind roadKind, int traffic)
+        {
+            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic, null);
+        }
+
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                          boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium)
         {
@@ -176,7 +183,12 @@ public final class Controller
 
     public CellState placeRoad(Road.Kind kind, int row, int column)
     {
-        return place(new Road(kind), row, column);
+        return placeRoad(kind, row, column, Road.Axis.HORIZONTAL);
+    }
+
+    public CellState placeRoad(Road.Kind kind, int row, int column, Road.Axis axis)
+    {
+        return place(new Road(kind, axis), row, column);
     }
 
     private CellState place(Construction construction, int row, int column)
@@ -389,7 +401,7 @@ public final class Controller
         Road.Kind roadKind = construction instanceof Road road ? road.kind() : null;
         int traffic = roadKind == null ? 0 : grid.trafficAt(row, column);
         return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section,
-                roadKind, traffic);
+                roadKind, traffic, construction instanceof Road road ? road.section(row, column) : null);
     }
 
     public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }

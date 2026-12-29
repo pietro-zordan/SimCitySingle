@@ -124,6 +124,7 @@ public class Progress
                 Construction construction = grid.getCell(row, column).getConstruction();
 
                 if (construction instanceof model.Stadium stadium && !stadium.isCenter(row, column)) continue;
+                if (construction instanceof model.Road road && !road.isAnchor(row, column)) continue;
                 if (construction != null && construction.getType() != ConstructionType.GRASS)
                 {
                     ConstructionProgress constructionProgress = ConstructionProgress.fromConstruction(construction,

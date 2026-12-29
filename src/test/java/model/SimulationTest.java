@@ -41,18 +41,18 @@ class SimulationTest {
     }
 
     @Test
-    void seaMonsterHasOneWinningDrawOutOfThirtyFive()
+    void seaMonsterHasOneWinningDrawOutOfOneHundred()
     {
         simulation = new Simulation(city, grid, 400, 0);
         var random = mock(java.util.Random.class);
         int hits = 0;
-        for (int draw = 0; draw < 35; draw++)
+        for (int draw = 0; draw < 100; draw++)
         {
-            when(random.nextInt(35)).thenReturn(draw);
+            when(random.nextInt(100)).thenReturn(draw);
             if (simulation.rollSeaMonster(random)) hits++;
         }
         assertEquals(1, hits);
-        verify(random, times(35)).nextInt(35);
+        verify(random, times(100)).nextInt(100);
         assertFalse(simulation.seaMonsterThisTick());
     }
 
@@ -66,7 +66,7 @@ class SimulationTest {
         verifyNoInteractions(random);
 
         simulation.setSeaMonsterDisabled(false);
-        when(random.nextInt(35)).thenReturn(0);
+        when(random.nextInt(100)).thenReturn(0);
         assertTrue(simulation.rollSeaMonster(random));
     }
 
@@ -94,7 +94,7 @@ class SimulationTest {
         assertFalse(cooling.rollSeaMonster(random));
         verifyNoInteractions(random);
 
-        when(random.nextInt(35)).thenReturn(0);
+        when(random.nextInt(100)).thenReturn(0);
         var first = new Simulation(city, grid, 400, 0);
         assertTrue(first.rollSeaMonster(random));
         first.registerSeaMonsterEncounter();

@@ -638,7 +638,7 @@ public class Simulation{
     {
         return !seaMonsterDisabled && currentTick >= SEA_MONSTER_MIN_TICK
                 && (lastSeaMonsterTick < 0 || currentTick - lastSeaMonsterTick >= SEA_MONSTER_COOLDOWN)
-                && !(activeEvent instanceof Fire) && random.nextInt(35) == 0;
+                && !(activeEvent instanceof Fire) && random.nextInt(100) == 0;
     }
 
     // Il cooldown parte solo quando l'incontro automatico viene effettivamente mostrato.

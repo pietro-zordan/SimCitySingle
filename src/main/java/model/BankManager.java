@@ -134,12 +134,13 @@ public class BankManager
             loanAmount = 0;
         }
 
-        // Se esiste un debito, usa il budget disponibile senza renderlo negativo.
-        if (remainingDebt > 0 && city.getBudget() > 0)
+        // Alla scadenza la banca addebita l'intero debito, anche con saldo negativo.
+        // Conserva l'eventuale residuo solo se si raggiunge il limite numerico del budget.
+        if (remainingDebt > 0)
         {
-            int payment = Math.min(city.getBudget(), remainingDebt);
+            int payment = (int) Math.min(remainingDebt, (long) city.getBudget() - Integer.MIN_VALUE);
 
-            city.updateBudget(-payment);
+            city.updateBudgetAllowNegative(-payment);
             remainingDebt -= payment;
         }
     }

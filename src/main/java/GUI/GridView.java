@@ -22,6 +22,9 @@ import javafx.geometry.VPos;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
@@ -685,6 +688,38 @@ public final class GridView
         }
     }
 
+    // Avvisa prima di costruire un impianto che renderebbe negativo il saldo ordinario.
+    private boolean confirmWasteTreatmentDeficit()
+    {
+        long projectedBalance = controller.getProjectedWasteTreatmentBalance();
+        if (projectedBalance >= 0)
+        {
+            return true;
+        }
+
+        // Lascia al normale controllo di piazzamento la gestione del budget insufficiente.
+        long placementCost = -(long) controller.getPlacementCost(ConstructionType.WASTE_TREATMENT_PLANT);
+        if (controller.getBudget() < placementCost)
+        {
+            return true;
+        }
+
+        ButtonType cancel = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType build = new ButtonType("Build anyway", ButtonBar.ButtonData.YES);
+        Alert alert = new Alert(Alert.AlertType.WARNING,
+                "Projected operating deficit: " + (-projectedBalance) + " €/tick.\n"
+                        + "The city will spend more than it earns. Do you want to build anyway?",
+                cancel, build);
+        alert.setTitle("Budget warning");
+        alert.setHeaderText("Risk of deficit");
+        if (view.getScene() != null && view.getScene().getWindow() != null)
+        {
+            alert.initOwner(view.getScene().getWindow());
+        }
+
+        return alert.showAndWait().orElse(cancel) == build;
+    }
+
     // Gestisce il click su una cella provando a posizionare l'edificio selezionato o mostrando le informazioni di riga e colonna.
     private void handleCellClick(int row, int column)
     {
@@ -739,6 +774,11 @@ public final class GridView
             {
                 int previousRows = controller.getNumberOfRows();
                 int previousColumns = controller.getNumberOfColumns();
+
+                if (selectedType == ConstructionType.WASTE_TREATMENT_PLANT && !confirmWasteTreatmentDeficit())
+                {
+                    return;
+                }
 
                 var placed = controller.placeConstruction(selectedType, row, column);
                 if (placed.stadium() != null) selectedType = null;

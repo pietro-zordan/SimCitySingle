@@ -403,6 +403,7 @@ public class InsuranceManager
         reconstructionActive = false;
         reconstructionDirection = null;
         grid.releaseAllReconstructionReservations();
+        grid.expandIfNeeded();
     }
 
     // Riserva le righe o le colonne colpite in base al lato da cui è arrivato lo tsunami.

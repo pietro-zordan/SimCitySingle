@@ -82,4 +82,65 @@ class PortTest
         }
         assertInstanceOf(Port.class, grid.getCell(29, 29).getConstruction());
     }
+
+    @Test
+    void automaticExpansionPreservesTheQueueAndInsuranceEvenAcrossASave()
+    {
+        Grid grid = new Grid();
+        for (int i = 0; i < 395; i++)
+            grid.restoreConstruction(i == 389 || i == 19 || i == 380 || i == 4 || i == 60
+                    ? new Port() : new Road(), i / 20, i % 20);
+        Controller game = new Controller(grid, new StandardPolicy(), 100000, 900, 0);
+        Port south = (Port) grid.getCell(19, 9).getConstruction();
+        south.setTsunamiInsured(true);
+        var first = game.approachPort(19, 9);
+        var second = game.approachPort(19, 9);
+        south.markPaid();
+
+        assertEquals(PORT, game.placeConstruction(PORT, 19, 15).type());
+        assertEquals(25000, game.getBudget());
+        assertEquals(396, grid.getOccupiedCellCount());
+        assertTrue(grid.getCell(19, 9).isEmpty());
+        assertTrue(grid.getCell(19, 15).isEmpty());
+        assertSame(south, grid.getCell(29, 9).getConstruction());
+        assertSame(first, game.cargoAt(29, 9).first());
+        assertSame(second, game.cargoAt(29, 9).waiting());
+        assertTrue(game.cargoAt(29, 9).paid());
+        assertTrue(south.isTsunamiInsured());
+        assertEquals(2, south.saveArrivalTicks().size());
+        for (int[] pos : new int[][]{{0,29}, {29,0}, {0,4}, {3,0}, {29,15}})
+            assertEquals(PORT, game.getCellState(pos[0], pos[1]).type());
+
+        var gson = new Gson();
+        var loaded = gson.fromJson(gson.toJson(game.createProgress()), Progress.class).restoreController();
+        assertEquals(30, loaded.getNumberOfRows());
+        assertEquals(south.cargo(), loaded.cargoAt(29, 9));
+        loaded.leavePort(29, 9, loaded.cargoAt(29, 9).first());
+        assertEquals(second, loaded.cargoAt(29, 9).first());
+    }
+
+    @Test
+    void oldFullSaveAndReconstructionMovePortsOnlyAfterRestoringTheCity()
+    {
+        Grid grid = new Grid();
+        for (int i = 0; i < 396; i++) grid.restoreConstruction(new Road(), i / 20, i % 20);
+        var game = new Controller(grid, new StandardPolicy(), 100000, 900, 0);
+        game.restoreTsunamiReconstruction(java.util.List.of(new ReconstructionEntry(new Port(), 19, 19)), "DOWN");
+        var restored = game.createProgress().restoreGrid();
+        assertEquals(20, restored.getNumberOfRows());
+        var city = new City(restored, new StandardPolicy(), 100000);
+        var insurance = new InsuranceManager(city, restored);
+        Port pier = new Port();
+        insurance.restorePendingReconstruction(java.util.List.of(new ReconstructionEntry(pier, 19, 19)), "DOWN");
+        assertFalse(restored.expandIfNeeded());
+        insurance.updateReconstruction();
+        assertSame(pier, restored.getCell(29, 29).getConstruction());
+        assertTrue(restored.getCell(19, 19).isEmpty());
+
+        grid.restoreConstruction(new Port(), 19, 19);
+        var full = new Controller(grid, new StandardPolicy(), 100000, 900, 0);
+        var expanded = full.createProgress().restoreController();
+        assertEquals(30, expanded.getNumberOfRows());
+        assertEquals(PORT, expanded.getCellState(29,29).type());
+    }
 }

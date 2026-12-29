@@ -11,8 +11,6 @@ public class Grid
     private static final int INITIAL_GRID_SIZE = 20;
     private static final int GRID_EXPANSION_STEP = 10;
     private static final int MAX_GRID_SIZE = 30;
-    // Sospende la crescita della mappa senza ridimensionare le partite già salvate.
-    private static final boolean AUTOMATIC_EXPANSION = false;
     private static final double EXPANSION_THRESHOLD = 0.99;
 
     private int numberOfRows;
@@ -188,6 +186,7 @@ public class Grid
             if (!Stadium.hasRoad(this, row, column))
                 throw new IllegalStateException("Serve una strada lungo un lato dello stadio.");
             stadium.occupy(this, row, column);
+            expandIfNeeded();
             return;
         }
 
@@ -243,8 +242,7 @@ public class Grid
         }
         fillTrappedCellsWithGrass();
 
-        if (AUTOMATIC_EXPANSION) expandIfNeeded();
-
+        expandIfNeeded();
     }
 
     // Rimuove la costruzione e applica l'eventuale effetto di distruzione preparato dalla costruzione stessa.
@@ -343,82 +341,67 @@ public class Grid
     // Espande la griglia quando almeno il 99% delle celle è occupato.
     public boolean expandIfNeeded()
     {
-        if (numberOfRows >= MAX_GRID_SIZE || numberOfColumns >= MAX_GRID_SIZE)
+        if (numberOfRows >= MAX_GRID_SIZE && numberOfColumns >= MAX_GRID_SIZE)
         {
             return false;
         }
 
-        if (getOccupiedPercentage() < EXPANSION_THRESHOLD)
+        if (occupiedCells.size() < EXPANSION_THRESHOLD * numberOfRows * numberOfColumns
+                || getOccupiedPercentage() < EXPANSION_THRESHOLD)
         {
             return false;
         }
+
+        // Se un porto è ancora in cantiere, aspetta che sia tornato sulla vecchia costa.
+        // L'assicurazione ripete il controllo appena libera i lotti.
+        for (boolean[] row : reconstructionReserved)
+            for (boolean reserved : row)
+                if (reserved) return false;
 
         expandGrid();
-
         return true;
     }
 
 
-    // Aumenta la griglia di 10 righe e 10 colonne,
-// senza superare il limite massimo di 30x30.
+    // La città rimane ancorata a nord-ovest. I porti sugli angoli seguono entrambi i bordi.
     private void expandGrid()
     {
-        int newNumberOfRows = Math.min(numberOfRows + GRID_EXPANSION_STEP, MAX_GRID_SIZE);
+        int oldRows = numberOfRows;
+        int oldColumns = numberOfColumns;
+        numberOfRows = Math.min(oldRows + GRID_EXPANSION_STEP, MAX_GRID_SIZE);
+        numberOfColumns = Math.min(oldColumns + GRID_EXPANSION_STEP, MAX_GRID_SIZE);
 
-        int newNumberOfColumns = Math.min(numberOfColumns + GRID_EXPANSION_STEP, MAX_GRID_SIZE);
-
-        Cell[][] newCells = new Cell[newNumberOfRows] [newNumberOfColumns];
-
-        boolean[][] newReconstructionReserved = new boolean
-                        [newNumberOfRows]
-                        [newNumberOfColumns];
-
-        for (int row = 0; row < newNumberOfRows; row++)
+        Cell[][] expanded = new Cell[numberOfRows][numberOfColumns];
+        for (int row = 0; row < numberOfRows; row++)
         {
-            for (int column = 0; column < newNumberOfColumns; column++)
+            for (int column = 0; column < numberOfColumns; column++)
             {
-                if (row < numberOfRows && column < numberOfColumns)
-                {
-                    // Mantiene la vecchia città.
-                    newCells[row][column] = cells[row][column];
-
-                    newReconstructionReserved[row][column] = reconstructionReserved[row][column];
-                }
-                else
-                {
-                    // Crea le nuove celle aggiunte.
-                    newCells[row][column] = new Cell(row, column, this::updateCellIndexes);
-                }
+                if (row < oldRows && column < oldColumns) expanded[row][column] = cells[row][column];
+                else expanded[row][column] = new Cell(row, column, this::updateCellIndexes);
             }
         }
+        cells = expanded;
+        reconstructionReserved = new boolean[numberOfRows][numberOfColumns];
 
-        // La mappa cresce verso sud e verso est. Sposta solo i porti rimasti nell'entroterra.
+        // Trasferisce lo stesso oggetto, incluse assicurazione, navi e quota degli arrivi.
         for (Cell cell : new ArrayList<>(occupiedCells.values()))
         {
             int row = cell.getRow();
             int col = cell.getColumn();
-            if (!(cell.getConstruction() instanceof Port) || Port.onCoast(row, col, newNumberOfRows, newNumberOfColumns))
+            if (cell.getConstruction() instanceof Port)
             {
-                continue;
+                int newRow = row == oldRows - 1 ? numberOfRows - 1 : row;
+                int newCol = col == oldColumns - 1 ? numberOfColumns - 1 : col;
+                if (newRow != row || newCol != col)
+                    cells[newRow][newCol].placeConstruction(cell.removeConstruction());
             }
-            if (row == numberOfRows - 1) row = newNumberOfRows - 1;
-            if (col == numberOfColumns - 1) col = newNumberOfColumns - 1;
-            newCells[row][col].placeConstruction(cell.removeConstruction());
+            else if (cell.getConstruction() instanceof PowerPlant plant)
+            {
+                // Estende l'area servita senza azzerare le code delle centrali.
+                energyManager.registerConstruction(plant, row, col);
+            }
         }
-
-        cells = newCells;
-
-        reconstructionReserved = newReconstructionReserved;
-
-        numberOfRows = newNumberOfRows;
-
-        numberOfColumns = newNumberOfColumns;
-
         updateRoadConnections();
-
-
-
-        energyManager.rebuildConnections();
     }
 
     // Trova le celle occupate nell'area quadrata dell'esplosione, escludendo centro e strade.

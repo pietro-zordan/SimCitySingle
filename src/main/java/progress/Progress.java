@@ -303,6 +303,9 @@ public class Progress
                     constructionProgress.getRow(), constructionProgress.getColumn());
         }
 
+        // Anche una città riempita mentre la crescita era sospesa deve poter ripartire.
+        if (pendingTsunamiReconstructions == null || pendingTsunamiReconstructions.isEmpty())
+            restoredGrid.expandIfNeeded();
         restoredGrid.rebuildConnectionsAfterLoad();
         restoredGrid.restoreEnergyState(energyState);
 

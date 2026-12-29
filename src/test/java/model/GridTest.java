@@ -337,16 +337,30 @@ class GridTest {
     }
 
     @Test
-    void placementKeepsTheOriginalSizeEvenWhenTheGridIsFull()
+    void placementExpandsAtExactlyNinetyNinePercent()
     {
-        for (int i = 0; i < 395; i++) grid.restoreConstruction(new Road(), i / 20, i % 20);
-        for (int col = 15; col < 20; col++)
-        {
-            grid.placeConstruction(new Road(), 19, col);
-            assertEquals(20, grid.getNumberOfRows());
-            assertEquals(20, grid.getNumberOfColumns());
-        }
+        for (int i = 0; i < 394; i++) grid.restoreConstruction(new Road(), i / 20, i % 20);
+        grid.placeConstruction(new Road(), 19, 14);
+        assertEquals(20, grid.getNumberOfRows());
+        assertEquals(20, grid.getNumberOfColumns());
+        grid.placeConstruction(new Road(), 19, 15);
+        assertEquals(30, grid.getNumberOfRows());
+        assertEquals(30, grid.getNumberOfColumns());
+        assertEquals(396, grid.getOccupiedCellCount());
+        grid.placeConstruction(new Road(), 20, 15);
+        assertEquals(397, grid.getOccupiedCellCount());
+    }
+
+    @Test
+    void allNineStadiumTilesCountTowardsAutomaticExpansion()
+    {
+        for (int r = 0; r < 20; r++)
+            for (int c = 0; c < 20; c++)
+                if (r < 17 || c < 17) grid.restoreConstruction(new Road(), r, c);
+        grid.placeConstruction(new Stadium(), 18, 18);
+        assertEquals(30, grid.getNumberOfRows());
         assertEquals(400, grid.getOccupiedCellCount());
+        assertSame(grid.getCell(18,18).getConstruction(), grid.getCell(19,19).getConstruction());
     }
 
     // Verifica che la griglia non si espanda oltre trenta righe e trenta colonne.

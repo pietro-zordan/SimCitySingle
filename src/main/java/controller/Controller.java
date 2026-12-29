@@ -169,6 +169,8 @@ public final class Controller
             throw new IllegalStateException("This construction is available from tick " + construction.getUnlockTick());
         }
 
+        int lastRow = grid.getNumberOfRows() - 1;
+        int lastColumn = grid.getNumberOfColumns() - 1;
         if (type == ConstructionType.STADIUM) resetLostStadium();
         city.placeConstruction(construction, row, column);
 
@@ -177,6 +179,12 @@ public final class Controller
         achievementChecker.checkMetropolis(grid);
         notifyObservers();
 
+        // Se è proprio il porto a far scattare la crescita, restituisci il molo spostato.
+        if (type == ConstructionType.PORT)
+        {
+            if (row == lastRow) row = grid.getNumberOfRows() - 1;
+            if (column == lastColumn) column = grid.getNumberOfColumns() - 1;
+        }
         return getCellState(row, column);
     }
 

@@ -230,6 +230,8 @@ public final class GridView
                 || renderedStates[0].length != controller.getNumberOfColumns())
         {
             rebuildCells();
+            if (expansionViewAction != null) expansionViewAction.run();
+            expansionSound.run();
         }
     }
 
@@ -665,11 +667,6 @@ public final class GridView
             if (controller.getNumberOfRows() != previousRows || controller.getNumberOfColumns() != previousColumns)
             {
                 ensureGridSize();
-                if (expansionViewAction != null)
-                {
-                    expansionViewAction.run();
-                }
-                expansionSound.run();
             }
             else
             {
@@ -744,13 +741,6 @@ public final class GridView
                 if (gridExpanded)
                 {
                     ensureGridSize();
-
-                    if (expansionViewAction != null)
-                    {
-                        expansionViewAction.run();
-                    }
-
-                    expansionSound.run();
                     infoLabel.setText("Grid expanded to " + controller.getNumberOfRows()
                             + "x" + controller.getNumberOfColumns());
                 }

@@ -22,6 +22,31 @@ class CruiseShuttleTest
         casinos.update(entrance, true);
     }
 
+    @Test void onlyZoomAtTheDestinationAsTheShuttleArrives()
+    {
+        connect();
+        shuttle.update(14,port,0);
+        assertFalse(shuttle.arrivingAt(16,8));
+        shuttle.update(26,port,0);
+        assertTrue(shuttle.arrivingAt(16,8));
+        assertFalse(shuttle.arrivingAt(16,9));
+        shuttle.update(31,port,0);
+        assertFalse(shuttle.arrivingAt(16,8));
+    }
+
+    @Test void onlyTheHostingCasinoZoomsDuringVipNight()
+    {
+        connect();
+        casinos.update(new Cell(16,9), true);
+        assertFalse(casinos.at(16,8));
+        assertTrue(casinos.launch(3));
+        assertTrue(casinos.at(16,8));
+        assertFalse(casinos.at(16,9));
+        casinos.advance(3 + VipNight.DURATION);
+        assertFalse(casinos.at(16,8));
+        assertTrue(traffic.deliveries.isEmpty());
+    }
+
     @Test void oneTripFromDockToCasinoWithReleaseBehindIt()
     {
         connect();

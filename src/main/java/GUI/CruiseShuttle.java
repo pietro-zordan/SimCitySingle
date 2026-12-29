@@ -39,6 +39,14 @@ final class CruiseShuttle
 
     boolean active() { return bus != null; }
 
+    // La lente si apre quando il bus entra nell'inquadratura dell'ingresso.
+    boolean arrivingAt(int row, int column)
+    {
+        return active() && destination.row() == row && destination.column() == column
+                && Math.abs(bus.position.getX() - (column*31+15)) < 50
+                && Math.abs(bus.position.getY() - (row*31+15)) < 50;
+    }
+
     void clear()
     {
         release(route.size());

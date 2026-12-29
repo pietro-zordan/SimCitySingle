@@ -511,6 +511,30 @@ final class DayNightView
         mapRain.updateRoad(x, y, row, column, state);
         GraphicsContext g = lights.getGraphicsContext2D();
         g.clearRect(x, y, size, size);
+        paintLights(g, x, y, row, column, state);
+    }
+
+    void drawZoom(GraphicsContext g, double left, double top)
+    {
+        if (cityLife.isVisible())
+            cityLife.paintFrame(g, seconds, lighting.lights(), lights.getOpacity(), rain, snow.cover(),
+                    parkDryness.get(), weather.fog(), left, top);
+        if (mapFlakes.isVisible()) mapFlakes.paint(g, seconds, snow.flakes());
+        if (mapRain.isVisible())
+        {
+            if (weather.fog() > 0)
+            {
+                g.save();
+                g.setGlobalAlpha(mapRain.getOpacity());
+                mapRain.halos(g);
+                g.restore();
+            }
+            else mapRain.paint(g, seconds, rain, lights.getOpacity());
+        }
+    }
+
+    static void paintLights(GraphicsContext g, double x, double y, int row, int column, Controller.CellState state)
+    {
         if (state == null || state.empty())
         {
             return;

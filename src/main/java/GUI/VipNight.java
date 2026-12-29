@@ -37,6 +37,11 @@ final class VipNight
 
     boolean active() { return host != null; }
 
+    boolean at(int row, int column)
+    {
+        return host != null && host.row() == row && host.column() == column;
+    }
+
     void finish()
     {
         traffic.deliveries.removeAll(lane);
@@ -83,15 +88,15 @@ final class VipNight
         return t * t * (3 - 2 * t);
     }
 
+    void advance(double now)
+    {
+        if (host != null && (now-start >= DURATION || !traffic.deliveries.containsAll(lane))) finish();
+    }
+
     void draw(GraphicsContext g, double now)
     {
         if (host == null) return;
         double t = now - start;
-        if (t >= DURATION || !traffic.deliveries.containsAll(lane))
-        {
-            finish();
-            return;
-        }
         g.save();
         g.translate(host.column() * 31 + 15, host.row() * 31 + 15);
         double fade = ease(t) * ease(DURATION - t);

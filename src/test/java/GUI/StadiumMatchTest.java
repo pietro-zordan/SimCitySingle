@@ -23,6 +23,18 @@ class StadiumMatchTest
     }
 
     @Test
+    void zoomFollowsTheLiveFixtureUntilTheWhistle()
+    {
+        build(5, Stadium.BUILD_TICKS);
+        assertFalse(match.playingAt(1,6));
+        match.advance(3, win, true, sound);
+        assertTrue(match.playingAt(1,6));
+        assertFalse(match.playingAt(1,1));
+        match.advance(-1, win, true, sound);
+        assertFalse(match.playingAt(1,6));
+    }
+
+    @Test
     void requiresAllNineCompletedSections()
     {
         build(0, 4);

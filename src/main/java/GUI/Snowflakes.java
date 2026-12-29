@@ -39,6 +39,12 @@ final class Snowflakes extends Canvas
         }
         GraphicsContext g = getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
+        paint(g, seconds, intensity);
+    }
+
+    void paint(GraphicsContext g, double seconds, double intensity)
+    {
+        double w = getWidth(), h = getHeight();
         g.setFill(Color.WHITE);
         g.setStroke(Color.WHITE);
         g.setLineWidth(1.3);

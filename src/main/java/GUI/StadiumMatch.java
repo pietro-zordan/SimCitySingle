@@ -55,6 +55,13 @@ final class StadiumMatch
     }
 
     boolean active() { return elapsed >= 0; }
+    boolean playingAt(int row, int column)
+    {
+        if (!active()) return false;
+        Ground ground = grounds.get(new Cell(row, column));
+        return ground != null && ground.sections == 9;
+    }
+
     boolean finished() { return finished; }
 
     void cancel()

@@ -37,6 +37,7 @@ final class CityLife extends Canvas
     private double previous;
     private double nextSplash;
     private boolean painted;
+    private List<StreetTraffic.Vehicle> vehicles = List.of();
 
     CityLife()
     {
@@ -45,6 +46,7 @@ final class CityLife extends Canvas
 
     void reset(double width, double height, double step)
     {
+        vehicles = List.of();
         tracks.clear();
         buildings.clear();
         stadiums.clear();
@@ -94,7 +96,7 @@ final class CityLife extends Canvas
 
     boolean hasWorks() { return site.active() || !stadiums.isEmpty(); }
 
-    private void drawMachinery(double time)
+    private void drawMachinery(GraphicsContext g, double time)
     {
         for (var works : stadiums.values())
             StadiumArt.machinery(g, works.x, works.y, works.stage, time);
@@ -108,7 +110,7 @@ final class CityLife extends Canvas
         if (painted) g.clearRect(0, 0, getWidth(), getHeight());
         painted = hasWorks();
         if (site.active()) site.draw(g, time, lights);
-        drawMachinery(time);
+        drawMachinery(g, time);
     }
 
     // Restituisce la posizione stereo di un singolo passaggio sul bagnato, se presente.
@@ -118,7 +120,7 @@ final class CityLife extends Canvas
         double dt = Math.min(0.1, Math.max(0, time - previous));
         previous = time;
         site.advance(time);
-        List<StreetTraffic.Vehicle> vehicles = traffic.advance(dt, time, population, lights,
+        vehicles = traffic.advance(dt, time, population, lights,
                 Math.max(rain.drops(), snow));
         if (painted)
         {
@@ -130,23 +132,10 @@ final class CityLife extends Canvas
         double balance = Double.NaN;
         if (!painted) return balance;
 
-        if (prints) tracks.draw(g, time, snow);
-        drawMachinery(time);
-        match.draw(g);
-        for (Building building : buildings.values())
-        {
-            switch (building.type)
-            {
-                case CASINO -> CasinoArt.night(g, building.x, building.y, time, buildingLights);
-                case RESIDENTIAL, COMMERCIAL -> windows(building, time, buildingLights);
-                case NUCLEAR_PLANT, INDUSTRIAL -> plume(building, time, rain.drops());
-                default -> { }
-            }
-        }
-        g.setGlobalAlpha(1);
+        vip.advance(time);
+        paintFrame(g, time, lights, buildingLights, rain, snow, dry, fog, 0, 0);
         for (StreetTraffic.Vehicle v : vehicles)
         {
-            StreetSprites.draw(g, v, time, lights, rain.wet(), fog);
             if (!v.bike && v.waiting == 0 && v.opacity >= 0.9 && rain.drops() > 0.55
                     && time >= nextSplash && v.beyond == 0 && v.progress < 0.18)
             {
@@ -155,12 +144,42 @@ final class CityLife extends Canvas
                 nextSplash = time + 11 + v.id * 2;
             }
         }
+        return balance;
+    }
+
+    // Mappa e lente leggono le stesse posizioni. Il secondo disegno non avanza il tempo
+    // e non genera né suoni né eventi aggiuntivi.
+    void paintFrame(GraphicsContext g, double time, double lights, double buildingLights, RainWeather.Frame rain,
+                    double snow, double dry, double fog, double left, double top)
+    {
+        boolean zoom = g.getCanvas() != this;
+        if (snow > 0) tracks.draw(g, time, snow);
+        drawMachinery(g, time);
+        match.draw(g);
+        for (Building building : buildings.values())
+        {
+            if (zoom && (building.x < left-45 || building.x > left+115
+                    || building.y < top-32 || building.y > top+120)) continue;
+            switch (building.type)
+            {
+                case CASINO -> CasinoArt.night(g, building.x, building.y, time, buildingLights);
+                case RESIDENTIAL, COMMERCIAL -> windows(g, building, time, buildingLights);
+                case NUCLEAR_PLANT, INDUSTRIAL -> plume(g, building, time, rain.drops());
+                default -> { }
+            }
+        }
+        g.setGlobalAlpha(1);
+        for (StreetTraffic.Vehicle v : vehicles)
+        {
+            if (zoom && (v.position.getX() < left-55 || v.position.getX() > left+155
+                    || v.position.getY() < top-55 || v.position.getY() > top+155)) continue;
+            StreetSprites.draw(g, v, time, lights, rain.wet(), fog);
+        }
         if (site.active()) site.draw(g, time, lights);
         if (traffic.chase() != null) traffic.chase().draw(g, time, lights, rain.wet(), fog);
-        if (active) details.draw(g, time, dry, lights);
+        details.draw(g, time, dry, lights);
         shuttle.draw(g, time, lights, rain.wet(), fog);
         vip.draw(g, time);
-        return balance;
     }
 
     // Ogni finestra ha un proprio intervallo. La luce cambia gradualmente, senza lampeggiare.
@@ -173,7 +192,7 @@ final class CityLife extends Canvas
         return Math.max(0, Math.min(1, Math.min(phase, on - phase) * 1.7));
     }
 
-    private void windows(Building b, double time, double lights)
+    private void windows(GraphicsContext g, Building b, double time, double lights)
     {
         if (lights <= 0) return;
         boolean shop = b.type == ConstructionType.COMMERCIAL;
@@ -198,7 +217,7 @@ final class CityLife extends Canvas
         }
     }
 
-    private void plume(Building b, double time, double rain)
+    private void plume(GraphicsContext g, Building b, double time, double rain)
     {
         boolean steam = b.type == ConstructionType.NUCLEAR_PLANT;
         int puffs = steam ? 5 : 4;

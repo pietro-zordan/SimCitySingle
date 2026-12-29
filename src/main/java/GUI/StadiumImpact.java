@@ -18,7 +18,8 @@ final class StadiumImpact extends Canvas
     private static final Color GLEAM = Color.web("#ff7972");
     private static final Color GOLD = Color.web("#ffce39");
     private static final double MARGIN = 30;
-    private final GraphicsContext g = getGraphicsContext2D();
+    private double elapsed = -1;
+    private Play held;
     private final List<Runner> team = new ArrayList<>(10);
     private final double hitX, hitY;
     private double ballX, ballY;
@@ -38,7 +39,8 @@ final class StadiumImpact extends Canvas
     // Se Next Tick ha appena chiuso la partita, i giocatori restano sul campo durante il volo.
     void hold(Play play)
     {
-        MatchArt.draw(g, MARGIN, MARGIN, play.time(), play.game());
+        held = play;
+        MatchArt.draw(getGraphicsContext2D(), MARGIN, MARGIN, play.time(), play.game());
     }
 
     void strike(Play play)
@@ -61,26 +63,51 @@ final class StadiumImpact extends Canvas
 
     void draw(double t)
     {
+        elapsed = t;
+        setOpacity(1-unit((t-3.55)/0.55));
+        var g = getGraphicsContext2D();
         g.clearRect(0,0,getWidth(),getHeight());
+        paint(g, t);
+    }
+
+    void drawZoom(GraphicsContext g)
+    {
+        g.save();
+        g.translate(getLayoutX(), getLayoutY());
+        if (elapsed >= 0)
+        {
+            g.setGlobalAlpha(getOpacity());
+            paint(g, elapsed);
+        }
+        else if (held != null) MatchArt.draw(g, MARGIN, MARGIN, held.time(), held.game());
+        g.restore();
+    }
+
+    private void paint(GraphicsContext g, double t)
+    {
         g.save();
         g.translate(MARGIN, MARGIN);
         double spread = 1 - Math.pow(1-unit((t-0.18)/2.25),3);
         // Il bordo è irregolare e resta stabile fra i fotogrammi.
         if (spread > 0)
         {
-            g.setGlobalAlpha(0.9*spread);
-            for (int i=0;i<36;i++)
+            g.save();
+            g.setGlobalAlpha(g.getGlobalAlpha()*0.9*spread);
+            double cx = 46 + (hitX-46)*(1-spread);
+            double cy = 44 + (hitY-44)*(1-spread);
+            pool(g, cx, cy, 39*spread, 5);
+            g.setFill(RED);
+            for (int i=0;i<17;i++)
             {
-                double a = i*Math.PI/18;
-                double x = 46 + spread*Math.cos(a)*(30+5*Math.sin(i*42));
-                double y = 44 + spread*Math.sin(a)*(26+6*Math.cos(i*13));
-                pool(x,y,spread*(7+3*Math.sin(i*1.7)),i);
+                double a = i*2.4;
+                double x = cx + spread*Math.cos(a)*(33+8*Math.sin(i*42));
+                double y = cy + spread*Math.sin(a)*(27+9*Math.cos(i*13));
+                g.fillOval(x-1.6,y-1.2,3.2,2.4);
             }
-            pool(46,44,34*spread,5);
-            g.setGlobalAlpha(1);
+            g.restore();
         }
         int index = 0;
-        for (Runner runner : team) toss(runner, index++, t-runner.delay());
+        for (Runner runner : team) toss(g,runner, index++, t-runner.delay());
         // Il pallone rimbalza due volte. Il cartellino rosso arriva in ritardo.
         double bounce = unit(t/2.1);
         double x = ballX + (67-ballX)*bounce;
@@ -106,25 +133,45 @@ final class StadiumImpact extends Canvas
             g.fillRect(-3,-4.5,6,9);
         }
         g.restore();
-        setOpacity(1-unit((t-3.55)/0.55));
     }
 
-    private void pool(double x, double y, double r, int seed)
+    private void pool(GraphicsContext g, double x, double y, double r, int seed)
     {
-        g.setFill(EDGE);
-        g.fillOval(x-r,y-r*0.8,2*r,1.65*r);
+        g.save();
+        g.translate(x, y);
+        g.rotate(8*Math.sin(seed*17));
+        g.scale(r, r*0.83);
+        g.beginPath();
+        g.moveTo(1,0);
+        // Un solo contorno piatto, con rivoli che seguono le direzioni degli schizzi.
+        for (int k = 0; k < 13; k++)
+        {
+            double a = (k+0.5)*Math.PI*2/13;
+            double b = (k+1)*Math.PI*2/13;
+            double length = 1.12 + 0.36*Math.sin(13.9*k+seed);
+            g.quadraticCurveTo(0.65*Math.cos(a-0.18), 0.65*Math.sin(a-0.18),
+                    length*Math.cos(a), length*Math.sin(a));
+            g.quadraticCurveTo(0.74*Math.cos(a+0.18), 0.74*Math.sin(a+0.18),
+                    Math.cos(b), Math.sin(b));
+        }
+        g.closePath();
         g.setFill(BLOOD);
-        g.fillOval(x-r*0.93,y-r*0.79,1.87*r,1.5*r);
+        g.fill();
+        g.setLineWidth(0.035);
+        g.setStroke(EDGE);
+        g.stroke();
         g.setFill(RED);
-        g.fillOval(x-r*0.79,y-r*0.66,r*1.5,r*1.02);
-        if (seed%3 == 0)
+        g.fillOval(-0.67, -0.61, 1.33, 1.21);
+        if (seed%2 != 0)
         {
             g.setFill(GLEAM);
-            g.fillOval(x-r*0.5,y-r*0.46,r*0.47,r*0.15);
+            g.fillOval(-0.49,-0.36,0.19,0.055);
+            g.fillOval(-0.26,-0.35,0.055,0.045);
         }
+        g.restore();
     }
 
-    private void toss(Runner player, int i, double age)
+    private void toss(GraphicsContext g, Runner player, int i, double age)
     {
         double u = unit(age / (0.73 + 0.085*(i%5)));
         double x = player.x() + player.dx()*u, y = player.y() + player.dy()*u;
@@ -142,7 +189,7 @@ final class StadiumImpact extends Canvas
             return;
         }
         double splash = unit((age - 0.73 - 0.085*(i%5))*2.2);
-        pool(x,y,3 + 6*splash,i);
+        pool(g,x,y,3 + 6*splash,i);
         for (int j=0;j<9;j++)
         {
             double a = j*2.4+i;

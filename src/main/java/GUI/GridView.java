@@ -166,6 +166,7 @@ public final class GridView
     // La siccità cambia l'aspetto dei soli parchi, senza richiedere un tick.
     private void refreshParks()
     {
+        zoom.invalidateMap();
         if (earthquakeActive) return;
         for (int row = 0; row < renderedStates.length; row++)
         {
@@ -418,14 +419,65 @@ public final class GridView
 
     private void refreshVenue()
     {
-        if (hoveredCell == null || earthquakeActive) return;
-        if (hoveredCell.equals(impactCenter)) { zoom.refresh(); return; }
-        var state = renderedStates[hoveredCell.row()][hoveredCell.column()];
-        if (state == null || state.stadium() == null && state.type() != ConstructionType.CASINO) return;
-        zoom.refresh();
-        if (state.stadium() != null && state.stadium().work() == model.Stadium.BUILD_TICKS
+        if (hoveredCell == null || earthquakeActive)
+        {
+            zoom.hide();
+            return;
+        }
+        int row = hoveredCell.row(), column = hoveredCell.column();
+        var state = renderedStates[row][column];
+        if (state != null && state.stadium() != null && state.stadium().work() == model.Stadium.BUILD_TICKS
                 && !controller.matchCalendar().status().equals(cellTooltip.getText()))
             refreshTooltip();
+        else updateZoom(row, column, state);
+    }
+
+    // Il cursore può restare fermo durante l'inizio e la fine dello spettacolo.
+    private void updateZoom(int row, int column, Controller.CellState state)
+    {
+        var life = dayNight.getCityLife();
+        boolean show = hoveredCell.equals(impactCenter);
+        if (!show && life.isVisible() && state != null)
+        {
+            if (state.stadium() != null)
+                show = life.match.playingAt(row, column);
+            else if (state.type() == ConstructionType.CASINO)
+                show = life.vip.at(row, column) || life.shuttle.arrivingAt(row, column);
+        }
+        if (show) zoom.focus(cellX(column)+CELL_SIZE/2.0, cellY(row)+CELL_SIZE/2.0, this, stadiumImpact);
+        else zoom.hide();
+    }
+
+    // Solo le celle nel riquadro, usando gli stessi disegni di strade, edifici e luci.
+    void drawZoomMap(GraphicsContext base, SnowCover snow, GraphicsContext lights, double left, double top)
+    {
+        int lastRow = Math.min(renderedStates.length-1, (int) (top+VenueZoom.CROP)/31);
+        int lastCol = Math.min(renderedStates[0].length-1, (int) (left+VenueZoom.CROP)/31);
+        for (int r = (int) top/31; r <= lastRow; r++)
+        {
+            for (int c = (int) left/31; c <= lastCol; c++)
+            {
+                var cell = renderedStates[r][c];
+                double x = cellX(c), y = cellY(r);
+                drawCell(base, x, y, cell, crisisCells[r][c], snow);
+                DayNightView.paintLights(lights, x, y, r, c, cell);
+                if (!isRoad(r,c)) continue;
+                if (isRoad(r,c+1))
+                {
+                    CityTiles.roadSeam(base, x+30,y,1,true,coast(r,c));
+                    snow.roadSeam(x+30,y,1,30,true);
+                }
+                if (isRoad(r+1,c))
+                {
+                    CityTiles.roadSeam(base, x,y+30,1,false,coast(r,c));
+                    snow.roadSeam(x,y+30,30,1,true);
+                }
+            }
+        }
+        int row = hoveredCell.row(), col = hoveredCell.column();
+        var center = renderedStates[row][col];
+        if (center != null && center.stadium() != null && center.stadium().work() == model.Stadium.BUILD_TICKS)
+            StadiumArt.zoom(base, cellX(col-1), cellY(row-1));
     }
 
     // Mostra informazioni soltanto per le costruzioni che avevano un tooltip nella vista originale.
@@ -440,9 +492,7 @@ public final class GridView
         int column = hoveredCell.column();
         Controller.CellState state = renderedStates[row][column];
         String message = "";
-        if (hoveredCell.equals(impactCenter) || state != null && (state.stadium() != null || state.type() == ConstructionType.CASINO))
-            zoom.focus(cellX(column) + CELL_SIZE / 2.0, cellY(row) + CELL_SIZE / 2.0);
-        else zoom.hide();
+        updateZoom(row, column, state);
 
         if (state != null && !state.empty())
         {
@@ -840,6 +890,7 @@ public final class GridView
     // Aggiorna lo stato grafico di una cella e la ridisegna sul Canvas degli edifici.
     private void renderCell(int row, int column, Controller.CellState state, boolean crisisActive)
     {
+        zoom.invalidateMap();
         boolean affected = crisisActive && isCrisisAffected(row, column, state);
         boolean wasRoad = isRoad(row, column);
         var previous = renderedStates[row][column];
@@ -949,6 +1000,12 @@ public final class GridView
     // Disegna una singola cella riutilizzando gli stessi colori, simboli e texture della GUI originale.
     private void drawCell(GraphicsContext gc, double x, double y, Controller.CellState state, boolean crisis)
     {
+        drawCell(gc, x, y, state, crisis, gc.getCanvas() == buildingsCanvas ? dayNight.getSnowCover() : null);
+    }
+
+    private void drawCell(GraphicsContext gc, double x, double y, Controller.CellState state, boolean crisis,
+                          SnowCover snow)
+    {
         gc.save();
         gc.translate(x, y);
 
@@ -982,9 +1039,9 @@ public final class GridView
         if (col == renderedStates[0].length - 1 && west) east = true;
         CityTiles.Coast coast = road ? coast(row, col) : CityTiles.INLAND;
         // Le celle in movimento durante il terremoto appartengono al livello degli effetti.
-        if (gc.getCanvas() == buildingsCanvas)
+        if (snow != null)
         {
-            dayNight.getSnowCover().paint(x, y, state, row, col, north || coast.north(),
+            snow.paint(x, y, state, row, col, north || coast.north(),
                     east || coast.east(), south || coast.south(), west || coast.west());
         }
         if (!empty && state.stadium() != null && !burning)

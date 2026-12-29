@@ -105,6 +105,12 @@ final class RainLayer extends Canvas
         if (halosPainted) return;
         GraphicsContext g = getGraphicsContext2D();
         g.clearRect(0, 0, getWidth(), getHeight());
+        halos(g);
+        halosPainted = true;
+    }
+
+    void halos(GraphicsContext g)
+    {
         g.setFill(MIST);
         for (Road road : roads.values())
         {
@@ -112,7 +118,6 @@ final class RainLayer extends Canvas
             double offset = 15 - road.direction * 9;
             g.fillOval(road.x + offset - 17, road.y + offset - 17, 34, 34);
         }
-        halosPainted = true;
     }
 
     void draw(double time, RainWeather.Frame rain, double lights)
@@ -129,6 +134,12 @@ final class RainLayer extends Canvas
 
         GraphicsContext g = getGraphicsContext2D();
         g.clearRect(0, 0, width, height);
+        paint(g, time, rain, lights);
+    }
+
+    void paint(GraphicsContext g, double time, RainWeather.Frame rain, double lights)
+    {
+        double width = getWidth(), height = getHeight();
         g.setStroke(WATER);
         if (onMap)
         {

@@ -45,6 +45,15 @@ final class StadiumArt
         return canvas.snapshot(parameters, null);
     }
 
+    // Nella lente il campo viene tracciato intero, senza ingrandire le texture delle singole caselle.
+    static void zoom(GraphicsContext g, double x, double y)
+    {
+        g.save();
+        g.translate(x, y);
+        draw(g, Stadium.BUILD_TICKS);
+        g.restore();
+    }
+
     static void tile(GraphicsContext g, Stadium.Section part)
     {
         int work = part.work();

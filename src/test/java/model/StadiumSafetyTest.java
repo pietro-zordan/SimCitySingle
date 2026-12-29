@@ -77,4 +77,42 @@ class StadiumSafetyTest
         grid.destroyArea(4,6,1);
         assertEquals(0,grid.getOccupiedCellCount());
     }
+
+    @Test void targetedMissileNeedsACompletedStadiumAndLeavesTheShieldIntact()
+    {
+        Controller game = new Controller(grid, new StandardPolicy(), 500000, 900, 0);
+        game.restoreMissileDefenseState(true,3);
+        assertFalse(game.triggerStadiumMissile());
+        grid.restoreConstruction(stadium, 5, 5);
+        assertFalse(game.triggerStadiumMissile());
+        assertEquals(0, game.matchCalendar().friendlies());
+        stadium.restoreWork(Stadium.BUILD_TICKS);
+        game.matchCalendar().update(20, true);
+        double next = game.matchCalendar().firstKickoff();
+        assertTrue(game.triggerStadiumMissile());
+        assertTrue(game.matchCalendar().friendlyActive());
+        assertEquals(next, game.matchCalendar().firstKickoff());
+        assertEquals(Events.EventType.MISSILE_ATTACK, game.getActiveEventType());
+        assertEquals(5, game.getActiveMissileTargetRow());
+        assertEquals(5, game.getActiveMissileTargetColumn());
+        assertFalse(game.isActiveMissileIntercepted());
+        assertEquals(3, game.getMissileDefenseHitsRemaining());
+        assertEquals(0, grid.getOccupiedCellCount());
+        assertFalse(game.triggerStadiumMissile());
+    }
+
+    @Test void targetedMissileKeepsTheOfficialMatchAlreadyInProgress()
+    {
+        grid.restoreConstruction(stadium, 5, 5);
+        stadium.restoreWork(Stadium.BUILD_TICKS);
+        Controller game = new Controller(grid, new StandardPolicy(), 500000, 900, 0);
+        var calendar = game.matchCalendar();
+        calendar.update(20,true);
+        calendar.update(calendar.firstKickoff()+10,true);
+        var match = calendar.game();
+        assertTrue(game.triggerStadiumMissile());
+        assertSame(match, calendar.game());
+        assertEquals(10, calendar.matchTime());
+        assertEquals(0, calendar.friendlies());
+    }
 }

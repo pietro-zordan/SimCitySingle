@@ -306,6 +306,8 @@ public final class GridView
             return null;
         // I nove settori dello stadio e le loro giunture hanno un solo centro per lo zoom.
         var state = renderedStates[row][column];
+        if (hover && impactCenter != null && Math.abs(impactCenter.row()-row) <= 1
+                && Math.abs(impactCenter.column()-column) <= 1) return impactCenter;
         if (hover && state != null && state.stadium() != null)
         {
             var section = state.stadium();
@@ -417,6 +419,7 @@ public final class GridView
     private void refreshVenue()
     {
         if (hoveredCell == null || earthquakeActive) return;
+        if (hoveredCell.equals(impactCenter)) { zoom.refresh(); return; }
         var state = renderedStates[hoveredCell.row()][hoveredCell.column()];
         if (state == null || state.stadium() == null && state.type() != ConstructionType.CASINO) return;
         zoom.refresh();
@@ -437,7 +440,7 @@ public final class GridView
         int column = hoveredCell.column();
         Controller.CellState state = renderedStates[row][column];
         String message = "";
-        if (state != null && (state.stadium() != null || state.type() == ConstructionType.CASINO))
+        if (hoveredCell.equals(impactCenter) || state != null && (state.stadium() != null || state.type() == ConstructionType.CASINO))
             zoom.focus(cellX(column) + CELL_SIZE / 2.0, cellY(row) + CELL_SIZE / 2.0);
         else zoom.hide();
 
@@ -1459,6 +1462,39 @@ public final class GridView
         dayNight.wave().clear();
     }
 
+    private StadiumImpact stadiumImpact;
+    private CellPosition impactCenter;
+
+    // Il modello ha già applicato i danni. Per riconoscere il bersaglio si usa il disegno precedente.
+    StadiumImpact prepareStadiumImpact(int row, int column)
+    {
+        var state = renderedStates[row][column];
+        if (state == null || state.stadium() == null || state.stadium().work() < model.Stadium.BUILD_TICKS)
+            return null;
+        var section = state.stadium();
+        impactCenter = new CellPosition(row+1-section.row(), column+1-section.column());
+        stadiumImpact = new StadiumImpact(section.row(), section.column(),
+                cellX(column-section.column()), cellY(row-section.row()));
+        canvasLayer.getChildren().add(stadiumImpact);
+        return stadiumImpact;
+    }
+
+    // Sotto la macchia il campo cede prima della dissolvenza finale.
+    void collapseStadium()
+    {
+        for (int r = impactCenter.row()-1; r <= impactCenter.row()+1; r++)
+            for (int c = impactCenter.column()-1; c <= impactCenter.column()+1; c++)
+                renderCell(r, c, controller.getCellState(r,c), false);
+    }
+
+    void clearStadiumImpact()
+    {
+        if (stadiumImpact == null) return;
+        canvasLayer.getChildren().remove(stadiumImpact);
+        stadiumImpact = null;
+        impactCenter = null;
+    }
+
     // Mostra un anello dell'esplosione e aggiorna le costruzioni soltanto quando l'onda le raggiunge.
     public void showExplosionRing(int centerRow, int centerColumn, int radius, int maxRadius)
     {
@@ -1481,6 +1517,7 @@ public final class GridView
             {
                 if (Math.max(Math.abs(row - centerRow), Math.abs(column - centerColumn)) == radius)
                 {
+                    if (stadiumImpact != null && renderedStates[row][column].stadium() != null) continue;
                     renderCell(row, column, controller.getCellState(row, column), crisisActive);
                 }
             }

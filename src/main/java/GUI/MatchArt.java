@@ -17,7 +17,7 @@ final class MatchArt
     private static final Color LIME = Color.web("#ccff44");
     private static final Color LED = Color.web("#ffe39a");
     private static final Color BOARD = Color.web("#082342");
-    private static final double ATTACK = 16;
+    static final double ATTACK = 16;
     private static final double GOAL = 9.5;
     // Righe dei caratteri a matrice di punti.
     private static final int[][] TITLE = {
@@ -130,8 +130,11 @@ final class MatchArt
         return a.add(b.subtract(a).multiply(fraction));
     }
 
-    // Triangolazione sulla fascia, cross, tiro e rientro a centrocampo.
-    private static void action(GraphicsContext g, double time, FootballMatch match)
+    interface Players { void place(double x, double y, Color shirt); }
+    record Shot(Point2D ball, double height) { }
+
+    // Stesso schema per le posizioni in partita e per il fotogramma dell'impatto.
+    static Shot positions(double time, FootballMatch match, Players players)
     {
         double t = time % ATTACK;
         int play = (int) (time / ATTACK);
@@ -143,28 +146,22 @@ final class MatchArt
         double dive = ease((t - 8.7) / 0.9) - ease((t - 10.4) / 1.5);
         Color attack = away ? RED : BLUE;
         Color defense = away ? BLUE : RED;
-        g.save();
-        if (away)
-        {
-            g.translate(92, 0);
-            g.scale(-1, 1);
-        }
         Point2D center = new Point2D(46, 43);
         Point2D striker = new Point2D(44 + 14 * run, 43 + flank * 3 * run);
         Point2D wing = new Point2D(37 + 15 * run, 43 + flank * (9 + run));
         Point2D runner = new Point2D(37 + 23 * run, 43 - flank * (9 - 5 * cut));
         Point2D back = new Point2D(31 + 9 * run, 43 - flank * 2 * run);
-        player(g, 25 + run * 3, 43 + flank * run, away ? LIME : GOLD, time);
-        player(g, back.getX(), back.getY(), attack, time);
-        player(g, wing.getX(), wing.getY(), attack, time);
-        player(g, runner.getX(), runner.getY(), attack, time);
-        player(g, striker.getX(), striker.getY(), attack, time);
-        player(g, 48 + 4 * run, 43 - flank * 3 * run, defense, time);
-        player(g, 55 + 4 * run, 43 + flank * 9, defense, time);
-        player(g, 55 + 7 * run, 43 - flank * 9, defense, time);
-        player(g, 61 + 2.7 * run, 43 + flank * run, defense, time);
+        players.place(25 + run * 3, 43 + flank * run, away ? LIME : GOLD);
+        players.place(back.getX(), back.getY(), attack);
+        players.place(wing.getX(), wing.getY(), attack);
+        players.place(runner.getX(), runner.getY(), attack);
+        players.place(striker.getX(), striker.getY(), attack);
+        players.place(48 + 4 * run, 43 - flank * 3 * run, defense);
+        players.place(55 + 4 * run, 43 + flank * 9, defense);
+        players.place(55 + 7 * run, 43 - flank * 9, defense);
+        players.place(61 + 2.7 * run, 43 + flank * run, defense);
         Point2D keeper = new Point2D(67 - dive, 43 + flank * 3.2 * dive);
-        player(g, keeper.getX(), keeper.getY(), away ? GOLD : LIME, time);
+        players.place(keeper.getX(), keeper.getY(), away ? GOLD : LIME);
 
         Point2D ball;
         double height = 0;
@@ -185,7 +182,20 @@ final class MatchArt
             else if (t < GOAL) ball = pass(striker, net, (t - 8.6) / (GOAL - 8.6));
             else ball = pass(net, center, ease((t - 12) / 3.5));
         }
-        double x = ball.getX(), y = ball.getY();
+        return new Shot(ball, height);
+    }
+
+    private static void action(GraphicsContext g, double time, FootballMatch match)
+    {
+        boolean away = match.away((int) (time / ATTACK));
+        g.save();
+        if (away)
+        {
+            g.translate(92, 0);
+            g.scale(-1, 1);
+        }
+        Shot shot = positions(time, match, (x, y, shirt) -> player(g, x, y, shirt, time));
+        double x = shot.ball().getX(), y = shot.ball().getY(), height = shot.height();
         g.setFill(SHADOW);
         g.fillOval(x - 1.1, y, 3, 1.5);
         g.setFill(INK);
@@ -195,7 +205,7 @@ final class MatchArt
         g.restore();
     }
 
-    private static void player(GraphicsContext g, double x, double y, Color shirt, double t)
+    static void player(GraphicsContext g, double x, double y, Color shirt, double t)
     {
         double stride = 0.5 * Math.sin(t * 14 + y);
         g.setFill(SHADOW);

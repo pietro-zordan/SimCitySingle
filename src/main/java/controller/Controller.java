@@ -820,6 +820,17 @@ public final class Controller
         simulation.setRaining(raining);
     }
 
+    public boolean hasOpenStadium() { return grid.hasStadium(); }
+
+    // Per vedere la scena anche fra due giornate di campionato, usa un'amichevole.
+    public boolean triggerStadiumMissile()
+    {
+        if (!simulation.triggerStadiumMissile()) return false;
+        if (calendar.matchTime() < 0) calendar.startFriendly(true);
+        notifyObservers();
+        return true;
+    }
+
     public boolean triggerPortTsunami(int row, int column)
     {
         if (!simulation.triggerPortTsunami(row, column)) return false;

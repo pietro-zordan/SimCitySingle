@@ -89,6 +89,21 @@ public final class EventAnimationView
     private boolean missileAnimationStarted;
     private boolean missileAnimationRunning;
     private boolean missileIntercepted;
+    private StadiumImpact.Play skippedPlay;
+    private StadiumImpact.Play missilePlay;
+    private StadiumImpact stadiumImpact;
+
+    private StadiumImpact.Play currentPlay()
+    {
+        var calendar = controller.matchCalendar();
+        double time = calendar.matchTime();
+        if (time < 0 || !gridView.getDayNight().getCityLife().match.hasOpenStadium()) return null;
+        return new StadiumImpact.Play(time, calendar.game());
+    }
+
+    // Il dialogo Next Tick chiude l'incontro prima che il modello estragga il missile.
+    void rememberMatch() { skippedPlay = currentPlay(); }
+    void forgetMatch() { skippedPlay = null; }
     private boolean fireSoundPlaying;
     private boolean explosionAnimationRunning;
     private int tsunamiCurrentStep = -1;
@@ -883,6 +898,15 @@ public final class EventAnimationView
          */
         missileViewport.setMissileActive(true);
         positionMissileOverlayNodes();
+        if (!missileIntercepted)
+        {
+            missilePlay = skippedPlay != null ? skippedPlay : currentPlay();
+            if (missilePlay != null)
+            {
+                stadiumImpact = gridView.prepareStadiumImpact(missileTargetRow, missileTargetColumn);
+                if (stadiumImpact != null && skippedPlay != null) stadiumImpact.hold(missilePlay);
+            }
+        }
 
         Point2D targetInScene = gridView.getCellCenterInScene(missileTargetRow, missileTargetColumn);
 
@@ -1176,6 +1200,14 @@ public final class EventAnimationView
     // Avvia la sequenza grafica dell'impatto del missile sulla griglia.
     private void startMissileImpactAnimation()
     {
+        if (stadiumImpact != null)
+        {
+            var play = currentPlay();
+            stadiumImpact.strike(play != null ? play : missilePlay);
+            if (play != null) controller.matchCalendar().skipMatch();
+            gridView.getDayNight().getCityLife().match.cancel();
+            soundManager.stopStadiumWave();
+        }
         soundManager.playMissileGridImpactSound();
         gridView.clearExplosion();
 
@@ -1327,12 +1359,15 @@ public final class EventAnimationView
     // Il missile e le centrali in catena condividono una sola animazione alla volta.
     private void playBlast(ExplosionInfo hit, int delay, int duration, Runnable finish)
     {
+        int total = stadiumImpact == null ? duration : StadiumImpact.DURATION;
         blast = new BlastView(hit, delay, duration);
         if (missileOverlayHost != null) missileOverlayHost.getChildren().add(blast);
         blastTransition = new Transition()
         {
+            private boolean collapsed;
+
             {
-                setCycleDuration(Duration.millis(duration));
+                setCycleDuration(Duration.millis(total));
                 setInterpolator(Interpolator.LINEAR);
             }
 
@@ -1341,8 +1376,19 @@ public final class EventAnimationView
             {
                 try
                 {
+                    double elapsed = fraction * total;
+                    if (stadiumImpact != null)
+                    {
+                        if (!collapsed && elapsed >= 3450)
+                        {
+                            gridView.collapseStadium();
+                            collapsed = true;
+                        }
+                        stadiumImpact.draw(elapsed/1000);
+                    }
+                    if (elapsed > duration && blast.getOpacity() == 0) return;
                     if (missileViewport != null) blast.align(missileViewport, gridView);
-                    blast.advance(fraction, radius -> {
+                    blast.advance(Math.min(1, elapsed/duration), radius -> {
                         if (hit.isNuclear())
                         {
                             DayNightView day = gridView.getDayNight();
@@ -1371,6 +1417,9 @@ public final class EventAnimationView
 
     private void clearBlast()
     {
+        gridView.clearStadiumImpact();
+        stadiumImpact = null;
+        missilePlay = null;
         if (blastTransition != null) blastTransition.stop();
         if (blast != null && blast.getParent() instanceof StackPane host)
             host.getChildren().remove(blast);

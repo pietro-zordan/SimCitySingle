@@ -777,6 +777,15 @@ public class Simulation{
         return true;
     }
 
+    public boolean triggerStadiumMissile()
+    {
+        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)) return false;
+        MissileAttack missile = MissileAttack.atStadium(city, grid);
+        if (missile == null) return false;
+        beginEvent(missile);
+        return true;
+    }
+
     private void beginEvent(Event event)
     {
         activeEvent = event;

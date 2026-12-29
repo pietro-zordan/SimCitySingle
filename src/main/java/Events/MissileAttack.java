@@ -16,6 +16,7 @@ public class MissileAttack extends Event
     private int targetRow;
     private int targetColumn;
     private boolean intercepted;
+    private boolean aimed;
 
     // Inizializza l'attacco e memorizza la griglia e il sistema di difesa.
     public MissileAttack(City city, Grid grid, MissileDefense missileDefense)
@@ -25,6 +26,18 @@ public class MissileAttack extends Event
         this.grid = grid;
         this.missileDefense = missileDefense;
         launchNumber = 8; //8
+    }
+
+    // Solo per il pulsante di prova. Il lancio normale mantiene sorteggio e intercettazione.
+    public static MissileAttack atStadium(City city, Grid grid)
+    {
+        var center = grid.stadiumCenter();
+        if (center == null || !grid.hasStadium()) return null;
+        MissileAttack missile = new MissileAttack(city, grid, null);
+        missile.aimed = true;
+        missile.targetRow = center.getRow();
+        missile.targetColumn = center.getColumn();
+        return missile;
     }
 
     // Identifica l'evento come attacco missilistico.
@@ -44,11 +57,12 @@ public class MissileAttack extends Event
     @Override
     public void start()
     {
-        Random random = new Random();
-
-        targetRow = random.nextInt(grid.getNumberOfRows());
-
-        targetColumn = random.nextInt(grid.getNumberOfColumns());
+        if (!aimed)
+        {
+            Random random = new Random();
+            targetRow = random.nextInt(grid.getNumberOfRows());
+            targetColumn = random.nextInt(grid.getNumberOfColumns());
+        }
 
         intercepted = missileDefense != null && missileDefense.absorbMissile();
 

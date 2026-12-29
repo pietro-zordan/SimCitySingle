@@ -121,6 +121,7 @@ public final class GameView implements GameObserver
     private int dismissedNuclearProtectionCount = -1;
 
     private final MissileDefenseView missileDefenseView;
+    private final Button stadiumMissile = new Button("Missile sullo stadio");
 
     private final Button demolitionButton = new Button("Demolish");
 
@@ -371,6 +372,7 @@ public final class GameView implements GameObserver
         dialog.setOnHidden(event ->
         {
             boolean advance = !closed && dialog.getResult() == skip;
+            if (advance) eventAnimationView.rememberMatch();
             day.resumeAfterTickChoice(advance);
             if (advance)
             {
@@ -522,6 +524,7 @@ public final class GameView implements GameObserver
     // Non si accodano click: il turno successivo aspetta anche un breve intervallo grafico.
     private void releaseTickControls()
     {
+        eventAnimationView.forgetMatch();
         gameRoot.setMouseTransparent(false);
         gameRoot.setDisable(controller.isGameOver() || controller.isFreemasonryInvitationPending());
         nextTurnButton.setDisable(true);
@@ -659,9 +662,16 @@ public final class GameView implements GameObserver
                 eventAnimationView.getHackerAttackPanel(), mailboxView.getView());
         notifications.setAlignment(Pos.BOTTOM_CENTER);
 
+        stadiumMissile.setMaxWidth(Double.MAX_VALUE);
+        stadiumMissile.setFocusTraversable(false);
+        stadiumMissile.setTooltip(new javafx.scene.control.Tooltip(
+                "Distrugge lo stadio ignorando lo scudo. Se necessario avvia un’amichevole."));
+        stadiumMissile.managedProperty().bind(stadiumMissile.visibleProperty());
+        stadiumMissile.setOnAction(e -> triggerStadiumMissile());
+        cancelDemolitionWhenUsed(stadiumMissile);
         VBox actions = new VBox(10, loanView.getActionButton(), loanView.getRequestBox(),
                 tsunamiInsuranceButton, tsunamiInsuranceBox, nuclearFireProtectionBox,
-                missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton);
+                missileDefenseView.getActionButton(), missileDefenseView.getView(), demolitionButton, stadiumMissile);
         actions.setAlignment(Pos.TOP_CENTER);
         actions.getStyleClass().add("city-actions");
         // Evita la cornice vuota quando non ci sono ancora azioni disponibili.
@@ -970,6 +980,19 @@ public final class GameView implements GameObserver
         }
         return CasinoEvents.available(calendar, life.match.hasOpenStadium(), day.cruise().active(),
                 life.vip.active(), duration);
+    }
+
+    private void triggerStadiumMissile()
+    {
+        if (!canInteract() || tickGate.isBusy() || sea.isVisible()) return;
+        var day = gridView.getDayNight();
+        if (controller.matchCalendar().matchTime() < 0 && !eventSlotFree(day, 0))
+        {
+            showToast("Attendi la fine dello spettacolo in corso.");
+            return;
+        }
+        if (!controller.triggerStadiumMissile()) showToast("Attendi la fine dell’evento in corso.");
+        else updateDisplayedState();
     }
 
     private void startFriendly()
@@ -1576,6 +1599,7 @@ public final class GameView implements GameObserver
         refreshTsunamiInsuranceButton();
         refreshNuclearFireProtection();
         missileDefenseView.refresh();
+        stadiumMissile.setVisible(controller.hasOpenStadium());
         mailboxView.refresh();
         refreshDemolitionButton();
 
@@ -1720,6 +1744,7 @@ public final class GameView implements GameObserver
         refreshTsunamiInsuranceButton();
         refreshNuclearFireProtection();
         missileDefenseView.refresh();
+        stadiumMissile.setVisible(controller.hasOpenStadium());
         mailboxView.refresh();
         refreshDemolitionButton();
 

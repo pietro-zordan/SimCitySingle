@@ -5,6 +5,8 @@ import GUI.StreetTraffic.Direction;
 import GUI.StreetTraffic.Lane;
 import GUI.StreetTraffic.Kind;
 import model.ConstructionType;
+import model.Product;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -13,6 +15,63 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StreetTrafficTest
 {
+    @Test
+    void freightLeavesTheMatchingShopTurnsAndEntersThePort()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 8, 8);
+        var port = new Cell(7, 5);
+        traffic.updateBuilding(port, ConstructionType.PORT);
+        for (int col = 1; col <= 5; col++) traffic.updateRoad(new Cell(4, col), true);
+        traffic.updateRoad(new Cell(5, 5), true);
+        traffic.updateRoad(new Cell(6, 5), true);
+        traffic.updateBuilding(new Cell(3, 1), ConstructionType.COMMERCIAL, Product.GROCERIES);
+        traffic.updateBuilding(new Cell(3, 4), ConstructionType.COMMERCIAL, Product.CLOTHING);
+        var request = Set.of(Product.GROCERIES);
+        traffic.dispatchFreight(port, request);
+        traffic.dispatchFreight(port, request);
+        var vehicles = traffic.advance(0, 0, 0, 0, 0);
+        assertEquals(1, vehicles.size());
+        var truck = vehicles.get(0);
+        assertEquals(Kind.FREIGHT, truck.kind);
+        assertEquals(Product.GROCERIES, truck.cargo);
+        assertEquals(new Cell(4, 1), truck.lane.cell);
+        assertEquals(port, truck.destination.building());
+        for (int frame = 0; frame < 500; frame++) traffic.advance(0.05, frame * 0.05, 0, 0, 0);
+        assertTrue(truck.arrived);
+        assertEquals(new Cell(6, 5), truck.lane.cell);
+        assertTrue(vehicles.isEmpty());
+    }
+
+    @Test
+    void freightNeedsPowerAConnectedRoadAndAnOpenEntrance()
+    {
+        var traffic = new StreetTraffic(new Random(2));
+        traffic.reset(31, 8, 8);
+        var port = new Cell(7, 5);
+        var shop = new Cell(7, 1);
+        traffic.updateBuilding(port, ConstructionType.PORT);
+        traffic.updateBuilding(shop, ConstructionType.COMMERCIAL);
+        for (int col = 1; col <= 5; col++) traffic.updateRoad(new Cell(6, col), true);
+        var request = Set.of(Product.FURNITURE);
+        var vehicles = traffic.advance(0, 0, 0, 0, 0);
+        traffic.dispatchFreight(port, request);
+        assertTrue(vehicles.isEmpty());
+        traffic.updateBuilding(shop, ConstructionType.COMMERCIAL, Product.FURNITURE);
+        traffic.updateRoad(new Cell(6, 3), false);
+        traffic.dispatchFreight(port, request);
+        assertTrue(vehicles.isEmpty());
+        traffic.updateRoad(new Cell(6, 3), true);
+        traffic.deliveries.add(new Cell(6, 1));
+        traffic.dispatchFreight(port, request);
+        assertTrue(vehicles.isEmpty());
+        traffic.deliveries.clear();
+        traffic.dispatchFreight(port, request);
+        assertEquals(1, vehicles.size());
+        traffic.updateBuilding(port, ConstructionType.PARK);
+        assertTrue(traffic.advance(0.1, 0, 0, 0, 0).isEmpty());
+    }
+
     @Test
     void blastHitsCarThenBikeEvenWhenTheFirstRingBreaksTheRoute()
     {
@@ -233,7 +292,7 @@ class StreetTrafficTest
             }
             if (patrol != null) assertFalse(patrol.pursuing);
         }
-        assertEquals(java.util.EnumSet.allOf(Kind.class), seen);
+        assertEquals(java.util.EnumSet.complementOf(java.util.EnumSet.of(Kind.FREIGHT)), seen);
         assertNotNull(getClass().getResource("/music-effects/police_siren.wav"));
     }
 

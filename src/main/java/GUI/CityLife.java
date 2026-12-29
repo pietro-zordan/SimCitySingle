@@ -77,7 +77,8 @@ final class CityLife extends Canvas
         boolean road = usable && state.displayType() == ConstructionType.ROAD;
         if (!road) tracks.erase(cell);
         traffic.updateRoad(cell, road);
-        traffic.updateBuilding(cell, usable && !road ? state.displayType() : null);
+        traffic.updateBuilding(cell, usable && !road ? state.displayType() : null,
+                usable && state.powered() ? state.product() : null);
         buildings.remove(cell);
         vip.update(cell, usable && state.displayType() == ConstructionType.CASINO && state.powered());
         match.updateCell(cell, x, y, usable ? state.stadium() : null);

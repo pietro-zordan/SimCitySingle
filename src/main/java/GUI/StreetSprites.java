@@ -1,5 +1,6 @@
 package GUI;
 
+import model.Product;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
@@ -66,17 +67,18 @@ final class StreetSprites
                 intensity *= Math.max(0, 1 - Math.abs(v.beyond) / v.kind.halfLength);
             lighting(g, intensity, lights, wet, fog, v.kind.halfLength - 7.5);
         }
-        body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing);
+        body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing, v.cargo);
         g.restore();
     }
 
     static void body(GraphicsContext g, StreetTraffic.Kind kind, int id, double time,
-                     boolean stopped, boolean pursuing)
+                     boolean stopped, boolean pursuing, Product cargo)
     {
         switch (kind)
         {
             case BIKE -> bicycle(g, time, stopped);
             case BUS -> bus(g);
+            case FREIGHT -> freight(g, cargo);
             case SPORT -> sport(g, SPORT[id % SPORT.length]);
             case POLICE -> patrol(g, time, pursuing);
             default -> car(g, PAINT[id % PAINT.length]);
@@ -165,6 +167,42 @@ final class StreetSprites
     }
 
     // Autobus urbano con fiancate vetrate, porte doppie e climatizzatore sul tetto.
+    // Cabina blu e cassone con il simbolo del negozio di origine.
+    private static void freight(GraphicsContext g, Product cargo)
+    {
+        g.setFill(INK);
+        g.fillRoundRect(-12, -5.5, 16, 11, 2, 2);
+        g.fillRoundRect(3, -5, 9, 10, 4, 4);
+        g.setFill(BLUE);
+        g.fillRoundRect(4.5, -4, 6.5, 8, 2, 2);
+        g.setFill(GLASS);
+        g.fillRoundRect(8, -3.8, 2.5, 7.6, 1.5, 1.5);
+        g.setFill(SHINE);
+        g.fillRect(8.5, -3, 1, 4.5);
+        g.setFill(IVORY);
+        g.fillRect(-11, -4.6, 14, 9.2);
+        g.setFill(switch (cargo)
+        {
+            case CLOTHING -> TAIL;
+            case GROCERIES -> TEAL;
+            case FURNITURE -> GOLD;
+        });
+        g.fillRect(-10.5, -4.5, 1.8, 9);
+        g.fillRect(0.7, -4.5, 1.8, 9);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            g.setFill(TAIL);
+            g.fillRect(-12, side * 3.5 - 1, 1.3, 2);
+            g.setFill(LAMP);
+            g.fillRect(10.5, side * 3 - 0.8, 1.3, 1.6);
+        }
+        g.save();
+        g.translate(-9, -5);
+        g.scale(0.33, 0.33);
+        ShopTiles.draw(g, cargo);
+        g.restore();
+    }
+
     private static void bus(GraphicsContext g)
     {
         g.setFill(INK);

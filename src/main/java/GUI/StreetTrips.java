@@ -3,6 +3,7 @@ package GUI;
 import GUI.StreetTraffic.Cell;
 import GUI.StreetTraffic.Direction;
 import model.ConstructionType;
+import model.Product;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -12,11 +13,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Predicate;
 
 // Ogni viaggio ha una meta. La ricerca si fa alla partenza, mai a ogni fotogramma.
 final class StreetTrips
 {
     private final Map<Cell, ConstructionType> buildings = new HashMap<>();
+    private final Map<Cell, Product> shops = new HashMap<>();
     private final Set<Cell> roads;
     private static final Direction[] DIRECTIONS = Direction.values();
 
@@ -25,7 +28,17 @@ final class StreetTrips
         this.roads = roads;
     }
 
-    void reset() { buildings.clear(); }
+    void reset()
+    {
+        buildings.clear();
+        shops.clear();
+    }
+
+    void updateShop(Cell cell, Product product)
+    {
+        if (product == null) shops.remove(cell);
+        else shops.put(cell, product);
+    }
 
     boolean updateBuilding(Cell cell, ConstructionType type)
     {
@@ -80,7 +93,40 @@ final class StreetTrips
         }
     }
 
+    record Shipment(Trip trip, Product product) { }
+
+    // Dal porto cerchiamo il negozio alimentato e raggiungibile più vicino per la merce richiesta.
+    Shipment freight(Cell port, Set<Product> requested, Predicate<Cell> free)
+    {
+        if (buildings.get(port) != ConstructionType.PORT || shops.isEmpty()) return null;
+        Shipment best = null;
+        for (Direction side : DIRECTIONS)
+        {
+            Cell gate = port.next(side);
+            if (!roads.contains(gate)) continue;
+            var incoming = search(gate, null);
+            if (incoming.size() < StreetTraffic.MIN_ROADS) continue;
+            for (Cell street : incoming.keySet())
+            {
+                if (street.equals(gate)) continue;
+                for (Direction door : DIRECTIONS)
+                {
+                    Product product = shops.get(street.next(door));
+                    if (product == null || !requested.contains(product) || !free.test(street)) continue;
+                    var route = path(gate, street, incoming);
+                    if (best != null && route.size() >= best.trip.steps.size()) continue;
+                    var steps = new ArrayList<Direction>();
+                    while (!route.isEmpty()) steps.add(route.removeLast().opposite());
+                    var trip = new Trip(new Entrance(street, door), new Entrance(gate, side.opposite()), steps);
+                    best = new Shipment(trip, product);
+                }
+            }
+        }
+        return best;
+    }
+
     boolean exists(Entrance entrance) { return buildings.containsKey(entrance.building()); }
+    boolean isPort(Entrance entrance) { return buildings.get(entrance.building()) == ConstructionType.PORT; }
 
     boolean hasBuildings() { return !buildings.isEmpty(); }
 

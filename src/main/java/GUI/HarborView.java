@@ -11,6 +11,9 @@ import javafx.scene.shape.StrokeLineCap;
 import model.EnergyManager.Position;
 import model.ExplosionInfo;
 import model.PortTrade.Order;
+import model.Product;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ArrayList;
@@ -63,6 +66,9 @@ final class HarborView extends Pane
     private int visit;
     private double nextArrival;
     private CargoView market;
+    private BiConsumer<StreetTraffic.Cell, Set<Product>> onShipment = (port, products) -> { };
+
+    void setOnShipment(BiConsumer<StreetTraffic.Cell, Set<Product>> handler) { onShipment = handler; }
     private Pier reserved;
     private boolean sternClear;
 
@@ -339,6 +345,7 @@ final class HarborView extends Pane
                 if (market != null && order == null) continue;
                 int type = order != null ? 0 : 1 + 2 * (visit++ % 3);
                 launch(pier, time, order, type);
+                if (order != null) onShipment.accept(new StreetTraffic.Cell(pier.row, pier.col), order.items().keySet());
                 previous = cursor;
                 nextArrival = time + (market == null ? VISIT : 5);
                 return;

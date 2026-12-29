@@ -4,6 +4,7 @@ import GUI.StreetTrips.Entrance;
 import GUI.StreetTrips.Trip;
 import javafx.geometry.Point2D;
 import model.ConstructionType;
+import model.Product;
 import util.DayCycle;
 
 import java.util.ArrayDeque;
@@ -18,7 +19,8 @@ import java.util.Set;
 final class StreetTraffic
 {
     static final int MAX_CARS = 9;
-    private static final int MIN_ROADS = 4;
+    private static final int FREIGHT_ID = MAX_CARS + 1;
+    static final int MIN_ROADS = 4;
     private static final int LOCAL_LIMIT = 12;
     private record District(List<Cell> streets, List<Trip> routes) { }
 
@@ -115,7 +117,7 @@ final class StreetTraffic
 
     enum Kind
     {
-        CAR(7.5, 0.94), SPORT(9, 1), BUS(12, 0.76), POLICE(8, 1), BIKE(6, 0.62);
+        CAR(7.5, 0.94), SPORT(9, 1), BUS(12, 0.76), POLICE(8, 1), BIKE(6, 0.62), FREIGHT(12, 1.08);
 
         final double halfLength;
         final double speed;
@@ -134,6 +136,7 @@ final class StreetTraffic
         final Kind kind;
         private ArrayDeque<Direction> remaining = new ArrayDeque<>();
         Entrance destination;
+        Product cargo;
         boolean starting;
         boolean lastBlock;
         boolean arrived;
@@ -167,7 +170,7 @@ final class StreetTraffic
     private final Set<Cell> roads = new HashSet<>();
     final Set<Cell> deliveries = new HashSet<>();
     private final StreetTrips trips = new StreetTrips(roads);
-    private final double[] rest = new double[MAX_CARS + 1];
+    private final double[] rest = new double[FREIGHT_ID + 1];
     private final List<Cell> connected = new ArrayList<>();
     private final List<Vehicle> vehicles = new ArrayList<>();
     private final List<Entrance> gates = new ArrayList<>();
@@ -269,7 +272,7 @@ final class StreetTraffic
         if (!wave.touches(x, y, angle, v.kind.halfLength, v.bike ? 2 : 4.5)) return false;
         Kind kind = v.kind;
         int id = v.id;
-        wave.carry(x, y, angle, v.opacity, g -> StreetSprites.body(g, kind, id, 0, true, false));
+        wave.carry(x, y, angle, v.opacity, g -> StreetSprites.body(g, kind, id, 0, true, false, v.cargo));
         return true;
     }
 
@@ -296,7 +299,13 @@ final class StreetTraffic
 
     void updateBuilding(Cell cell, ConstructionType type)
     {
+        updateBuilding(cell, type, null);
+    }
+
+    void updateBuilding(Cell cell, ConstructionType type, Product product)
+    {
         changed |= trips.updateBuilding(cell, type);
+        trips.updateShop(cell, type == ConstructionType.COMMERCIAL ? product : null);
     }
 
     // Conta le strade collegate fra loro, senza sommare spezzoni isolati in zone diverse.
@@ -386,6 +395,7 @@ final class StreetTraffic
         if (vehicle.destination != null)
         {
             if (!trips.exists(vehicle.destination)) return false;
+            if (vehicle.kind == Kind.FREIGHT && !trips.isPort(vehicle.destination)) return false;
             Cell next = lane.target;
             for (Direction turn : vehicle.remaining)
             {
@@ -434,31 +444,46 @@ final class StreetTraffic
             Trip trip = district.routes.get(random.nextInt(district.routes.size()));
             Entrance from = trip.from();
             if (!availableForTruck(from.street())) continue;
-            var path = new ArrayDeque<>(trip.steps());
-            Lane lane = lane(from.street(), from.side().opposite(), path.removeFirst());
             Kind kind = Kind.CAR;
             if (id == MAX_CARS) kind = Kind.BIKE;
             else if (random.nextInt(5) == 0) kind = Kind.SPORT;
-            Vehicle v = new Vehicle(id, lane, kind);
-            v.remaining = path;
-            v.opacity = 1;
-            v.beyond = -v.kind.halfLength - 2;
-            if (outside(from.building()))
-            {
-                path.addLast(trip.to().side());
-                v.beyond -= 12;
-            }
-            else
-            {
-                v.destination = trip.to();
-                v.starting = true;
-                v.speed = 0;
-            }
-            v.position = lane.a.add(lane.in.forward.multiply(v.beyond));
-            vehicles.add(v);
+            depart(id, kind, trip);
             return true;
         }
         return false;
+    }
+
+    // Un solo camion scenografico in viaggio. Il pagamento non dipende dal suo arrivo.
+    void dispatchFreight(Cell port, Set<Product> requested)
+    {
+        if (blastCenter != null || vehicles.stream().anyMatch(v -> v.kind == Kind.FREIGHT)) return;
+        var shipment = trips.freight(port, requested, this::availableForTruck);
+        if (shipment != null) depart(FREIGHT_ID, Kind.FREIGHT, shipment.trip()).cargo = shipment.product();
+    }
+
+    private Vehicle depart(int id, Kind kind, Trip trip)
+    {
+        Entrance from = trip.from();
+        var path = new ArrayDeque<>(trip.steps());
+        Lane lane = lane(from.street(), from.side().opposite(), path.removeFirst());
+        Vehicle v = new Vehicle(id, lane, kind);
+        v.remaining = path;
+        v.opacity = 1;
+        v.beyond = -v.kind.halfLength - 2;
+        if (outside(from.building()))
+        {
+            path.addLast(trip.to().side());
+            v.beyond -= 12;
+        }
+        else
+        {
+            v.destination = trip.to();
+            v.starting = true;
+            v.speed = 0;
+        }
+        v.position = lane.a.add(lane.in.forward.multiply(v.beyond));
+        vehicles.add(v);
+        return v;
     }
 
     // Mantiene le auto lontane fra loro alla partenza. Nessun veicolo sulle strade isolate.
@@ -717,7 +742,7 @@ final class StreetTraffic
         int cars = carCount(population, roadCount, seconds);
         boolean cycling = population > 0 && roadCount >= 6 && night < 0.65 && weather < 0.4;
         spawnDelay -= dt;
-        for (int id = 0; id <= MAX_CARS; id++)
+        for (int id = 0; id <= FREIGHT_ID; id++)
         {
             boolean wanted = id < cars || id == MAX_CARS && cycling;
             Vehicle current = null;

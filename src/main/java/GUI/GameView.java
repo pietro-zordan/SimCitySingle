@@ -69,6 +69,7 @@ public final class GameView implements GameObserver
     private NewsHelicopter news;
     private final CasinoEvents specialEvents = new CasinoEvents();
     private boolean monsterKeyHeld;
+    private boolean roadKeyHeld;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -817,6 +818,8 @@ public final class GameView implements GameObserver
             // Una pressione prolungata deve cambiare lo stato una volta sola.
             if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.K)
                 monsterKeyHeld = false;
+            if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.D)
+                roadKeyHeld = false;
             if (tickInProgress) event.consume();
         });
         gameScene.addEventFilter(MouseEvent.ANY, event ->
@@ -830,6 +833,14 @@ public final class GameView implements GameObserver
         mapViewport.installKeyboardShortcuts(gameScene);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::toggleSeaMonster);
+        gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.D, KeyCombination.SHORTCUT_DOWN,
+                KeyCombination.SHIFT_DOWN), () ->
+        {
+            if (roadKeyHeld || !canInteract() || sea.isVisible()
+                    || gameScene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) return;
+            roadKeyHeld = true;
+            if (!gridView.destroyRoadUnderPointer()) showToast("Porta il cursore su una strada della città.");
+        });
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.G, KeyCombination.SHORTCUT_DOWN,
                 KeyCombination.SHIFT_DOWN), this::startFriendly);
         gameScene.getAccelerators().put(new KeyCodeCombination(KeyCode.X, KeyCombination.SHORTCUT_DOWN,

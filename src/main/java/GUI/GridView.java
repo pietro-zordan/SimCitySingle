@@ -115,6 +115,7 @@ public final class GridView
     private final Tooltip cellTooltip = new Tooltip();
     private final PauseTransition tooltipDelay = new PauseTransition(Duration.millis(100));
     private CellPosition hoveredCell;
+    private Point2D pointerOnMap;
     private CellPosition pressedCell;
     private double tooltipX;
     private double tooltipY;
@@ -185,6 +186,7 @@ public final class GridView
         // clearInvasion();
         clearEarthquake();
         stop();
+        pointerOnMap = null;
         pressedCell = null;
         roadDragActive = false;
         roadPreviewVisible = false;
@@ -341,6 +343,7 @@ public final class GridView
 
         buildingsCanvas.setOnMousePressed(event ->
         {
+            pointerOnMap = null;
             hideTooltip();
             CellPosition cell = cellAt(event);
             pressedCell = cell;
@@ -364,6 +367,7 @@ public final class GridView
 
         buildingsCanvas.setOnMouseReleased(event ->
         {
+            if (event.isStillSincePress()) pointerOnMap = new Point2D(event.getSceneX(), event.getSceneY());
             if (roadDragActive && event.getButton() == MouseButton.PRIMARY)
             {
                 updateRoadDrag(event);
@@ -373,7 +377,11 @@ public final class GridView
         });
 
         buildingsCanvas.setOnMouseMoved(this::updateHoveredCell);
-        buildingsCanvas.setOnMouseExited(event -> hideTooltip());
+        buildingsCanvas.setOnMouseExited(event ->
+        {
+            pointerOnMap = null;
+            hideTooltip();
+        });
         tooltipDelay.setOnFinished(event ->
         {
             if (hoveredCell != null && !earthquakeActive && !cellTooltip.getText().isEmpty()
@@ -406,6 +414,7 @@ public final class GridView
     private void updateHoveredCell(MouseEvent event)
     {
         CellPosition cell = cellAt(event.getSceneX(), event.getSceneY(), true);
+        pointerOnMap = new Point2D(event.getSceneX(), event.getSceneY());
         tooltipX = event.getScreenX();
         tooltipY = event.getScreenY();
         if (Objects.equals(cell, hoveredCell))
@@ -1639,6 +1648,19 @@ public final class GridView
     public void clearExplosion()
     {
         dayNight.getCityLife().traffic.endBlast();
+    }
+
+    // Ricalcola la cella al momento del comando perché la visuale può essere cambiata.
+    boolean destroyRoadUnderPointer()
+    {
+        if (pointerOnMap == null || roadDragActive || earthquakeActive) return false;
+        var cell = cellAt(pointerOnMap.getX(), pointerOnMap.getY());
+        if (cell == null || !controller.destroyRoad(cell.row(), cell.column())) return false;
+        hideTooltip();
+        demolitionSound.run();
+        showDetail(CityDetails.Kind.DUST, cell.row(), cell.column());
+        infoLabel.setText("Road demolished at row " + cell.row() + ", column " + cell.column());
+        return true;
     }
 
     // Attiva la demolizione e annulla un eventuale trascinamento stradale.

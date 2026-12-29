@@ -117,6 +117,32 @@ class ControllerTest {
         assertEquals(1, observer.getRefreshCount());
     }
 
+    @Test
+    void developerShortcutRemovesOnlyTheTargetRoadAndRefreshesItsNeighbours()
+    {
+        Grid grid = new Grid();
+        grid.placeConstruction(new Road(), 2, 2);
+        grid.placeConstruction(new Road(), 2, 3);
+        Park park = new Park();
+        grid.placeConstruction(park, 1, 2);
+        Controller game = new Controller(grid, new StandardPolicy(), 1000, 0, 0);
+        TestObserver observer = new TestObserver();
+        game.addObserver(observer);
+        assertThrows(IllegalStateException.class, () -> game.removeConstruction(2, 2));
+        assertFalse(game.destroyRoad(-1, 2));
+        assertFalse(game.destroyRoad(1, 2));
+        assertFalse(game.destroyRoad(0, 0));
+        assertTrue(park.isRoadConnected());
+        assertTrue(game.destroyRoad(2, 2));
+        assertFalse(game.destroyRoad(2, 2));
+        assertFalse(park.isRoadConnected());
+        assertSame(park, grid.getCell(1, 2).getConstruction());
+        assertEquals(ConstructionType.ROAD, game.getCellState(2, 3).type());
+        assertEquals(1000, game.getBudget());
+        assertEquals(1, observer.getRefreshCount());
+        assertTrue(game.createProgress().restoreGrid().getCell(2, 2).isEmpty());
+    }
+
     // Verifica la rimozione di una costruzione attraverso il controller.
     @Test
     void removeConstruction() {

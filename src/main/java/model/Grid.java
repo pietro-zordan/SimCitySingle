@@ -245,6 +245,15 @@ public class Grid
         expandIfNeeded();
     }
 
+    // La scorciatoia di sviluppo ignora la protezione delle sole strade.
+    public boolean destroyRoad(int row, int column)
+    {
+        if (!isInside(row, column) || !(cells[row][column].getConstruction() instanceof Road)) return false;
+        removeConstructionInternal(row, column, true, null);
+        updateRoadConnections();
+        return true;
+    }
+
     // Rimuove la costruzione e applica l'eventuale effetto di distruzione preparato dalla costruzione stessa.
     public void removeConstruction(int row, int column)
     {

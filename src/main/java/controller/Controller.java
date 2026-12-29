@@ -201,6 +201,15 @@ public final class Controller
         notifyObservers();
     }
 
+    // Comando di sviluppo. Non usa le demolizioni delle imprese né modifica il budget.
+    public boolean destroyRoad(int row, int column)
+    {
+        if (!grid.destroyRoad(row, column)) return false;
+        city.refreshStatistics();
+        notifyObservers();
+        return true;
+    }
+
     // Verifica e registra una demolizione del giocatore, aggiornando statistiche e osservatori.
     public void removeConstructionByPlayer(int row, int column)
     {

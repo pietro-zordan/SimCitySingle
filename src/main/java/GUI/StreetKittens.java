@@ -15,6 +15,8 @@ import java.util.concurrent.ThreadLocalRandom;
 final class StreetKittens
 {
     static final double DURATION = 11.6;
+    // In una corsia da 15 px il corpo occupa circa 10 px, esclusa la coda.
+    private static final double SCALE = 0.4;
     private static final Color INK = Color.web("#172034");
     private static final Color CREAM = Color.web("#fff7df");
     private static final Color ROSE = Color.web("#ff7896");
@@ -92,13 +94,14 @@ final class StreetKittens
         double aside = ease((t-5.9)/1.15);
         g.save();
         g.translate(center.column()*31+15, center.row()*31+15);
+        g.scale(SCALE, SCALE);
         g.setLineCap(StrokeLineCap.ROUND);
         g.setLineJoin(StrokeLineJoin.ROUND);
         g.setGlobalAlpha(fade);
         for (int sign = -1; sign <= 1; sign += 2)
         {
             double tap = ease((sign*pass-0.65)/0.35) * (1-aside);
-            double distance = 24 + 6*run - 3*tap - (vertical ? 12 : 10.5)*cuddle;
+            double distance = 34 + 25*run - 5*tap - (vertical ? 22 : 20.5)*cuddle;
             double hop = 3.4*Math.abs(Math.sin(play*Math.PI + sign*0.43))*(1-aside)
                     + run*2*Math.abs(Math.sin(t*8));
             g.save();
@@ -111,11 +114,12 @@ final class StreetKittens
             kitten(g, sign < 0, t + sign*0.47, tap, cuddle, sign, vertical);
             g.restore();
         }
-        double along = pass*7.7 - 24*aside;
+        double along = pass*14 - 26*aside;
         double across = 8 - 7*bounce + 1.8*aside;
         g.save();
-        if (vertical) g.translate(across + 8*aside, pass*6*(1-aside));
+        if (vertical) g.translate(-pass*(across+4) + 6*aside, (pass*20+2)*(1-aside));
         else g.translate(along, across);
+        g.scale(1.23,1.23);
         yarn(g, along*0.27);
         g.restore();
         for (int i = 0; i < 3; i++)
@@ -124,7 +128,7 @@ final class StreetKittens
             if (age <= 0 || age >= 1) continue;
             g.save();
             g.translate(7*Math.sin(4*age+i*3), (vertical ? -28 : -11) - 16*age);
-            double s = Math.sin(Math.PI*age);
+            double s = 1.15*Math.sin(Math.PI*age);
             g.scale(s,s);
             path(g, YARN, 1.35, "M0 5 C-15 -4 -4 -9 0 -4 C4 -9 15 -4 0 5 Z");
             g.setFill(CREAM);
@@ -162,7 +166,7 @@ final class StreetKittens
         g.save();
         g.translate(3 + 0.8*cuddle, -4 + 0.65*Math.sin(3*t) + tap - (vertical ? sign*2.7*cuddle : 0));
         g.rotate(4*wag + tap*8 + cuddle*(vertical ? sign*12 : -9));
-        path(g, fur, 1.75, "M-10 -2 L-10 -11 L-3 -7 Q0 -8 3 -7 L10 -11 L10 -2 Q14 8 0 9 Q-14 8 -10 -2 Z");
+        path(g, fur, 2.2, "M-10 -2 L-10 -13 L-3 -7 Q0 -8 3 -7 L10 -13 L10 -2 Q14 8 0 9 Q-14 8 -10 -2 Z");
         path(g, ROSE, 0, "M-8.6 -8.5 L-4 -6 L-8 -3 Z M8.6 -8.5 L4 -6 L8 -3 Z");
         if (tabby)
             path(g, STRIPE, 0, "M-5 -6 L-3.1 -2 L-2 -6 Z M-1.4 -6.8 L0 -1 L1.6 -6.8 Z M3 -6 L4 -2 L6 -6 Z");
@@ -182,12 +186,12 @@ final class StreetKittens
             }
             else
             {
-                g.setFill(INK); g.fillOval(x-2.25,-3,4.7,5.7);
+                g.setFill(INK); g.fillOval(x-2.6,-3.6,5.7,6.3);
                 g.setFill(tabby ? MINT : Color.GOLD); g.fillOval(x-1.2,0.2,2.7,1.9);
-                g.setFill(Color.WHITE); g.fillOval(x-1.2,-2.3,1.9,1.9);
+                g.setFill(Color.WHITE); g.fillOval(x-1.6,-3.3,2.7,2.7);
             }
             g.setFill(ROSE); g.fillOval(x-1.5,2.6,3.5,1.6);
-            g.setStroke(CREAM); g.setLineWidth(0.95);
+            g.setStroke(CREAM); g.setLineWidth(1.6);
             g.strokeLine(side*7,3,side*13,1.7);
             g.strokeLine(side*7,4,side*12,5.6);
         }
@@ -198,6 +202,7 @@ final class StreetKittens
         g.restore();
         g.setFill(CREAM); g.setStroke(INK); g.setLineWidth(1.25);
         double x = 4+tap*6, y = 7-tap*2;
+        if (vertical && sign > 0) y -= 10*tap;
         g.fillOval(x,y,6,5); g.strokeOval(x,y,6,5);
     }
 

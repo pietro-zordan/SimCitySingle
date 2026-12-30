@@ -65,7 +65,87 @@ class TrafficAnimationTest
         assertTrue(cars.containsAll(queued));
         for (int i = 2; i < 1000; i++) traffic.advance(0.05, 95 + i * 0.05, 350, 0, 0);
         assertTrue(queued.stream().allMatch(v -> v.arrived));
-        assertTrue(cars.stream().noneMatch(v -> v.destination != null));
+        // Anche le auto ordinarie ora hanno una destinazione. Restano solo loro e la bici.
+        assertTrue(cars.stream().noneMatch(queued::contains));
+        assertTrue(cars.stream().allMatch(v -> v.id <= StreetTraffic.MAX_CARS));
+    }
+
+    private void avenue(StreetTraffic traffic, int row, int load, Road.Kind kind)
+    {
+        for (int col = 0; col < 20; col++)
+        {
+            var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                    ConstructionType.ROAD, null, null, kind, load);
+            traffic.updateRoad(new Cell(row, col), true, state);
+        }
+    }
+
+    @Test
+    void blockedCarsStayPutWhileOtherStreetsKeepFlowing()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        avenue(traffic, 2, 151, Road.Kind.CLASSIC);
+        avenue(traffic, 5, 150, Road.Kind.CLASSIC);
+        avenue(traffic, 8, 151, Road.Kind.FOUR_LANES);
+        var cars = traffic.advance(0.05, 40, 350, 1, 0);
+        var stopped = new java.util.HashMap<Vehicle, javafx.geometry.Point2D>();
+        for (Vehicle car : cars)
+            if (car.lane.cell.row() == 2) stopped.put(car, car.position);
+        assertTrue(stopped.size() > 5);
+        int slow = 0, fast = 0;
+        double slowDistance = 0, fastDistance = 0;
+        for (int i = 1; i <= 800; i++)
+        {
+            var previous = new java.util.HashMap<Vehicle, javafx.geometry.Point2D>();
+            for (Vehicle car : cars) previous.put(car, car.position);
+            traffic.advance(0.05, 40 + i * 0.05, 350, 1, 0);
+            for (Vehicle car : cars)
+            {
+                if (car.lane.cell.row() == 2)
+                {
+                    assertEquals(stopped.get(car), car.position);
+                    assertTrue(car.brakes > 0);
+                    continue;
+                }
+                if (!previous.containsKey(car) || car.beyond != 0) continue;
+                double step = previous.get(car).distance(car.position);
+                assertTrue(step < 2);
+                if (car.lane.cell.row() == 5)
+                {
+                    slow++;
+                    slowDistance += step;
+                }
+                else
+                {
+                    fast++;
+                    fastDistance += step;
+                }
+            }
+        }
+        assertTrue(cars.containsAll(stopped.keySet()));
+        assertTrue(fast > 0 && slow > fast);
+        assertTrue(slowDistance > 0 && slowDistance / slow < fastDistance / fast);
+        avenue(traffic, 2, 25, Road.Kind.CLASSIC);
+        for (int i = 1; i <= 20; i++) traffic.advance(0.05, 80 + i * 0.05, 350, 1, 0);
+        assertTrue(cars.containsAll(stopped.keySet()));
+        assertTrue(stopped.entrySet().stream().anyMatch(e -> e.getValue().distance(e.getKey().position) > 2));
+    }
+
+    @Test
+    void aFullNetworkStillLeavesRoomForMovingTrafficAndHasNoCarsWithoutResidents()
+    {
+        var traffic = new StreetTraffic(new Random(8));
+        traffic.reset(31, 20, 20);
+        for (int row = 1; row < 17; row += 2) avenue(traffic, row, 220, Road.Kind.CLASSIC);
+        avenue(traffic, 19, 95, Road.Kind.CLASSIC);
+        assertTrue(traffic.advance(0.05, 45, 0, 1, 0).isEmpty());
+        var cars = traffic.advance(0.05, 45.05, 1600, 1, 0);
+        assertTrue(cars.size() < 1600 / 10);
+        assertTrue(cars.stream().anyMatch(v -> v.lane.cell.row() == 19));
+        assertTrue(cars.stream().anyMatch(v -> v.lane.cell.row() != 19));
+        for (int i = 1; i <= 30; i++) traffic.advance(0.05, 45.05 + i * 0.05, 0, 1, 0);
+        assertTrue(cars.isEmpty());
     }
 
     private Controller response()

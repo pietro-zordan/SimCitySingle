@@ -17,10 +17,10 @@ final class StreetSprites
     private static final Color SHINE = Color.web("#b6edff");
     private static final Color LAMP = Color.web("#fff3b7");
     private static final Color TAIL = Color.web("#ff4635");
-    private static final Color BRAKE_GLOW = Color.web("#ff230e", 0.42);
-    private static final Color[] PAINT = {Color.web("#ff6048"), Color.web("#ffca3b"), Color.web("#27dbd4"),
-            Color.web("#f5f8ff"), Color.web("#69adff"), Color.web("#b185f9"),
-            Color.web("#99de47"), Color.web("#ff9340"), Color.web("#ff7cb2")};
+    private static final Color BRAKE_GLOW = Color.web("#ff230e", 0.19);
+    private static final Color[] PAINT = {Color.web("#ff6048"), Color.web("#ffca3b"), Color.web("#3bb9b3"),
+            Color.web("#f5f8ff"), Color.web("#69adff"), Color.web("#9aaabb"),
+            Color.web("#76af7a"), Color.web("#ff9340"), Color.web("#ded6be")};
     private static final LinearGradient BEAM = new LinearGradient(6, 0, 21, 0, false, CycleMethod.NO_CYCLE,
             new Stop(0, Color.web("#ffeda0", 0.75)), new Stop(1, Color.TRANSPARENT));
 
@@ -47,7 +47,7 @@ final class StreetSprites
         Point2D point = v.position;
         Point2D direction = v.lane.tangent(v.progress);
         g.save();
-        if (v.destination != null && (v.starting || v.lastBlock))
+        if (v.starting || v.lastBlock && v.destination != null)
         {
             // Limita il disegno al lato stradale dell'ingresso, compresi fari e riflessi.
             Point2D edge = v.starting ? v.lane.a : v.lane.d;
@@ -67,13 +67,16 @@ final class StreetSprites
             g.translate(0, (v.bike ? 5 : 6) * shift);
             g.rotate(v.steering * 4 * shift * (1 - shift));
         }
+        // Il disegno resta più stretto della corsia, inclusi fari e luci di arresto.
+        double scale = v.bike ? 0.85 : 0.70;
+        g.scale(scale, scale);
         g.setGlobalAlpha(v.opacity);
         if (!v.bike)
         {
             double intensity = v.opacity;
-            if (v.destination != null)
+            if (v.starting || v.destination != null)
                 intensity *= Math.max(0, 1 - Math.abs(v.beyond) / v.kind.halfLength);
-            lighting(g, intensity, lights, wet, fog, v.kind.halfLength - 7.5);
+            lighting(g, intensity, lights * 0.66, wet, fog, v.kind.halfLength - 7.5);
         }
         body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing, v.cargo);
         if (!v.bike && v.brakes > 0)
@@ -84,11 +87,10 @@ final class StreetSprites
             {
                 double y = side * 2.3;
                 g.setFill(BRAKE_GLOW);
-                g.fillOval(rear - 4, y - 3.2, 8, 6.4);
+                g.fillOval(rear - 2.5, y - 2, 5, 4);
                 g.setFill(TAIL);
                 g.fillRoundRect(rear - 0.6, y - 1.2, 2.8, 2.4, 1, 1);
-                g.setFill(IVORY);
-                g.fillRect(rear, y - 0.55, 1.4, 1.1);
+
             }
         }
         g.restore();

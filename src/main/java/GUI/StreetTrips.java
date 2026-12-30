@@ -25,16 +25,23 @@ final class StreetTrips
     private static final Direction[] DIRECTIONS = Direction.values();
 
     private final BiPredicate<Cell, Cell> connected;
+    private final Predicate<Cell> closed;
 
     StreetTrips(Set<Cell> roads)
     {
-        this(roads, (a, b) -> true);
+        this(roads, (a, b) -> true, cell -> false);
     }
 
     StreetTrips(Set<Cell> roads, BiPredicate<Cell, Cell> connected)
     {
+        this(roads, connected, cell -> false);
+    }
+
+    StreetTrips(Set<Cell> roads, BiPredicate<Cell, Cell> connected, Predicate<Cell> closed)
+    {
         this.roads = roads;
         this.connected = connected;
+        this.closed = closed;
     }
 
     void reset()
@@ -62,43 +69,14 @@ final class StreetTrips
 
     record Trip(Entrance from, Entrance to, List<Direction> steps) { }
 
-    // Cerca due accessi su rami diversi della coda. La ricerca avviene solo alla partenza.
-    Trip through(Cell start, List<Entrance> gates, Predicate<Cell> free, Random random)
+    // Preferisce gli accessi in asse e le svolte a destra, senza tagliare la corsia opposta.
+    Entrance entrance(Cell street, Direction side)
     {
-        var incoming = search(start, null);
-        if (incoming.size() < StreetTraffic.MIN_ROADS) return null;
-        var entrances = new ArrayList<Entrance>();
-        for (Cell street : incoming.keySet())
+        for (int offset : new int[]{0, 1, 3})
         {
-            for (Direction side : DIRECTIONS)
-            {
-                ConstructionType type = buildings.get(street.next(side));
-                if (type != null && type != ConstructionType.GRASS && type != ConstructionType.CRIMINAL_ACTIVITY
-                        && type != ConstructionType.TERRORISTIC_GROUP)
-                    entrances.add(new Entrance(street, side));
-            }
-            if (entrances.size() >= 16) break;
-        }
-        // Senza edifici usiamo solo attraversamenti completi fra due bordi.
-        if (entrances.size() < 2)
-        {
-            entrances.clear();
-            for (Entrance gate : gates)
-                if (incoming.containsKey(gate.street)) entrances.add(gate);
-        }
-        java.util.Collections.shuffle(entrances, random);
-        for (Entrance from : entrances)
-        {
-            if (!free.test(from.street)) continue;
-            var before = path(start, from.street, incoming);
-            for (Entrance to : entrances)
-            {
-                if (from.street.equals(to.street) || from.building().equals(to.building())) continue;
-                var after = path(start, to.street, incoming);
-                if (before.peekFirst() == after.peekFirst() || before.size() + after.size() < 2) continue;
-                while (!before.isEmpty()) after.addFirst(before.removeFirst().opposite());
-                return new Trip(from, to, List.copyOf(after));
-            }
+            var entrance = new Entrance(street, DIRECTIONS[(side.ordinal() + offset) % 4]);
+            ConstructionType type = buildings.get(entrance.building());
+            if (type != null && model.Traffic.DEMAND.containsKey(type)) return entrance;
         }
         return null;
     }
@@ -206,6 +184,9 @@ final class StreetTrips
                 Direction out = DIRECTIONS[(first + i) % DIRECTIONS.length];
                 Cell next = cell.next(out);
                 if (!roads.contains(next) || !connected.test(cell, next)) continue;
+                // Le nuove partenze ordinarie possono aggirare un blocco. Le consegne
+                // e i tragitti locali mantengono la loro destinazione originale.
+                if (ends != null && closed.test(next)) continue;
                 connections++;
                 if (incoming.containsKey(next)) continue;
                 incoming.put(next, out);

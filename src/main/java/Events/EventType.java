@@ -7,6 +7,7 @@ public enum EventType
     HACKER_ATTACK("Hacker attack"),
     ENERGY_CRISIS("Energy crisis"),
     FIRE("Fire"),
+    STRIKE("Strike"),
     TSUNAMI("Tsunami"),
     ECONOMIC_BOOM("Economic boom"),
     MISSILE_ATTACK("Missile Attack"),

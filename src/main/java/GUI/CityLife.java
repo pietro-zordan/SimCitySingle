@@ -74,7 +74,7 @@ final class CityLife extends Canvas
     void updateCell(double x, double y, int row, int column, Controller.CellState state)
     {
         StreetTraffic.Cell cell = new StreetTraffic.Cell(row, column);
-        boolean usable = state != null && !state.empty() && !state.onFire();
+        boolean usable = state != null && !state.empty() && !state.onFire() && state.strikeTicks() == 0;
         details.updatePark(cell, x, y, usable && state.displayType() == ConstructionType.PARK);
         boolean road = usable && state.displayType() == ConstructionType.ROAD;
         if (!road) tracks.erase(cell);

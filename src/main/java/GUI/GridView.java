@@ -543,7 +543,9 @@ public final class GridView
             {
                 long stock = controller.stockOf(state.product());
                 String status = ShopTiles.PRODUCTION;
-                if (!state.powered()) status = "Produzione sospesa · manca corrente";
+                if (state.strikeTicks() > 0) status = "Strike · " + state.strikeTicks()
+                        + (state.strikeTicks() == 1 ? " tick left" : " ticks left");
+                else if (!state.powered()) status = "Produzione sospesa · manca corrente";
                 else if (stock >= PortTrade.CAPACITY_PER_PRODUCT) status = "Magazzino pieno";
                 message = ShopTiles.name(state.product()) + "  ·  " + status
                         + "\nIn magazzino  " + stock + "  ·  limite " + PortTrade.CAPACITY_PER_PRODUCT;
@@ -1200,6 +1202,7 @@ public final class GridView
         {
             // Il simbolo di stato lascia visibili sia il prodotto sia l'occhio della loggia.
             boolean cornerBadge = state.product() != null || state.type() == ConstructionType.MASONIC_LODGE;
+            if (state.strikeTicks() > 0) ShopTiles.drawStrike(gc, state.strikeTicks());
             if (cornerBadge && (!state.powered() || state.boosted()))
             {
                 gc.setFill(Color.web("#14334e"));

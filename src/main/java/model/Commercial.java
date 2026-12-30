@@ -16,6 +16,7 @@ public class Commercial extends EconomicBuilding
 
     public static final int TICKS_PER_UNIT = 2;
     private int productionTicks;
+    private boolean onStrike;
     private final Product product;
 
     // Il sorteggio avviene una volta sola per negozio.
@@ -32,10 +33,25 @@ public class Commercial extends EconomicBuilding
 
     public Product getProduct() { return product; }
 
-    // Conta solo i tick effettivamente alimentati. Un blackout sospende il lavoro in corso.
+    public boolean isOnStrike() { return onStrike; }
+
+    // Gli addetti restano assunti e la rete continua ad alimentare il negozio.
+    public void setOnStrike(boolean active)
+    {
+        onStrike = active;
+        refreshProduction();
+    }
+
+    @Override
+    protected boolean canProduce()
+    {
+        return !onStrike && isPowered();
+    }
+
+    // Lo sciopero e il blackout conservano il lavoro già svolto.
     boolean produceUnit()
     {
-        if (!isPowered()) return false;
+        if (!canProduce()) return false;
         productionTicks++;
         if (productionTicks < TICKS_PER_UNIT) return false;
         productionTicks = 0;
@@ -53,7 +69,7 @@ public class Commercial extends EconomicBuilding
     @Override
     public int getPollutionImpact()
     {
-        if (isPowered())
+        if (canProduce())
         {
             return POLLUTION_GENERATED;
         }

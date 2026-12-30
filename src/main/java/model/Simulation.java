@@ -157,6 +157,13 @@ public class Simulation{
                     port.restoreArrivalTicks(state.arrivals());
     }
 
+    public int strikeTicksRemaining()
+    {
+        if (activeEvent instanceof Strike strike)
+            return Math.max(0, strike.getTickDuration() - eventTicksPassed);
+        return 0;
+    }
+
     public EventState saveEventState()
     {
         return EventState.capture(activeEvent, eventTicksPassed, grid);
@@ -167,6 +174,7 @@ public class Simulation{
         if (state == null) return;
         activeEvent = state.restore(city, grid, missileDefense);
         eventTicksPassed = Math.max(0, state.elapsed());
+        finishStrikeIfEmpty();
         city.refreshStatistics();
     }
 
@@ -547,7 +555,10 @@ public class Simulation{
                 startEventForTick(createRandomEvent(), currentTick + 1);
             }
             */
-            startEventForTick(createRandomEvent(), currentTick + 1);
+            // Il rischio di sciopero dipende direttamente dalla felicità, senza un secondo sorteggio.
+            if (city.getGlobalHappiness() < 0)
+                startEventForTick(new Strike(city, grid), currentTick + 1);
+            if (!isEventActive()) startEventForTick(createRandomEvent(), currentTick + 1);
         }
 
         PerformanceMonitor.end("Tick: eventi", phaseStarted);
@@ -907,8 +918,20 @@ public class Simulation{
         return true;
     }
 
-    public void forgetFireAt(int row, int column)
+    private void finishStrikeIfEmpty()
     {
+        if (!(activeEvent instanceof Strike strike)) return;
+        if (!strike.isFinished(eventTicksPassed))
+            for (Construction building : grid.getConstructions())
+                if (building instanceof Commercial shop && shop.isOnStrike()) return;
+        strike.end();
+        activeEvent = null;
+        eventTicksPassed = 0;
+    }
+
+    public void onConstructionRemoved(int row, int column)
+    {
+        finishStrikeIfEmpty();
         if (activeEvent instanceof Fire fire)
         {
             fire.forget(grid.getCell(row, column));

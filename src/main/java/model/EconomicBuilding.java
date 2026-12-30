@@ -19,6 +19,12 @@ public abstract class EconomicBuilding extends Construction
         economyGrowthRate = INITIAL_ECONOMY_GROWTH_RATE;
         economicBoost=0;
     }
+
+    protected boolean canProduce()
+    {
+        return isPowered();
+    }
+
     // Restituisce il tasso attuale di crescita economica.
     @Override
     public double getEconomyGrowthRate()
@@ -34,7 +40,7 @@ public abstract class EconomicBuilding extends Construction
     @Override
     public void updateOfOneTick()
     {
-        if (isPowered())
+        if (canProduce())
         {
             refreshProduction();
 
@@ -49,7 +55,7 @@ public abstract class EconomicBuilding extends Construction
         }
         else
         {
-            // Azzera la produzione quando l'edificio non è alimentato.
+            // Azzera la produzione durante un blackout o uno sciopero.
             moneyProduction = 0;
         }
     }
@@ -57,7 +63,7 @@ public abstract class EconomicBuilding extends Construction
     // Aggiorna le entrate senza far avanzare il tasso di crescita di un turno.
     public void refreshProduction()
     {
-        if (isPowered())
+        if (canProduce())
         {
             moneyProduction = Math.min((int) (getBaseMoneyProduction() * getEffectiveEconomyGrowthRate()),
                     getMaxMoneyProduction());

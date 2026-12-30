@@ -32,6 +32,7 @@ final class SeaView extends Pane
     private int eaten;
     private int missedRevenue;
     private final Label losses = new Label();
+    private final Label banner = new Label("Event in progress  ·  SEA MONSTER");
     private long startTime;
     private long lastFrame;
     private double seconds;
@@ -82,7 +83,12 @@ final class SeaView extends Pane
         losses.setVisible(false);
         losses.setStyle("-fx-background-color: #083453; -fx-background-radius: 12; -fx-text-fill: white; -fx-padding: 9 14; -fx-font-size: 13px;");
         warning = new SeaWarning(left, right);
-        getChildren().addAll(warning, losses);
+        // Il pannello degli eventi scompare insieme ai comandi durante la scena del mostro.
+        banner.setManaged(false);
+        banner.setMouseTransparent(true);
+        banner.setStyle("-fx-background-color: #083453; -fx-background-radius: 12; -fx-text-fill: white;"
+                + "-fx-padding: 8 15; -fx-font-size: 14px; -fx-font-weight: bold;");
+        getChildren().addAll(warning, losses, banner);
     }
 
     // Le scene bloccanti riportano alla città, ma non attivano mai il mare.
@@ -155,6 +161,8 @@ final class SeaView extends Pane
     @Override
     protected void layoutChildren()
     {
+        banner.autosize();
+        banner.relocate((getWidth() - banner.getWidth()) / 2, 12);
         draw(seconds);
     }
 

@@ -37,13 +37,13 @@ public final class Controller
 
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                             boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
-                            Road.Kind roadKind, int traffic, Road.Section roadSection)
+                            Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks)
     {
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                          boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
                          Road.Kind roadKind, int traffic)
         {
-            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic, null);
+            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic, null, 0);
         }
 
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
@@ -255,7 +255,7 @@ public final class Controller
     public void removeConstruction(int row, int column)
     {
         grid.removeConstruction(row, column);
-        simulation.forgetFireAt(row, column);
+        simulation.onConstructionRemoved(row, column);
         city.refreshStatistics();
         simulation.tryToPlaceMasonicLodge();
         notifyObservers();
@@ -287,7 +287,7 @@ public final class Controller
         }
 
         grid.removeConstruction(row, column);
-        simulation.forgetFireAt(row, column);
+        simulation.onConstructionRemoved(row, column);
 
         achievementChecker.onConstructionRemovedByPlayer(state.type());
 
@@ -429,7 +429,8 @@ public final class Controller
         Road.Kind roadKind = construction instanceof Road road ? road.kind() : null;
         int traffic = roadKind == null ? 0 : grid.trafficAt(row, column);
         return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section,
-                roadKind, traffic, construction instanceof Road road ? road.section(row, column) : null);
+                roadKind, traffic, construction instanceof Road road ? road.section(row, column) : null,
+                construction instanceof Commercial shop && shop.isOnStrike() ? simulation.strikeTicksRemaining() : 0);
     }
 
     public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }

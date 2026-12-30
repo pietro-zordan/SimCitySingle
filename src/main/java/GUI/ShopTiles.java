@@ -41,6 +41,28 @@ final class ShopTiles
         g.restore();
     }
 
+    // Lascia riconoscibile la merce nella metà superiore. Il numero indica i turni di chiusura.
+    static void drawStrike(GraphicsContext g, int ticks)
+    {
+        g.save();
+        g.setFill(Color.rgb(20, 38, 61, 0.36));
+        g.fillRect(1, 1, 28, 28);
+        g.setFill(INK);
+        g.fillRoundRect(2, 14, 26, 15, 8, 8);
+        g.setFill(GOLD);
+        g.fillOval(4, 16, 11, 11);
+        g.setStroke(INK);
+        g.setLineWidth(1.5);
+        g.strokeLine(9.5, 18, 9.5, 21.5);
+        g.strokeLine(9.5, 21.5, 12, 23);
+        g.setFill(WHITE);
+        g.setFont(javafx.scene.text.Font.font("System", javafx.scene.text.FontWeight.BOLD, 13));
+        g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+        g.setTextBaseline(javafx.geometry.VPos.CENTER);
+        g.fillText(Integer.toString(ticks), 21, 21);
+        g.restore();
+    }
+
     private static void shirt(GraphicsContext g)
     {
         g.beginPath();

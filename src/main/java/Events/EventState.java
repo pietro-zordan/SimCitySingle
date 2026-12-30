@@ -70,6 +70,13 @@ public record EventState(EventType type, int elapsed, String direction, int row,
                 }
             }
         }
+        else if (event instanceof Strike)
+        {
+            for (int r = 0; r < grid.getNumberOfRows(); r++)
+                for (int c = 0; c < grid.getNumberOfColumns(); c++)
+                    if (grid.getCell(r, c).getConstruction() instanceof Commercial shop && shop.isOnStrike())
+                        involved.add(new Position(r, c));
+        }
         else if (event instanceof EconomicBoom boom)
         {
             boost = boom.getMoneyProductionMultiplier();
@@ -135,6 +142,10 @@ public record EventState(EventType type, int elapsed, String direction, int row,
                     hacker.restoreTarget(plant);
                 }
                 return hacker;
+            case STRIKE:
+                Strike strike = new Strike(city, grid);
+                strike.restoreShops(cells(grid, involved));
+                return strike;
             case ECONOMIC_BOOM:
                 EconomicBoom boom = new EconomicBoom(city, grid);
                 List<Construction> buildings = new ArrayList<>();

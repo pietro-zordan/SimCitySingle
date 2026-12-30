@@ -299,6 +299,8 @@ public final class MapViewport
         zoom = newZoom;
         zoomPane.setScaleX(zoom);
         zoomPane.setScaleY(zoom);
+        // Ricalcola subito lo scorrimento prima di posizionare gli effetti del prossimo fotogramma.
+        scrollPane.layout();
         updateZoomLabel();
     }
 

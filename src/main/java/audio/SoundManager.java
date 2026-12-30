@@ -382,6 +382,12 @@ public class SoundManager
         nuclearExplosionSound.restart();
     }
 
+    // Un impatto breve e più grave sopra la coda del boato, senza riavviare la traccia lunga.
+    public void playSecondaryBlast()
+    {
+        missileGridImpactSound.play(0.55, 0, 0.84);
+    }
+
     // Abbassa temporaneamente il volume degli eventi prolungati durante un'esplosione nucleare.
     public void duckLongEventSoundsForNuclearExplosion()
     {
@@ -733,6 +739,7 @@ public class SoundManager
             }
             double intro = Math.max(0, Math.min(1, (seconds - lastSeaTime) / 0.8));
             double volume = intro * selected.volume * gain * (1 - 0.8 * Math.max(snowIntensity, rainIntensity));
+            if (nuclearExplosionSound.isPlaying()) volume *= 0.15;
             changeVolume(player, volume);
             if (changed)
             {

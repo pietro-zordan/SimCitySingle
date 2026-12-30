@@ -53,9 +53,16 @@ final class BlastView extends Canvas
     private final int delay;
     private final int duration;
     private int nextRing;
+    private final boolean secondary;
 
     BlastView(ExplosionInfo hit, int delay, int duration)
     {
+        this(hit, delay, duration, false);
+    }
+
+    BlastView(ExplosionInfo hit, int delay, int duration, boolean secondary)
+    {
+        this.secondary = secondary;
         this.hit = hit;
         this.delay = delay;
         this.duration = duration;
@@ -89,6 +96,8 @@ final class BlastView extends Canvas
                 ? half + (visible.getMaxX() - center.getX()) / scale : getWidth();
         double bottom = island.getMaxY() - visible.getMaxY() > 0.1
                 ? half + (visible.getMaxY() - center.getY()) / scale : getHeight();
+        setVisible(right > left && bottom > top && right > 0 && bottom > 0
+                && left < getWidth() && top < getHeight());
         crop.setX(left);
         crop.setY(top);
         crop.setWidth(Math.max(0, right - left));
@@ -99,7 +108,7 @@ final class BlastView extends Canvas
     void advance(double fraction, IntConsumer reveal)
     {
         double ms = duration * fraction;
-        while (nextRing <= hit.getRadius() && ms >= nextRing * delay)
+        while (nextRing <= hit.getRadius() && ms + 1e-6 >= nextRing * delay)
             reveal.accept(nextRing++);
 
         // Sfuma l'intero disegno, così i contorni degli sbuffi nascosti non riaffiorano.
@@ -194,6 +203,12 @@ final class BlastView extends Canvas
         if (ms < CHARGE_MS)
         {
             double u = ms / CHARGE_MS;
+            // Il reattore colpito è già coperto dall’onda. Non ridisegnare la torre sul lotto vuoto.
+            if (secondary)
+            {
+                halo(9 + 20*u, 0.6 + 0.3*u, GLOW);
+                return;
+            }
             halo(46 - 25*u, 0.85, FLASH);
             g.setFill(SOOT);
             g.setGlobalAlpha(1);
@@ -217,8 +232,16 @@ final class BlastView extends Canvas
         double t = (ms - CHARGE_MS) / (duration - CHARGE_MS);
         double rings = ms < delay ? (ms - CHARGE_MS) / (delay - CHARGE_MS) : ms / delay;
         pressure(rings / (hit.getRadius() + 0.5), range);
+        g.save();
+        if (secondary)
+        {
+            double scale = 0.58 + 0.05 * ((hit.getRow() * 7 + hit.getColumn()) % 4);
+            g.scale(scale, scale);
+        }
         plume(t);
+        g.restore();
         fragments(t, range);
+        if (secondary) range *= 0.45;
         double flash = 1 - ease(t, 0.025, 0.19);
         if (flash > 0)
         {
@@ -243,7 +266,7 @@ final class BlastView extends Canvas
     {
         if (u >= 1) return;
         double r = range * u;
-        double fade = 1 - ease(u, 0.82, 1);
+        double fade = (secondary ? 0.3 : 1) * (1 - ease(u, 0.82, 1));
         g.setGlobalAlpha(fade * 0.33);
         g.setStroke(BLUE);
         g.setLineWidth(13);
@@ -255,7 +278,7 @@ final class BlastView extends Canvas
         g.setStroke(Color.WHITE);
         g.setLineWidth(1.7);
         g.strokeOval(-r-2, -r-2, 2*r+4, 2*r+4);
-        for (int i = 0; i < 30; i++)
+        for (int i = 0; i < (secondary ? 10 : 30); i++)
         {
             double a = i * 2.4;
             double d = r * (0.75 + 0.14*Math.sin(i*17));
@@ -368,11 +391,11 @@ final class BlastView extends Canvas
     // Schegge di metallo e vetro con traiettorie balistiche. Gli ultimi tizzoni salgono col fumo.
     private void fragments(double t, double range)
     {
-        for (int i = 0; i < 47; i++)
+        for (int i = 0; i < (secondary ? 15 : 47); i++)
         {
             double u = t * (1.24 + 0.23*(i%6));
             if (u >= 1) continue;
-            double a = i*2.4 + hit.getColumn();
+            double a = i*2.4 + hit.getColumn() + 0.63 * hit.getRow();
             double d = range * (0.53 + 0.1*(i%5));
             double x = d*Math.cos(a)*u;
             double y = d*Math.sin(a)*u*0.81 - range*u*(1-u)*(0.65 + 0.32*(i%4));
@@ -399,7 +422,7 @@ final class BlastView extends Canvas
             g.fill();
             g.restore();
         }
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < (secondary ? 8 : 24); i++)
         {
             double u = (t - 0.38 - (i%7)*0.039)*2.65;
             if (u <= 0 || u >= 1) continue;

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -18,11 +19,11 @@ class GridTest {
     private Grid grid;
 
     //Creazione di oggetti finti per testare la classe
-    @Mock
-    private Road road;
+    @Spy
+    private Road road = new Road();
 
-    @Mock
-    private Road anotherRoad;
+    @Spy
+    private Road anotherRoad = new Road();
 
     @Mock
     private PowerPlant powerPlant;
@@ -34,8 +35,6 @@ class GridTest {
     @BeforeEach
     void setUp() {
         grid = new Grid();
-        lenient().when(road.getType()).thenReturn(ConstructionType.ROAD);
-        lenient().when(anotherRoad.getType()).thenReturn(ConstructionType.ROAD);
     }
 
     // Controllo che il metodo isInside ritorni valori corretti

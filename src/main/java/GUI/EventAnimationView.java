@@ -45,6 +45,7 @@ import javafx.util.Duration;
 import model.ExplosionInfo;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.Random;
@@ -115,7 +116,7 @@ public final class EventAnimationView
     private Timeline hackerCodeTimeline;
     private Transition blastTransition;
     private Timeline missileShieldTimeline;
-    private BlastView blast;
+    private final List<BlastView> blasts = new ArrayList<>();
     private PauseTransition nuclearAudioDuckTransition;
     private TranslateTransition missileTransition;
     private ParallelTransition missileDeflectionTransition;
@@ -593,11 +594,11 @@ public final class EventAnimationView
                     earthquakeAnimationRunning = false;
                     earthquakeTransition = null;
                     soundManager.stopEarthquakeSound();
-                    gridView.refresh();
-                    // Una centrale nucleare colpita esplode dopo la scossa.
+                    // Il resto della città resta visibile fino al passaggio delle onde.
                     startWaitingExplosionIfReady();
                     if (!explosionAnimationRunning && !missileAnimationRunning && !tsunamiAnimationRunning)
                     {
+                        gridView.refresh();
                         nextTurnButton.setDisable(false);
                     }
                 }
@@ -1102,7 +1103,8 @@ public final class EventAnimationView
         soundManager.playMissileGridImpactSound();
         gridView.clearExplosion();
 
-        playBlast(new ExplosionInfo(missileTargetRow, missileTargetColumn, 1),
+        var impact = new ExplosionInfo(missileTargetRow, missileTargetColumn, 1);
+        playBlasts(List.of(new BlastChain.Ignition(impact, 0)),
                 MISSILE_IMPACT_DELAY, MISSILE_IMPACT_DURATION, this::finishMissileAnimation);
     }
 
@@ -1246,22 +1248,22 @@ public final class EventAnimationView
         if (explosion.isNuclear()) soundManager.quietBeforeBlast(BlastView.CHARGE_MS);
 
         int duration = (explosion.getRadius() + 2) * EXPLOSION_RING_DELAY;
-        playBlast(explosion, EXPLOSION_RING_DELAY, duration, this::finishExplosionAnimation);
+        var chain = BlastChain.take(explosion, pendingExplosions, EXPLOSION_RING_DELAY);
+        playBlasts(chain, EXPLOSION_RING_DELAY, duration, this::finishExplosionAnimation);
     }
 
-    // Il missile e le centrali in catena condividono una sola animazione alla volta.
-    private void playBlast(ExplosionInfo hit, int delay, int duration, Runnable finish)
+    // Un solo orologio per tutte le onde. Lo zoom resta libero durante una demolizione.
+    private void playBlasts(List<BlastChain.Ignition> chain, int delay, int duration, Runnable finish)
     {
-        var target = hit.stadiumHit();
-        int contact = target == null ? 0 : target.ring()*delay;
-        int total = target == null && stadiumImpact == null ? duration
-                : Math.max(duration, contact + StadiumImpact.DURATION);
-        blast = new BlastView(hit, delay, duration);
-        if (missileOverlayHost != null) missileOverlayHost.getChildren().add(blast);
+        var collapse = BlastChain.firstStadiumHit(chain, delay);
+        int contact = collapse == null ? 0 : collapse.start();
+        int last = chain.get(chain.size() - 1).start() + duration;
+        int total = collapse == null && stadiumImpact == null ? last : Math.max(last, contact + StadiumImpact.DURATION);
         blastTransition = new Transition()
         {
+            private int nextStart;
+            private int nextBoom;
             private boolean collapsed;
-            private boolean awaitingBoom = hit.isNuclear();
 
             {
                 setCycleDuration(Duration.millis(total));
@@ -1273,32 +1275,50 @@ public final class EventAnimationView
             {
                 try
                 {
-                    double elapsed = fraction * total;
-                    if (awaitingBoom && elapsed >= BlastView.CHARGE_MS)
+                    int elapsed = (int) Math.round(fraction * total);
+                    while (nextStart < chain.size() && chain.get(nextStart).start() <= elapsed)
                     {
-                        awaitingBoom = false;
-                        startNuclearExplosionAudio();
+                        var ignition = chain.get(nextStart++);
+                        var view = new BlastView(ignition.hit(), delay, duration, ignition.start() > 0);
+                        blasts.add(view);
+                        if (missileOverlayHost != null) missileOverlayHost.getChildren().add(view);
                     }
-                    if (elapsed <= duration || blast.getOpacity() > 0)
+                    // Gli scoppi simultanei condividono un solo accento, anche dopo un frame saltato.
+                    if (nextBoom < nextStart && chain.get(nextBoom).hit().isNuclear()
+                            && chain.get(nextBoom).start() + BlastView.CHARGE_MS <= elapsed)
                     {
+                        startNuclearExplosionAudio(nextBoom > 0);
+                        while (nextBoom < nextStart && chain.get(nextBoom).start() + BlastView.CHARGE_MS <= elapsed)
+                            nextBoom++;
+                    }
+                    if (!collapsed && collapse != null && elapsed >= contact)
+                    {
+                        var play = currentPlay();
+                        stadiumImpact = gridView.startNuclearCollapse(collapse.hit());
+                        endStadiumMatch(play != null ? play : nuclearPlay);
+                        nuclearPlay = null;
+                        collapsed = true;
+                    }
+                    for (int i = 0; i < nextStart; i++)
+                    {
+                        BlastView blast = blasts.get(i);
+                        if (blast == null) continue;
+                        var ignition = chain.get(i);
+                        var hit = ignition.hit();
                         if (missileViewport != null) blast.align(missileViewport, gridView);
-                        blast.advance(Math.min(1, elapsed/duration), radius -> {
+                        blast.advance(Math.min(1, (elapsed - ignition.start()) / (double) duration), radius -> {
                             if (hit.isNuclear())
                             {
                                 DayNightView day = gridView.getDayNight();
                                 day.harbor().blastRing(hit, radius, day.seconds());
-                                if (target != null && radius == target.ring())
-                                {
-                                    // Dopo il crollo la vista non ha più un campo su cui leggere i giocatori.
-                                    var play = currentPlay();
-                                    stadiumImpact = gridView.startNuclearCollapse(hit);
-                                    endStadiumMatch(play != null ? play : nuclearPlay);
-                                    nuclearPlay = null;
-                                    collapsed = true;
-                                }
                             }
                             gridView.showExplosionRing(hit.getRow(), hit.getColumn(), radius, hit.getRadius());
                         });
+                        if (elapsed >= ignition.start() + duration)
+                        {
+                            if (missileOverlayHost != null) missileOverlayHost.getChildren().remove(blast);
+                            blasts.set(i, null);
+                        }
                     }
                     if (stadiumImpact != null)
                     {
@@ -1307,7 +1327,7 @@ public final class EventAnimationView
                             gridView.collapseStadium();
                             collapsed = true;
                         }
-                        stadiumImpact.draw((elapsed-contact)/1000);
+                        stadiumImpact.draw((elapsed-contact)/1000.0);
                     }
                 }
                 catch (RuntimeException error)
@@ -1334,14 +1354,15 @@ public final class EventAnimationView
         stadiumImpact = null;
         missilePlay = null;
         if (blastTransition != null) blastTransition.stop();
-        if (blast != null && blast.getParent() instanceof StackPane host)
-            host.getChildren().remove(blast);
+        if (missileOverlayHost != null)
+            for (var blast : blasts)
+                if (blast != null) missileOverlayHost.getChildren().remove(blast);
+        blasts.clear();
         blastTransition = null;
-        blast = null;
     }
 
     // Riproduce l'audio dell'esplosione nucleare attenuando temporaneamente gli altri effetti.
-    private void startNuclearExplosionAudio()
+    private void startNuclearExplosionAudio(boolean secondary)
     {
         if (nuclearAudioDuckTransition != null)
         {
@@ -1350,7 +1371,8 @@ public final class EventAnimationView
 
         soundManager.duckLongEventSoundsForNuclearExplosion();
 
-        soundManager.playNuclearExplosionSound();
+        if (secondary) soundManager.playSecondaryBlast();
+        else soundManager.playNuclearExplosionSound();
 
         nuclearAudioDuckTransition = new PauseTransition(Duration.millis(1800));
 
@@ -1384,6 +1406,7 @@ public final class EventAnimationView
 
         if (!explosionAnimationRunning)
         {
+            if (pendingExplosions.isEmpty()) gridView.getDayNight().harbor().clearBlasts();
             if (!missileAnimationRunning && missileViewport != null) missileViewport.setMissileActive(false);
             if (!tsunamiAnimationRunning) gridView.refresh();
 

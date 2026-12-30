@@ -1768,8 +1768,13 @@ public final class GridView
             {
                 if (Math.max(Math.abs(row - centerRow), Math.abs(column - centerColumn)) == radius)
                 {
-                    if (stadiumImpact != null && renderedStates[row][column].stadium() != null) continue;
-                    renderCell(row, column, controller.getCellState(row, column), crisisActive);
+                    var previous = renderedStates[row][column];
+                    if (stadiumImpact != null && previous != null && previous.stadium() != null) continue;
+                    var state = controller.getCellState(row, column);
+                    if (Objects.equals(previous, state)) continue;
+                    if (previous != null && previous.type() == ConstructionType.NUCLEAR_PLANT && state.empty())
+                        showDetail(CityDetails.Kind.SCORCH, row, column);
+                    renderCell(row, column, state, crisisActive);
                 }
             }
         }

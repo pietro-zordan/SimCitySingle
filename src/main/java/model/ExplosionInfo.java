@@ -23,6 +23,14 @@ public class ExplosionInfo
 
     public StadiumHit stadiumHit() { return stadiumHit; }
 
+    // La prima onda visibile può arrivare da una centrale diversa da quella visitata per prima.
+    public ExplosionInfo withStadiumHit(StadiumHit target, int ring)
+    {
+        var copy = new ExplosionInfo(row, column, radius, nuclear);
+        copy.stadiumHit = new StadiumHit(target.row(), target.column(), target.work(), ring);
+        return copy;
+    }
+
     // Crea le informazioni di un'esplosione non nucleare.
     public ExplosionInfo(int row, int column, int radius)
     {

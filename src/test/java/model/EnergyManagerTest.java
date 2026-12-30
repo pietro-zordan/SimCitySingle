@@ -112,6 +112,8 @@ class EnergyManagerTest
 
         assertEquals(10000, grid.getTotalEnergyDemand());
         assertFalse(grid.canSupportConstruction(new Residential()));
+        assertFalse(grid.canSupportConstruction(new NuclearPlant()));
+        grid.requestEnergyExpansion(new Residential());
         assertTrue(grid.canSupportConstruction(new NuclearPlant()));
     }
 
@@ -130,21 +132,64 @@ class EnergyManagerTest
         assertTrue(grid.canSupportConstruction(new NuclearPlant()));
     }
 
-    // Verifica che la centrale nucleare diventi disponibile prima della saturazione della rete.
+    // Una nuova costruzione che non entra nella capacità residua rende disponibile una sola espansione.
     @Test
-    void nuclearPlantAppearsBeforeTheGridIsCompletelyFull()
+    void blockedConsumerRequestsOneExpansionBeforeGridIsFull()
     {
         Grid grid = new Grid();
-
         createIndustrials(grid, 9);
-
-        assertEquals(9000, grid.getTotalEnergyDemand());
+        grid.restoreConstruction(new Residential(), 2, 10);
+        assertEquals(9100, grid.getTotalEnergyDemand());
         assertFalse(grid.shouldShowNuclearPlant());
 
-        grid.restoreConstruction(new Residential(), 2, 10);
-
-        assertEquals(9100, grid.getTotalEnergyDemand());
+        grid.requestEnergyExpansion(new Industrial());
         assertTrue(grid.shouldShowNuclearPlant());
+        grid.restoreConstruction(new NuclearPlant(), 2, 11);
+        assertEquals(20000, grid.getMaxEnergyServed());
+        assertFalse(grid.shouldShowNuclearPlant());
+        assertFalse(grid.canSupportConstruction(new NuclearPlant()));
+    }
+
+    // Il giocatore deve poter colmare un deficit di 20000 con due centrali, senza acquistarne una terza.
+    @Test
+    void twoNuclearPlantsCoverThirtyThousandDemandWithoutAllowingAThird()
+    {
+        Grid grid = new Grid();
+        createIndustrials(grid, 30);
+        grid.placeConstruction(new Road(), 5, 5);
+        City city = new City(grid, new policies.StandardPolicy(), 10000);
+
+        assertEquals(30000, grid.getTotalEnergyDemand());
+        assertEquals(10000, grid.getMaxEnergyServed());
+        assertTrue(grid.shouldShowNuclearPlant());
+        city.placeConstruction(new NuclearPlant(), 4, 5);
+        assertEquals(20000, grid.getMaxEnergyServed());
+        assertTrue(grid.shouldShowNuclearPlant());
+        city.placeConstruction(new NuclearPlant(), 5, 4);
+        assertEquals(30000, grid.getMaxEnergyServed());
+        assertFalse(grid.shouldShowNuclearPlant());
+        int budget = city.getBudget();
+        assertThrows(IllegalStateException.class, () -> city.placeConstruction(new NuclearPlant(), 5, 6));
+        assertEquals(budget, city.getBudget());
+        assertTrue(grid.getCell(5, 6).isEmpty());
+
+        // Una nuova richiesta effettiva può sbloccare la successiva espansione.
+        assertThrows(IllegalStateException.class, () -> city.placeConstruction(new Residential(), 5, 6));
+        assertTrue(grid.shouldShowNuclearPlant());
+    }
+
+    @Test
+    void deficitRepairDoesNotAllowExtraNuclearPlantWhenSmallCapacityRemains()
+    {
+        Grid grid = new Grid();
+        createIndustrials(grid, 29);
+        for (int i = 0; i < 5; i++) grid.restoreConstruction(new Residential(), 2, i);
+        assertEquals(29500, grid.getTotalEnergyDemand());
+        grid.restoreConstruction(new NuclearPlant(), 3, 0);
+        assertTrue(grid.shouldShowNuclearPlant());
+        grid.restoreConstruction(new NuclearPlant(), 3, 1);
+        assertEquals(30000, grid.getMaxEnergyServed());
+        assertFalse(grid.canSupportConstruction(new NuclearPlant()));
     }
 
     // Crea le industrie necessarie per le verifiche di capacità della rete.

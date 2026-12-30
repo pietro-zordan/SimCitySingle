@@ -819,6 +819,8 @@ public final class GridView
                     else
                         infoLabel.setText("Creato/a un/a " + selectedType + " (riga " + row + ", colonna " + column + ")");
                 }
+                if (placed.type() == ConstructionType.NUCLEAR_PLANT && !controller.shouldShowNuclearPlant())
+                    selectedType = null;
             }
             catch (IllegalStateException | IllegalArgumentException exception)
             {

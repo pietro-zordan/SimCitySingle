@@ -250,6 +250,11 @@ public class City
 
         if (!grid.canSupportConstruction(construction))
         {
+            if (construction instanceof NuclearPlant)
+            {
+                throw new IllegalStateException("La capacità della rete è già sufficiente: non serve un'altra centrale nucleare.");
+            }
+            grid.requestEnergyExpansion(construction);
             throw new IllegalStateException("You need to expand the grid capacity before placing more constructions");
         }
 

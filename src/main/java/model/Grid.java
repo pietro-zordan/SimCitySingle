@@ -17,7 +17,7 @@ public class Grid
 
     public boolean trafficEnabled()
     {
-        return numberOfRows >= 30 && numberOfColumns >= 30;
+        return numberOfRows >= 20 && numberOfColumns >= 20;
     }
 
     // Il primo accesso dopo una modifica calcola i flussi di tutte le strade.
@@ -31,7 +31,7 @@ public class Grid
     private void checkRoad(Construction building)
     {
         if (building instanceof Road road && road.requiresExpandedMap() && !trafficEnabled())
-            throw new IllegalStateException("Le strade avanzate richiedono la mappa 30×30.");
+            throw new IllegalStateException("Le strade avanzate richiedono almeno la mappa 20×20.");
     }
 
     void upgradeRoad(Road road, Road target, int row, int column)
@@ -905,6 +905,12 @@ public class Grid
     public boolean canSupportConstruction(Construction construction)
     {
         return energyManager.canSupportConstruction(construction);
+    }
+
+    // Registra una richiesta di ampliamento dopo un acquisto bloccato per mancanza di capacità.
+    public void requestEnergyExpansion(Construction construction)
+    {
+        energyManager.requestExpansionFor(construction);
     }
 
     // Indica se è il momento di rendere disponibile la centrale nucleare nella toolbar.

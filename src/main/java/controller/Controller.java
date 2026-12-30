@@ -218,7 +218,16 @@ public final class Controller
         if (type == ConstructionType.STADIUM) resetLostStadium();
         boolean upgrade = construction instanceof Road && grid.isInside(row, column)
                 && grid.getCell(row, column).getConstruction() instanceof Road;
-        city.placeConstruction(construction, row, column);
+        try
+        {
+            city.placeConstruction(construction, row, column);
+        }
+        catch (IllegalStateException exception)
+        {
+            // Una richiesta di espansione può rendere disponibile la centrale anche dopo un acquisto fallito.
+            notifyObservers();
+            throw exception;
+        }
         if (upgrade)
         {
             notifyObservers();

@@ -7,7 +7,8 @@ import java.util.*;
    senza affidare queste responsabilità alle singole centrali. */
 public class EnergyManager {
     private static final int BASE_MAX_ENERGY_SERVED = 10000;
-    private static final int HIGHEST_POWER_CONSUMPTION = new Industrial().getPowerConsumption();
+    private int expansionRequestedAtDemand = -1;
+    private long requestedEnergyDemand;
     private int maxEnergyServed = BASE_MAX_ENERGY_SERVED;
 
     private final Grid grid;
@@ -442,20 +443,23 @@ public class EnergyManager {
         return energyAvailable;
     }
 
-    // Ricalcola la capacità massima della rete: 24000 di base più 10000 per ogni centrale nucleare presente.
+    // Ricalcola la capacità massima della rete: 10000 di base più 10000 per ogni centrale nucleare presente.
     public void setMaxEnergyServed() {
         int numOfNuclearPlants = grid.getNumOfNuclearPlants();
         maxEnergyServed = BASE_MAX_ENERGY_SERVED + numOfNuclearPlants * NuclearPlant.getNetworkCapacityIncrease();
     }
 
     // Controlla se la rete può sostenere anche il consumo della nuova costruzione.
-    // La centrale nucleare è sempre ammessa perché serve proprio ad aumentare il limite della rete.
+    // Una centrale nucleare è ammessa solo quando serve davvero ad ampliare la rete.
     public boolean canSupportConstruction(Construction construction) {
         if (construction == null) {
             return false;
         }
 
-        if (construction instanceof NuclearPlant || !construction.requiresPower()) {
+        if (construction instanceof NuclearPlant) {
+            return shouldShowNuclearPlant();
+        }
+        if (!construction.requiresPower()) {
             return true;
         }
 
@@ -463,9 +467,34 @@ public class EnergyManager {
         return futureEnergyDemand <= getMaxEnergyServed();
     }
 
-    // Mostra la centrale nucleare quando aggiungere l'edificio che consuma di più manderebbe la rete oltre il limite.
+    // Registra la domanda aggiuntiva solo dopo un tentativo di costruzione bloccato.
+    public void requestExpansionFor(Construction construction) {
+        if (construction instanceof NuclearPlant || !construction.requiresPower()) return;
+
+        int demand = getTotalEnergyDemand();
+        int capacity = getMaxEnergyServed();
+        // Se la rete è già in deficit, prima si ripristina la capacità necessaria agli edifici esistenti.
+        if (demand > capacity) return;
+        long futureDemand = (long) demand + construction.getPowerConsumption();
+        if (futureDemand > capacity) {
+            expansionRequestedAtDemand = demand;
+            requestedEnergyDemand = futureDemand;
+        }
+    }
+
+    // Mostra e autorizza la centrale soltanto finché manca capacità per la domanda effettiva o richiesta.
     public boolean shouldShowNuclearPlant() {
-        return getTotalEnergyDemand() + HIGHEST_POWER_CONSUMPTION > getMaxEnergyServed();
+        int demand = getTotalEnergyDemand();
+        int capacity = getMaxEnergyServed();
+        if (expansionRequestedAtDemand != demand) {
+            expansionRequestedAtDemand = -1;
+            requestedEnergyDemand = 0;
+        }
+        if (requestedEnergyDemand <= capacity) {
+            expansionRequestedAtDemand = -1;
+            requestedEnergyDemand = 0;
+        }
+        return demand > capacity || requestedEnergyDemand > capacity;
     }
 
     // Restituisce il limite massimo attuale della rete, aggiornandolo in base alle centrali nucleari presenti.

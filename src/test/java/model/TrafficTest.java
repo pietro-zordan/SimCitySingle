@@ -16,32 +16,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class TrafficTest
 {
     @Test
-    void classicOnlyUntilBothDimensionsReachThirty()
+    void allRoadTypesAndTrafficAreAvailableFromTwenty()
     {
         for (Grid grid : new Grid[]{new Grid(), new Grid(20, 30), new Grid(30, 20)})
         {
-            Controller game = new Controller(grid, new StandardPolicy());
-            assertFalse(game.trafficEnabled());
-            game.placeConstruction(ConstructionType.ROAD, 0, 0);
-            grid.restoreConstruction(new Residential(), 1, 0);
-            int budget = game.getBudget();
-            assertEquals(0, game.getCellState(0, 0).traffic());
-            assertThrows(IllegalStateException.class, () -> game.placeRoad(FOUR_LANES, 0, 0));
-            assertThrows(IllegalStateException.class, () -> game.placeRoad(MOTORWAY, 0, 1));
-            assertThrows(IllegalStateException.class, () -> grid.restoreConstruction(new Road(SIX_LANES), 0, 1));
-            assertEquals(CLASSIC, game.getCellState(0, 0).roadKind());
-            assertTrue(game.getCellState(0, 1).empty());
-            assertEquals(budget, game.getBudget());
+            Controller game = new Controller(grid, new StandardPolicy(), 10000, 0, 0);
+            assertTrue(game.trafficEnabled());
+            game.placeRoad(CLASSIC, 4, 2);
+            game.placeRoad(FOUR_LANES, 4, 3);
+            game.placeRoad(SIX_LANES, 4, 4, Road.Axis.HORIZONTAL);
+            game.placeRoad(EXPRESSWAY, 4, 5, Road.Axis.HORIZONTAL);
+            game.placeRoad(MOTORWAY, 4, 6, Road.Axis.HORIZONTAL);
+            grid.restoreConstruction(new Residential(), 3, 2);
+            assertEquals(30, game.getCellState(4, 2).traffic());
+            for (Road.Kind kind : Road.Kind.values())
+                assertEquals(kind, game.getCellState(4, 2 + kind.ordinal()).roadKind());
         }
     }
 
     @Test
-    void existingRoadsGainTrafficOnAutomaticExpansion()
+    void existingRoadsKeepTrafficOnAutomaticExpansion()
     {
         Grid grid = new Grid();
         grid.restoreConstruction(new Residential(), 0, 0);
         for (int i = 1; i < 395; i++) grid.restoreConstruction(new Road(), i / 20, i % 20);
-        assertEquals(0, grid.trafficAt(0, 1));
+        assertEquals(15, grid.trafficAt(0, 1));
         grid.placeConstruction(new Road(), 19, 15);
         assertTrue(grid.trafficEnabled());
         assertEquals(15, grid.trafficAt(0, 1));
@@ -127,7 +126,7 @@ class TrafficTest
     @Test
     void wideRoadTrafficUsesOneCapacityAndSurvivesSaving()
     {
-        Grid grid = new Grid(40,40);
+        Grid grid = new Grid();
         Controller game = new Controller(grid, new StandardPolicy());
         game.placeRoad(SIX_LANES, 4,4,Road.Axis.VERTICAL);
         game.placeRoad(SIX_LANES, 5,4,Road.Axis.VERTICAL);

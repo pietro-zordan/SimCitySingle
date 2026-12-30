@@ -52,6 +52,7 @@ public final class MapViewport
     private final Label zoomLabel = new Label();
     private final VBox view;
     private final HBox zoomControls;
+    private final HBox zoomButtons;
     private boolean expanded;
     private boolean missileActive;
     private Timeline missilePan;
@@ -203,7 +204,12 @@ public final class MapViewport
             }
         });
 
-        zoomControls = new HBox(6, zoomOutButton, zoomLabel, zoomInButton, fitGridButton);
+        zoomButtons = new HBox(6, zoomOutButton, zoomLabel, zoomInButton, fitGridButton);
+        zoomButtons.setAlignment(Pos.CENTER);
+        zoomButtons.setVisible(expanded);
+        zoomButtons.setManaged(expanded);
+
+        zoomControls = new HBox(6, zoomButtons);
         zoomControls.setAlignment(Pos.CENTER);
         zoomControls.setMaxWidth(HBox.USE_PREF_SIZE);
         zoomControls.getStyleClass().add("island-zoom");
@@ -222,6 +228,9 @@ public final class MapViewport
     void addMapControl(Node control)
     {
         zoomControls.getChildren().add(control);
+        // I controlli aggiuntivi (come il traffico) sono disponibili anche prima dello zoom.
+        zoomControls.setVisible(true);
+        zoomControls.setManaged(true);
     }
 
     // Durante il volo si blocca la navigazione manuale, senza cambiare la scala scelta.
@@ -423,6 +432,8 @@ public final class MapViewport
             scrollPane.setPrefViewportWidth(VIEWPORT_WIDTH);
             scrollPane.setPrefViewportHeight(VIEWPORT_HEIGHT);
             scrollPane.setMaxSize(VIEWPORT_WIDTH + 18, VIEWPORT_HEIGHT + 18);
+            zoomButtons.setVisible(true);
+            zoomButtons.setManaged(true);
             zoomControls.setVisible(true);
             zoomControls.setManaged(true);
         }

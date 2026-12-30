@@ -23,8 +23,8 @@ class EmploymentPlacementTest
     {
         Industrial industrial = new Industrial();
 
-        assertTrue(industrial.isPlacementAllowed(1999, 100));
-        assertFalse(industrial.isPlacementAllowed(2000, 100));
+        assertTrue(industrial.isPlacementAllowed(3499, 100));
+        assertFalse(industrial.isPlacementAllowed(3500, 100));
     }
 
     // Verifica che l'industria richieda almeno cento disoccupati.

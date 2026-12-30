@@ -339,8 +339,13 @@ public final class ConstructionToolbarView
         for (ConstructionType type : TYPES)
         {
             boolean built = type == ConstructionType.STADIUM && controller.hasStadiumSite();
+            if (type == ConstructionType.STADIUM)
+            {
+                VBox stadiumBox = constructionBoxes.get(type);
+                stadiumBox.setVisible(!built);
+                stadiumBox.setManaged(!built);
+            }
             buttons.get(type).setDisable(built || !controller.isConstructionUnlocked(type));
-            if (built) costLabels.get(type).setText("Limite 1/1");
         }
     }
 

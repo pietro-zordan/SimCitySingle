@@ -28,6 +28,30 @@ class ControllerTest {
     }
 
     @Test
+    void developerBudgetCreditIsRepeatableAndSavedWithoutAdvancingTick()
+    {
+        Controller game = new Controller(new Grid(), new StandardPolicy(), 2500, 0, 0);
+        TestObserver observer = new TestObserver();
+        game.addObserver(observer);
+        assertEquals(10000, game.increaseBudgetForTesting());
+        assertEquals(12500, game.getBudget());
+        assertEquals(10000, game.increaseBudgetForTesting());
+        assertEquals(22500, game.getBudget());
+        assertEquals(0, game.getCurrentTick());
+        assertEquals(2, observer.getRefreshCount());
+        assertEquals(22500, game.createProgress().restoreController().getBudget());
+    }
+
+    @Test
+    void developerBudgetCreditCannotOverflow()
+    {
+        Controller game = new Controller(new Grid(), new StandardPolicy(), Integer.MAX_VALUE - 500, 0, 0);
+        assertEquals(500, game.increaseBudgetForTesting());
+        assertEquals(Integer.MAX_VALUE, game.getBudget());
+        assertEquals(0, game.increaseBudgetForTesting());
+    }
+
+    @Test
     void debugHappinessPenaltyAccumulatesWithoutAdvancingTickAndSurvivesSaving()
     {
         Controller game = new Controller();

@@ -749,6 +749,15 @@ public final class Controller
         notifyObservers();
     }
 
+    // Comando di sviluppo: accredita il budget senza avanzare il turno.
+    public int increaseBudgetForTesting()
+    {
+        int amount = (int) Math.min(10000L, Integer.MAX_VALUE - (long) city.getBudget());
+        city.updateBudget(amount);
+        notifyObservers();
+        return amount;
+    }
+
     // Restituisce il numero di cittadini disoccupati.
     public int getUnemployed(){return city.getGlobalUnemployed(); }
 

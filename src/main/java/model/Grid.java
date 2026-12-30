@@ -113,7 +113,6 @@ public class Grid
     // Controlla tutta la fascia prima di modificare una sola cella o il budget.
     private void validateRoad(Road road, Road existing)
     {
-        boolean connected = false;
         for (int i = 0; i < road.width(); i++)
         {
             int row = road.rowAt(i), column = road.columnAt(i);
@@ -139,20 +138,10 @@ public class Grid
                 if (Math.abs(road.kind().ordinal() - neighbor.kind().ordinal()) > 1
                         || !Road.connects(road.kind(), section, neighbor.kind(), other, dr, dc))
                     throw new IllegalStateException("Innesto non valido: usa strade di categoria consecutiva e allinea le carreggiate.");
-                connected = true;
             }
         }
-        if (!connected && (existing == null ? hasAnyRoad() : hasOtherRoad(existing)))
-            throw new IllegalStateException(road.kind() == Road.Kind.CLASSIC
-                    ? "A Road must be adjacent to another Road"
-                    : "Collega il tratto a una strada compatibile dalla testata.");
-    }
-
-    private boolean hasOtherRoad(Road existing)
-    {
-        for (Cell cell : occupiedCells.values())
-            if (cell.getConstruction() instanceof Road road && road != existing) return true;
-        return false;
+        // Un tratto può iniziare una rete indipendente: gli innesti esistono solo
+        // dove geometria e categorie sono compatibili.
     }
 
     private void occupyRoad(Road road, int row, int column)
@@ -380,19 +369,9 @@ public class Grid
             throw new IllegalStateException("Only a Road can be placed when just one buildable cell remains");
         }
 
-        if (placingRoad)
+        if (!placingRoad && !hasAdjacentRoad(cell))
         {
-            if (hasAnyRoad() && !hasAdjacentRoad(cell))
-            {
-                throw new IllegalStateException("A Road must be adjacent to another Road");
-            }
-        }
-        else
-        {
-            if (!hasAdjacentRoad(cell))
-            {
-                throw new IllegalStateException("The construction must be adjacent to a Road");
-            }
+            throw new IllegalStateException("The construction must be adjacent to a Road");
         }
 
         cell.placeConstruction(construction);
@@ -681,8 +660,7 @@ public class Grid
         return false;
     }
 
-    /* Verifica se nella griglia è già presente una strada.
-       Serve per permettere il piazzamento libero della prima strada. */
+    // Verifica se nella griglia è già presente una strada.
     public boolean hasAnyRoad()
     {
         for (Cell cell : occupiedCells.values())

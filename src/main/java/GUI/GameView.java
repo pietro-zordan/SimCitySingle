@@ -72,6 +72,7 @@ public final class GameView implements GameObserver
     private boolean roadKeyHeld;
     private boolean matchKeyHeld;
     private boolean happinessKeyHeld;
+    private boolean budgetKeyHeld;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -824,6 +825,21 @@ public final class GameView implements GameObserver
                 matchKeyHeld = false;
             if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.H)
                 happinessKeyHeld = false;
+            if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.E)
+                budgetKeyHeld = false;
+            if (event.getEventType() == KeyEvent.KEY_PRESSED && event.getCode() == KeyCode.E
+                    && event.isShiftDown() && (event.isMetaDown() || event.isControlDown()))
+            {
+                if (!budgetKeyHeld && canInteract() && !sea.isVisible()
+                        && !(gameScene.getFocusOwner() instanceof javafx.scene.control.TextInputControl))
+                {
+                    budgetKeyHeld = true;
+                    int amount = controller.increaseBudgetForTesting();
+                    showToast("Budget +" + amount + " € · Totale: " + controller.getBudget() + " €");
+                }
+                event.consume();
+                return;
+            }
             if (event.getEventType() == KeyEvent.KEY_PRESSED && event.getCode() == KeyCode.H
                     && event.isShiftDown() && (event.isMetaDown() || event.isControlDown()))
             {

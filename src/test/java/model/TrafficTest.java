@@ -154,10 +154,50 @@ class TrafficTest
         assertEquals(7950, game.getBudget());
         assertEquals(43, game.getMaintenance());
         assertThrows(IllegalStateException.class, () -> game.placeRoad(CLASSIC, 4, 7));
-        assertThrows(IllegalStateException.class, () -> game.placeRoad(MOTORWAY, 6, 7, Road.Axis.VERTICAL));
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(MOTORWAY, 3, 5, Road.Axis.HORIZONTAL));
         assertTrue(grid.getCell(4,7).isEmpty());
         assertTrue(grid.destroyRoad(6,6));
         for (int row = 4; row <= 6; row++) assertTrue(grid.getCell(row,6).isEmpty());
+    }
+
+    @Test
+    void everyRoadCategoryCanStartAnIndependentNetwork()
+    {
+        Grid grid = new Grid(30, 30);
+        Controller game = new Controller(grid, new StandardPolicy(), 10000, 0, 0);
+        int cost = 0;
+        for (Road.Kind kind : Road.Kind.values())
+        {
+            int column = 2 + kind.ordinal() * 5;
+            game.placeRoad(kind, 4, column, Road.Axis.HORIZONTAL);
+            Road road = (Road) grid.getCell(4, column).getConstruction();
+            assertEquals(kind, road.kind());
+            assertFalse(road.isRoadConnected());
+            assertEquals(0, grid.trafficAt(4, column));
+            for (int i = 0; i < kind.width(); i++)
+                assertSame(road, grid.getCell(4 + i, column).getConstruction());
+            cost += kind.price;
+        }
+        assertEquals(10000 - cost, game.getBudget());
+
+        // Prolunga la rete autostradale senza collegarla alla rete classica.
+        game.placeRoad(MOTORWAY, 4, 23, Road.Axis.HORIZONTAL);
+        assertTrue(grid.roadsConnect(4, 22, 4, 23));
+        assertTrue(grid.getCell(4, 22).getConstruction().isRoadConnected());
+        assertFalse(grid.getCell(4, 2).getConstruction().isRoadConnected());
+
+        // Testata incompatibile: il divieto di innesto resta valido.
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(CLASSIC, 4, 24));
+        assertTrue(grid.getCell(4, 24).isEmpty());
+
+        // Una carreggiata orientata diversamente può essere vicina, senza creare un innesto.
+        game.placeRoad(MOTORWAY, 6, 24, Road.Axis.VERTICAL);
+        assertFalse(grid.roadsConnect(6, 23, 6, 24));
+        assertFalse(grid.getCell(6, 24).getConstruction().isRoadConnected());
+
+        Controller loaded = game.createProgress().restoreController();
+        assertEquals(MOTORWAY, loaded.getCellState(6, 24).roadKind());
+        assertEquals(Road.Axis.VERTICAL, loaded.getCellState(6, 24).roadSection().axis());
     }
 
     @Test

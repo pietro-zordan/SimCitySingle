@@ -99,13 +99,16 @@ class GridTest {
         verify(road).initializeAfterPlacement(grid, 5, 5);
     }
 
-    // Verifica che una seconda strada non adiacente venga rifiutata.
+    // Una seconda strada può iniziare una rete indipendente.
     @Test
-    void placeSecondRoadNotAdjacentToExistingRoadThrowsException() {
-        //controlla lancio eccezione se strade non vicine
+    void placeSecondRoadNotAdjacentToExistingRoadSucceeds() {
         grid.placeConstruction(road, 5, 5);
+        grid.placeConstruction(anotherRoad, 15, 15);
 
-        assertThrows(IllegalStateException.class, () -> grid.placeConstruction(anotherRoad, 15, 15));
+        assertSame(road, grid.getCell(5, 5).getConstruction());
+        assertSame(anotherRoad, grid.getCell(15, 15).getConstruction());
+        assertFalse(road.isRoadConnected());
+        assertFalse(anotherRoad.isRoadConnected());
     }
 
     // Verifica che una seconda strada adiacente venga accettata.

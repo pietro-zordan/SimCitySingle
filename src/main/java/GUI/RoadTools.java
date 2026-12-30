@@ -25,7 +25,7 @@ import model.ConstructionType;
 import model.Road;
 import model.Traffic;
 
-// Comandi aggiunti alla barra solo dopo l'espansione.
+// Comandi delle strade e visualizzazione del traffico.
 final class RoadTools
 {
     static final Color GREEN = Color.web("#28ad68");
@@ -62,14 +62,15 @@ final class RoadTools
         options.add(guide);
     }
 
-    // La legenda segue il pulsante della mappa e usa le stesse soglie delle strade.
+    // La legenda compatta del pannello laterale usa le stesse soglie delle strade.
     static Button trafficButton(Consumer<Boolean> showTraffic)
     {
         Button button = new Button("Traffico OFF");
-        button.setContentDisplay(ContentDisplay.RIGHT);
-        button.setGraphicTextGap(10);
+        button.setContentDisplay(ContentDisplay.BOTTOM);
+        button.setGraphicTextGap(4);
         button.setTooltip(new Tooltip("Mostra o nascondi la congestione sulla rete stradale"));
-        HBox legend = new HBox(8, dot(GREEN, "< 80%"), dot(AMBER, "80–100%"), dot(RED, "> 100%"));
+        HBox legend = new HBox(4, dot(GREEN, "<80%"), dot(AMBER, "80–100%"), dot(RED, ">100%"));
+        legend.setAlignment(Pos.CENTER);
         button.setOnAction(event -> {
             boolean visible = button.getGraphic() == null;
             button.setText(visible ? "Traffico ON" : "Traffico OFF");
@@ -82,7 +83,7 @@ final class RoadTools
     private static Label dot(Color color, String label)
     {
         Label item = new Label(label, new Circle(5, color));
-        item.setStyle("-fx-text-fill: #10233b;");
+        item.setStyle("-fx-text-fill: #10233b; -fx-font-size: 10px;");
         return item;
     }
 

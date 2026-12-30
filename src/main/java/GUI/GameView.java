@@ -660,10 +660,14 @@ public final class GameView implements GameObserver
         actions.setMinHeight(VBox.USE_PREF_SIZE);
         actions.setMaxHeight(VBox.USE_PREF_SIZE);
 
-        // Next Tick torna sotto la posta, al centro con Change policy.
-        // Le due zone si dividono lo spazio libero senza spostare i pulsanti.
+        Button trafficButton = RoadTools.trafficButton(gridView::showTraffic);
+        trafficButton.setVisible(controller.trafficEnabled());
+        trafficButton.managedProperty().bind(trafficButton.visibleProperty());
+        trafficButton.setMaxWidth(Double.MAX_VALUE);
+
+        // I comandi fissi restano sotto la posta, con il traffico subito sotto Next Tick.
         VBox rightPanel = new VBox(10, createScrollableSection(notifications),
-                nextTurnButton, changePolicyButton, createScrollableSection(actions));
+                nextTurnButton, trafficButton, changePolicyButton, createScrollableSection(actions));
 
         rightPanel.setPadding(new Insets(10, 14, 10, 10));
 
@@ -677,11 +681,6 @@ public final class GameView implements GameObserver
         mapViewport = new MapViewport(gridView.getView(),
                 gridView.getGridVisualWidth(), gridView.getGridVisualHeight(), controller.getNumberOfRows() > 20
                 || controller.getNumberOfColumns() > 20);
-
-        Button trafficButton = RoadTools.trafficButton(gridView::showTraffic);
-        trafficButton.setVisible(controller.trafficEnabled());
-        trafficButton.managedProperty().bind(trafficButton.visibleProperty());
-        mapViewport.addMapControl(trafficButton);
 
         // Missile e scudo stanno sopra il viewport; la loro geometria viene
         // adattata alla scala della griglia al momento dell'evento.

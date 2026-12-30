@@ -8,18 +8,18 @@ import model.Grid;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
-// La gravità viene fissata all'inizio. Nessun nuovo sorteggio durante lo sciopero.
+// Lo sciopero continua finché la felicità è negativa e ci sono negozi alimentati.
 public final class Strike extends Event
 {
-    private static final int DURATION = 3;
     private final Grid grid;
     private final List<Commercial> shops = new ArrayList<>();
 
     public Strike(City city, Grid grid)
     {
-        super(DURATION, city, 0);
+        super(city);
         this.grid = grid;
         launchNumber = 100_000;
     }
@@ -45,13 +45,45 @@ public final class Strike extends Event
     @Override
     public void start()
     {
+        updateOfOneTick();
+    }
+
+    // Mantiene gli stessi negozi chiusi finché la gravità non cambia.
+    // Se la felicità migliora riaprono alcuni negozi, se peggiora ne chiudono altri.
+    @Override
+    public void updateOfOneTick()
+    {
         List<Commercial> available = new ArrayList<>();
         for (Construction building : grid.getConstructions())
             if (building instanceof Commercial shop && shop.isPowered()) available.add(shop);
-        Collections.shuffle(available);
+
+        var powered = new HashSet<>(available);
+        shops.removeIf(shop -> {
+            if (powered.contains(shop)) return false;
+            shop.setOnStrike(false);
+            return true;
+        });
+
         int count = affectedCount(city.getGlobalHappiness(), available.size());
-        for (int i = 0; i < count; i++) close(available.get(i));
+        while (shops.size() > count)
+        {
+            Commercial shop = shops.remove(shops.size() - 1);
+            shop.setOnStrike(false);
+        }
+        if (shops.size() < count)
+        {
+            available.removeAll(shops);
+            Collections.shuffle(available);
+            int missing = count - shops.size();
+            for (int i = 0; i < missing; i++) close(available.get(i));
+        }
         city.refreshStatistics();
+    }
+
+    @Override
+    public boolean isFinished(int tickPassed)
+    {
+        return city.getGlobalHappiness() >= 0 || shops.isEmpty();
     }
 
     private void close(Commercial shop)

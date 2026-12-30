@@ -138,7 +138,8 @@ public final class GameStatusView
         {
             String bannerText = "Evento in corso:\n" + eventType.getDisplayName().toUpperCase();
 
-            if (eventType == EventType.STRIKE) bannerText = "Event in progress\nSTRIKE";
+            if (eventType == EventType.STRIKE)
+                bannerText = "Event in progress\nSTRIKE\nClosed shops: " + controller.getStrikingShopCount();
             if (eventType == EventType.FIRE && !controller.hasFlames())
             {
                 bannerText = "Fiamme spente\nFocolai al prossimo tick";

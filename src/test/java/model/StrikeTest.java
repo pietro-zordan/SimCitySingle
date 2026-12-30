@@ -74,7 +74,7 @@ class StrikeTest
     }
 
     @Test
-    void threeTicksPauseIncomeGrowthAndGoodsWithoutLosingPartialWork()
+    void strikePersistsWhileUnhappyAndPausesIncomeAndGoodsWithoutLosingPartialWork()
     {
         City city = town(1, -5000);
         Commercial shop = (Commercial) grid.getCell(0,0).getConstruction();
@@ -84,9 +84,9 @@ class StrikeTest
         strike.start();
         simulation.restoreEventState(EventState.capture(strike, 0, grid));
         int budget = city.getBudget();
-        for (int i = 3; i > 0; i--)
+        for (int i = 0; i < 5; i++)
         {
-            assertEquals(i, simulation.strikeTicksRemaining());
+            assertEquals(-1, simulation.strikeTicksRemaining());
             assertEquals(0, city.getGlobalEconomy());
             assertTrue(shop.isPowered());
             assertEquals(0, shop.getPollutionImpact());
@@ -97,6 +97,9 @@ class StrikeTest
             assertEquals(0, simulation.stockOf(Product.CLOTHING));
             assertEquals(1.0, shop.getEconomyGrowthRate());
         }
+        assertTrue(shop.isOnStrike());
+        city.restoreHappinessState(new City.HappinessState(0, false));
+        simulation.updateOfOneTick();
         assertFalse(shop.isOnStrike());
         assertNull(simulation.getActiveEventType());
         assertEquals(50, city.getGlobalEconomy());
@@ -106,10 +109,41 @@ class StrikeTest
     }
 
     @Test
-    void saveKeepsExactTargetsAndTimeAndDemolitionEndsLastClosure(@TempDir Path temp) throws IOException
+    void shopsReopenGraduallyAndCloseAgainIfHappinessWorsens()
     {
-        town(3, -5000);
+        City city = town(8, -15000);
+        Strike strike = new Strike(city, grid);
+        strike.start();
+        assertEquals(6, EventState.capture(strike, 0, grid).involved().size());
+
+        int penalty = city.saveHappinessState().penalty();
+        var original = EventState.capture(strike, 0, grid).involved();
+        city.restoreHappinessState(new City.HappinessState(penalty - 5000, false));
+        strike.updateOfOneTick();
+        var remaining = EventState.capture(strike, 1, grid).involved();
+        assertEquals(4, remaining.size());
+        assertTrue(original.containsAll(remaining));
+
+        city.restoreHappinessState(new City.HappinessState(penalty - 10000, false));
+        strike.updateOfOneTick();
+        assertEquals(2, EventState.capture(strike, 2, grid).involved().size());
+        city.decreaseGlobalHappiness(10000);
+        strike.updateOfOneTick();
+        assertEquals(6, EventState.capture(strike, 3, grid).involved().size());
+        assertFalse(strike.isFinished(100));
+
+        city.restoreHappinessState(new City.HappinessState(0, false));
+        strike.updateOfOneTick();
+        assertTrue(strike.isFinished(4));
+        assertTrue(EventState.capture(strike, 4, grid).involved().isEmpty());
+    }
+
+    @Test
+    void saveKeepsExactTargetsAndDemolitionReassignsClosures(@TempDir Path temp) throws IOException
+    {
+        City city = town(3, -5000);
         var controller = new Controller(grid, new StandardPolicy());
+        controller.restoreHappinessAndTerrorState(city.saveHappinessState(), null);
         controller.restoreEventState(new EventState(EventType.STRIKE, 0, null, -1, -1, false, 0,
                 List.of(), List.of(new EnergyManager.Position(0, 1))));
         controller.updateOfOneTick();
@@ -118,13 +152,17 @@ class StrikeTest
         saves.saveGame(controller, path);
         var loaded = saves.loadGame(path);
         assertEquals(EventType.STRIKE, loaded.getActiveEventType());
-        assertEquals(2, loaded.getCellState(0,1).strikeTicks());
+        assertEquals(-1, loaded.getCellState(0,1).strikeTicks());
         assertEquals(0, loaded.getCellState(0,0).strikeTicks());
         assertEquals(0, loaded.getCellState(0,2).strikeTicks());
         assertEquals(controller.getEconomy(), loaded.getEconomy());
         loaded.updateOfOneTick();
-        assertEquals(1, loaded.getCellState(0,1).strikeTicks());
+        assertEquals(-1, loaded.getCellState(0,1).strikeTicks());
         loaded.removeConstruction(0,1);
+        assertEquals(EventType.STRIKE, loaded.getActiveEventType());
+        assertEquals(1, loaded.getStrikingShopCount());
+        loaded.removeConstruction(0,0);
+        loaded.removeConstruction(0,2);
         assertNull(loaded.getActiveEventType());
     }
 }

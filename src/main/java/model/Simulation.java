@@ -159,8 +159,8 @@ public class Simulation{
 
     public int strikeTicksRemaining()
     {
-        if (activeEvent instanceof Strike strike)
-            return Math.max(0, strike.getTickDuration() - eventTicksPassed);
+        // -1 indica uno sciopero attivo senza una scadenza fissa.
+        if (activeEvent instanceof Strike) return -1;
         return 0;
     }
 
@@ -491,7 +491,7 @@ public class Simulation{
         boolean fireAtStart = activeEvent instanceof Fire;
         boolean quietPeriod = isUfoQuietPeriod(currentTick + 1);
 
-        if (quietPeriod && isEventActive())
+        if (quietPeriod && isEventActive() && !(activeEvent instanceof Strike))
         {
             /* Invasione nemica temporaneamente disattivata.
             // Durante la pausa UFO i superstiti non attaccano e non vengono rimpiazzati.
@@ -505,7 +505,8 @@ public class Simulation{
             }
             */
             // Gli eventi già in corso terminano prima dei due turni di
-            // preparazione; la città resta libera da eventi fino al 512.
+            // preparazione; non partono nuovi eventi fino al 512.
+            // Uno sciopero già attivo, invece, dipende ancora dalla felicità.
             activeEvent.end();
             activeEvent = null;
             eventTicksPassed = 0;
@@ -529,7 +530,7 @@ public class Simulation{
         }
         */
 
-        if (!quietPeriod && isEventActive())
+        if (isEventActive() && (!quietPeriod || activeEvent instanceof Strike))
         {
             activeEvent.updateOfOneTick();
             eventTicksPassed++;
@@ -931,7 +932,12 @@ public class Simulation{
 
     public void onConstructionRemoved(int row, int column)
     {
-        finishStrikeIfEmpty();
+        if (activeEvent instanceof Strike strike)
+        {
+            city.refreshStatistics();
+            strike.updateOfOneTick();
+            finishStrikeIfEmpty();
+        }
         if (activeEvent instanceof Fire fire)
         {
             fire.forget(grid.getCell(row, column));

@@ -706,6 +706,15 @@ public final class Controller
         return (long) getEconomy() - getMaintenance() - new WasteTreatmentPlant().getMaintenanceCost();
     }
 
+    // Conta i negozi attualmente chiusi per sciopero.
+    public int getStrikingShopCount()
+    {
+        int count = 0;
+        for (Construction building : grid.getConstructions())
+            if (building instanceof Commercial shop && shop.isOnStrike()) count++;
+        return count;
+    }
+
     // Restituisce la felicità totale della città.
     public int getHappiness()
     {

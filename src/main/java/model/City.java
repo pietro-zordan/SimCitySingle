@@ -63,7 +63,8 @@ public class City
     private void recalculateStatistics()
     {
         population = 0;
-        pollution = 0;
+        Traffic traffic = grid.trafficForStatistics();
+        pollution = traffic.pollution();
         economy = 0;
         happiness = 0;
         maintenance = 0;
@@ -77,9 +78,14 @@ public class City
             // Una centrale sospesa non deve lasciare entrate commerciali fantasma.
             if (!(construction instanceof EconomicBuilding) || construction.isPowered())
             {
-                economy += construction.getMoneyProduction();
+                int income = construction.getMoneyProduction();
+                if (construction instanceof EconomicBuilding)
+                    income = Math.round(income * (100 - traffic.impact(construction).loss()) / 100f);
+                economy += income;
             }
             happiness += construction.getHappinessImpact();
+            if (construction instanceof Residential home)
+                happiness -= traffic.impact(home).unhappiness();
             maintenance += construction.getMaintenanceCost();
 
             // Un edificio senza energia non offre posti di lavoro effettivi.

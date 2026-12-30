@@ -60,7 +60,7 @@ class StadiumTest
         }
         assertEquals(50140, city.getBudget());
         assertEquals(3000, city.getGlobalHappiness());
-        assertEquals(2400, city.getGlobalPollution());
+        assertEquals(Stadium.POLLUTION + 10, city.getGlobalPollution()); // accesso unico al 120%
         city.updateOfOneTick();
         assertEquals(150, city.getGlobalEconomy());
         grid.destroyArea(7, 7, 1);

@@ -5,13 +5,18 @@ import GUI.StreetTrips.Trip;
 import javafx.geometry.Point2D;
 import model.ConstructionType;
 import model.Product;
+import model.Road;
+import model.Traffic;
+import controller.Controller;
 import util.DayCycle;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -69,14 +74,20 @@ final class StreetTraffic
 
         Lane(Cell cell, Direction in, Direction out, double step, boolean junction)
         {
+            this(cell, in, out, step, junction, 5, 5);
+        }
+
+        Lane(Cell cell, Direction in, Direction out, double step, boolean junction,
+             double incoming, double outgoing)
+        {
             this.cell = cell;
             target = cell.next(out);
             this.in = in;
             this.out = out;
             double half = step / 2;
             Point2D center = new Point2D(cell.column * step + 15, cell.row * step + 15);
-            a = center.subtract(in.forward.multiply(half)).add(in.right.multiply(5));
-            d = center.add(out.forward.multiply(half)).add(out.right.multiply(5));
+            a = center.subtract(in.forward.multiply(half)).add(in.right.multiply(incoming));
+            d = center.add(out.forward.multiply(half)).add(out.right.multiply(outgoing));
 
             double handle;
             if (in == out)
@@ -169,7 +180,8 @@ final class StreetTraffic
     private final Random random;
     private final Set<Cell> roads = new HashSet<>();
     final Set<Cell> deliveries = new HashSet<>();
-    private final StreetTrips trips = new StreetTrips(roads);
+    private final Map<Cell, Controller.CellState> streetStates = new HashMap<>();
+    private final StreetTrips trips = new StreetTrips(roads, this::connectedTo);
     private final double[] rest = new double[FREIGHT_ID + 1];
     private final List<Cell> connected = new ArrayList<>();
     private final List<Vehicle> vehicles = new ArrayList<>();
@@ -205,6 +217,7 @@ final class StreetTraffic
         districts.clear();
         roadCount = 0;
         roads.clear();
+        streetStates.clear();
         deliveries.clear();
         trips.reset();
         Arrays.fill(rest, 0);
@@ -285,6 +298,14 @@ final class StreetTraffic
 
     void updateRoad(Cell cell, boolean road)
     {
+        updateRoad(cell, road, null);
+    }
+
+    void updateRoad(Cell cell, boolean road, Controller.CellState state)
+    {
+        var before = state == null ? streetStates.remove(cell) : streetStates.put(cell, state);
+        if (before != null && state != null && (before.roadKind() != state.roadKind()
+                || !java.util.Objects.equals(before.roadSection(), state.roadSection()))) changed = true;
         if (road)
         {
             changed |= roads.add(cell);
@@ -328,7 +349,7 @@ final class StreetTraffic
                 for (Direction side : DIRECTIONS)
                 {
                     Cell next = cell.next(side);
-                    if (unseen.remove(next)) streets.add(next);
+                    if (connectedTo(cell, next) && unseen.remove(next)) streets.add(next);
                     else if (gateway(cell, side)) entrances.add(new Entrance(cell, side));
                 }
             }
@@ -364,7 +385,7 @@ final class StreetTraffic
         List<Direction> exits = new ArrayList<>(4);
         for (Direction direction : DIRECTIONS)
         {
-            if (roads.contains(cell.next(direction)))
+            if (connectedTo(cell, cell.next(direction)))
             {
                 exits.add(direction);
             }
@@ -380,12 +401,45 @@ final class StreetTraffic
     // Una strada parallela al bordo non crea uscite a ogni casella.
     private boolean gateway(Cell cell, Direction out)
     {
-        return outside(cell.next(out)) && roads.contains(cell.next(out.opposite()));
+        return outside(cell.next(out)) && connectedTo(cell, cell.next(out.opposite()));
     }
 
-    private Lane lane(Cell cell, Direction in, Direction out)
+    // Le celle affiancate sono parti della stessa carreggiata, non incroci sullo spartitraffico.
+    boolean connectedTo(Cell cell, Cell next)
     {
-        return new Lane(cell, in, out, step, exits(cell).size() >= 3);
+        if (!roads.contains(next)) return false;
+        var a = streetStates.get(cell);
+        var b = streetStates.get(next);
+        if (a == null || b == null || a.roadKind() == null || b.roadKind() == null) return true;
+        return !Road.sameStrip(a.roadSection(), b.roadSection()) && Road.connects(a.roadKind(), a.roadSection(),
+                b.roadKind(), b.roadSection(), next.row - cell.row, next.column - cell.column);
+    }
+
+    // Ai due lati di un raccordo il veicolo passa per la stessa corsia della sezione più stretta.
+    private double offset(Cell cell, Direction motion, Direction side)
+    {
+        var state = streetStates.get(cell);
+        if (state == null || state.roadSection() == null) return 5;
+        var section = state.roadSection();
+        if (!Road.faces(section, side.dy, side.dx)) return 5;
+        var neighbor = streetStates.get(cell.next(side));
+        if (neighbor != null && neighbor.roadSection() == null) return 5;
+        if (neighbor != null && (neighbor.roadSection().width() < section.width()
+                || neighbor.roadSection().width() == section.width() && neighbor.roadKind().capacity < state.roadKind().capacity))
+        {
+            section = neighbor.roadSection();
+            state = neighbor;
+        }
+        int sign = motion.dx - motion.dy;
+        double fraction = state.roadKind() == Road.Kind.EXPRESSWAY ? 0.75 : 0.5;
+        double lane = CityTiles.mouth(0, section.width() - 1, state.roadKind()).lane(sign, fraction);
+        return sign * (lane - section.index() * step - 15);
+    }
+
+    Lane lane(Cell cell, Direction in, Direction out)
+    {
+        return new Lane(cell, in, out, step, exits(cell).size() >= 3,
+                offset(cell, in, in.opposite()), offset(cell, out, out));
     }
 
     private boolean valid(Vehicle vehicle)
@@ -399,13 +453,13 @@ final class StreetTraffic
             Cell next = lane.target;
             for (Direction turn : vehicle.remaining)
             {
+                if (!connectedTo(next, next.next(turn))) return false;
                 next = next.next(turn);
-                if (!roads.contains(next)) return false;
             }
         }
         return roads.contains(lane.cell)
-                && (vehicle.starting || roads.contains(lane.cell.next(from)) || gateway(lane.cell, from))
-                && (vehicle.lastBlock || roads.contains(lane.target) || gateway(lane.cell, lane.out));
+                && (vehicle.starting || connectedTo(lane.cell, lane.cell.next(from)) || gateway(lane.cell, from))
+                && (vehicle.lastBlock || connectedTo(lane.cell, lane.target) || gateway(lane.cell, lane.out));
     }
 
     // Se una strada è stata demolita, il viaggio finisce nell'ultima casella ancora percorribile.
@@ -415,7 +469,7 @@ final class StreetTraffic
         Direction in = vehicle.lane.out;
         Direction out = vehicle.remaining.pollFirst();
         vehicle.starting = false;
-        vehicle.lastBlock = out == null || (!roads.contains(cell.next(out)) && !gateway(cell, out));
+        vehicle.lastBlock = out == null || (!connectedTo(cell, cell.next(out)) && !gateway(cell, out));
         if (vehicle.lastBlock) out = vehicle.destination == null ? in : vehicle.destination.side();
         vehicle.lane = lane(cell, in, out);
         vehicle.progress = 0;
@@ -628,6 +682,9 @@ final class StreetTraffic
         boolean parking = v.lastBlock && v.destination != null;
         if (parking) targetSpeed *= 1 - 0.55 * v.progress;
         else if (v.lastBlock) targetSpeed *= Math.max(0.25, 1 - 1.65 * v.progress);
+        var state = streetStates.get(lane.cell);
+        if (state != null && state.roadKind() != null && !v.bike)
+            targetSpeed *= Traffic.level(state.traffic(), state.roadKind().capacity).speed;
         targetSpeed *= pace * v.kind.speed;
         v.speed += Math.max(-42 * dt, Math.min(24 * dt, targetSpeed - v.speed));
         double distance = v.speed * dt;
@@ -717,7 +774,7 @@ final class StreetTraffic
     {
         if (!chaseAllowed || chase != null || blastCenter != null) return false;
         var clear = deliveries.isEmpty() ? connected : connected.stream().filter(c -> !deliveries.contains(c)).toList();
-        chase = PoliceChase.find(clear, vehicles, step, random);
+        chase = PoliceChase.find(clear, vehicles, step, random, this);
         if (chase != null) nextChase = seconds + random.nextDouble(210, 390);
         return chase != null;
     }

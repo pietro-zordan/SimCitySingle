@@ -946,6 +946,7 @@ public final class GameView implements GameObserver
                 mailboxView.refresh();
                 statusView.updateBudget();
             }
+            controller.syncMatchTraffic();
             int matchRevenue = controller.claimMatchRevenue();
             if (matchRevenue > 0)
             {

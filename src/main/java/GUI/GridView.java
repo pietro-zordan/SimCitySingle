@@ -48,6 +48,7 @@ import javafx.util.Duration;
 import model.ConstructionType;
 import model.Product;
 import model.Road;
+import model.Traffic;
 import model.PortTrade;
 import model.ExplosionInfo;
 
@@ -520,6 +521,10 @@ public final class GridView
                 double percent = Math.round(1000.0 * state.traffic() / kind.capacity) / 10.0;
                 message = kind.label + "  ·  " + state.traffic() + " / " + kind.capacity
                         + " veicoli/tick  ·  " + Double.toString(percent).replace('.', ',') + "%";
+                var level = Traffic.level(state.traffic(), kind.capacity);
+                message += "\n" + level.label;
+                if (level.loss > 0) message += "  ·  ricavi sui viaggi coinvolti −" + level.loss + "%";
+                if (level.pollution > 0) message += "  ·  inquinamento +" + level.pollution;
                 if (canUpgrade(state)) message += "\nAmplia a " + selectedRoad.label + "  ·  "
                         + (selectedRoad.price - kind.price) + " €";
             }
@@ -537,6 +542,8 @@ public final class GridView
                 StringBuilder goods = new StringBuilder("Magazzino della città · limite ").append(PortTrade.CAPACITY_PER_PRODUCT).append(" per tipo");
                 for (Product product : Product.values())
                     goods.append("\n").append(ShopTiles.name(product)).append("  ").append(controller.stockOf(product));
+                int delay = controller.trafficImpact(row, column).delay();
+                if (delay > 0) goods.append("\nTraffico · consegne +").append(delay).append(" tick");
                 message = goods.toString();
             }
             else if (state.product() != null)
@@ -548,6 +555,11 @@ public final class GridView
                 else if (stock >= PortTrade.CAPACITY_PER_PRODUCT) status = "Magazzino pieno";
                 message = ShopTiles.name(state.product()) + "  ·  " + status
                         + "\nIn magazzino  " + stock + "  ·  limite " + PortTrade.CAPACITY_PER_PRODUCT;
+            }
+            else if (state.type() == ConstructionType.RESIDENTIAL)
+            {
+                int penalty = controller.trafficImpact(row, column).unhappiness();
+                if (penalty > 0) message = "Traffico · felicità −" + penalty;
             }
             else if (state.type() == ConstructionType.GRASS)
             {
@@ -569,6 +581,11 @@ public final class GridView
             {
                 message = "Energy: " + controller.getPowerPlantEnergyConsumed(row, column)
                         + " / " + controller.getPowerPlantEnergyCapacity(row, column);
+            }
+            if (state.powered() && (state.product() != null || state.type() == ConstructionType.INDUSTRIAL))
+            {
+                int loss = controller.trafficImpact(row, column).loss();
+                if (loss > 0) message += (message.isEmpty() ? "" : "\n") + "Traffico · ricavi −" + loss + "%";
             }
         }
 
@@ -981,10 +998,10 @@ public final class GridView
                 && (!Objects.equals(previous.roadKind(), state.roadKind())
                 || !Objects.equals(previous.roadSection(), state.roadSection()))))
         {
-            redrawRoad(row - 1, column);
-            redrawRoad(row + 1, column);
-            redrawRoad(row, column - 1);
-            redrawRoad(row, column + 1);
+            redrawApproach(row - 1, column);
+            redrawApproach(row + 1, column);
+            redrawApproach(row, column - 1);
+            redrawApproach(row, column + 1);
             // Aggiorna solo i quattro piccoli spazi tra questa cella e le adiacenti.
             refreshRoadSeam(row, column, true);
             refreshRoadSeam(row, column - 1, true);
@@ -1065,10 +1082,71 @@ public final class GridView
     {
         var a = renderedStates[row][col];
         var b = renderedStates[r][c];
-        if (a.roadSection() != null || b.roadSection() != null)
-            CityTiles.wideSeam(gc, x, y, gap, horizontal, a.roadSection(), b.roadSection(),
-                    a.roadKind(), trafficColor(a), coast(row, col));
+        if (Road.sameStrip(a.roadSection(), b.roadSection()))
+        {
+            gc.save();
+            gc.translate(x, y);
+            drawWideRoad(gc, a, true);
+            gc.restore();
+        }
+        else if (a.roadSection() != null && b.roadSection() != null)
+        {
+            Road.Kind kind = a.roadSection().width() <= b.roadSection().width() ? a.roadKind() : b.roadKind();
+            CityTiles.wideSeam(gc, x, y, gap, horizontal, a.roadSection(), b.roadSection(), kind, trafficColor(a));
+        }
         else CityTiles.roadSeam(gc, x, y, gap, horizontal, coast(row, col), trafficColor(a));
+    }
+
+    // Se cambia un innesto, il raccordo va ridisegnato su tutta la larghezza.
+    private void redrawApproach(int row, int column)
+    {
+        if (!isRoad(row, column)) return;
+        var section = renderedStates[row][column].roadSection();
+        if (section == null)
+        {
+            redrawRoad(row, column);
+            return;
+        }
+        boolean horizontal = section.axis() == Road.Axis.HORIZONTAL;
+        for (int i = 0; i < section.width(); i++)
+        {
+            int r = section.row() + (horizontal ? i : 0);
+            int c = section.column() + (horizontal ? 0 : i);
+            redrawRoad(r, c);
+            if (i + 1 < section.width()) refreshRoadSeam(r, c, !horizontal);
+        }
+    }
+
+    private void drawWideRoad(GraphicsContext gc, Controller.CellState state, boolean seam)
+    {
+        var section = state.roadSection();
+        CityTiles.wideRoad(gc, state.roadKind(), section, trafficColor(state),
+                opening(state, -1), opening(state, 1), seam);
+    }
+
+    private CityTiles.Mouth opening(Controller.CellState state, int step)
+    {
+        var section = state.roadSection();
+        boolean horizontal = section.axis() == Road.Axis.HORIZONTAL;
+        int first = -1, last = -1;
+        Road.Kind kind = state.roadKind();
+        for (int i = 0; i < section.width(); i++)
+        {
+            int row = section.row() + (horizontal ? i : 0);
+            int col = section.column() + (horizontal ? 0 : i);
+            int r = row + (horizontal ? 0 : step);
+            int c = col + (horizontal ? step : 0);
+            if (r < 0 || c < 0 || r >= renderedStates.length || c >= renderedStates[0].length)
+                return CityTiles.mouth(0, section.width() - 1, kind);
+            if (!roadsJoin(row, col, r, c)) continue;
+            if (first < 0) first = i;
+            last = i;
+            var neighbor = renderedStates[r][c];
+            if (neighbor.roadSection() == null || neighbor.roadSection().width() < section.width())
+                kind = neighbor.roadKind();
+        }
+        if (first < 0) return null;
+        return CityTiles.mouth(first, last, last - first + 1 == section.width() ? state.roadKind() : kind);
     }
 
     private void redrawRoad(int row, int column)
@@ -1144,7 +1222,7 @@ public final class GridView
             if (road)
             {
                 if (state.roadSection() != null)
-                    CityTiles.wideRoad(gc, state.roadKind(), state.roadSection(), trafficColor(state), north, east, south, west);
+                    drawWideRoad(gc, state, false);
                 else CityTiles.road(gc, row, col, north, east, south, west, coast, state.roadKind(), trafficColor(state));
             }
             else if (state.product() != null)

@@ -21,21 +21,31 @@ final class FireEngine
 
     FireEngine(List<Position> route, double time)
     {
+        this(route, time, null);
+    }
+
+    FireEngine(List<Position> route, double time, Controller controller)
+    {
         station = route.get(0);
         departure = time;
         // L'ultima cella è l'edificio. Il mezzo si ferma sulla strada precedente.
-        travel(route.subList(0, route.size() - 1), 0, time);
+        travel(route.subList(0, route.size() - 1), 0, time, controller);
         target = route.get(route.size() - 1);
         spraying = true;
     }
 
-    private void travel(List<Position> path, double offset, double time)
+    private void travel(List<Position> path, double offset, double time, Controller controller)
     {
         this.path = path;
         this.offset = offset;
         start = time;
         double length = path.size() - 1 - offset;
         duration = length > 0 ? Math.min(9, 0.65 + 0.28 * length) : 0;
+        if (controller != null && length > 0)
+        {
+            // Le sirene consentono di superare parte della coda.
+            duration *= 1 + (1 - controller.routeTraffic(path).speed);
+        }
     }
 
     double parked(double time) { return time - start - duration; }
@@ -86,7 +96,7 @@ final class FireEngine
         if (next.isEmpty())
         {
             // Se una demolizione ha isolato il mezzo, resta fermo finché dura l'incendio.
-            travel(List.of(from), 0, time);
+            travel(List.of(from), 0, time, controller);
             spraying = false;
             return;
         }
@@ -98,6 +108,6 @@ final class FireEngine
             if (next.size() > 1 && next.get(1).equals(before)) fraction = 1 - fraction;
             else next.add(0, before);
         }
-        travel(next, fraction, time);
+        travel(next, fraction, time, controller);
     }
 }

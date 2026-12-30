@@ -85,10 +85,10 @@ public class Fire extends Event{
         }
 
         grid.removeConstruction(cell.getRow(), cell.getColumn());
-        spread(cell);
+        spread(cell, 0);
     }
 
-    private void spread(Cell cell)
+    private void spread(Cell cell, int delayRisk)
     {
         int row = cell.getRow();
         int col = cell.getColumn();
@@ -107,7 +107,7 @@ public class Fire extends Event{
             if (grid.isInside(newRow, newColumn)) {
                 Cell neighbor = grid.getCell(newRow, newColumn);
                 if (isBurnable(neighbor)) {
-                    willItBurn(neighbor);
+                    willItBurn(neighbor, delayRisk);
                 }
             }
         }
@@ -128,8 +128,13 @@ public class Fire extends Event{
 
     public void willItBurn(Cell cell)
     {
+        willItBurn(cell, 0);
+    }
+
+    private void willItBurn(Cell cell, int delayRisk)
+    {
         if (!isBurnable(cell) || !involvedCells.add(cell)) return;
-        int chance = spreadPercent(cell.getConstruction() instanceof Park);
+        int chance = Math.min(100, spreadPercent(cell.getConstruction() instanceof Park) + delayRisk);
         if (random.nextInt(100) < chance)
         {
             queued.add(cell);
@@ -226,19 +231,21 @@ public class Fire extends Event{
     // Se l'intervento arriva dalla GUI deve corrispondere al mezzo realmente assegnato.
     public boolean extinguish(Cell target, Position station)
     {
-        routes();
-        Position assignedStation = assigned.get(target);
-        if (assignedStation == null || station != null && !station.equals(assignedStation)) return false;
-        return completeIntervention(target, assignedStation);
+        for (var route : routes())
+            if (destination(route) == target && (station == null || station.equals(route.get(0))))
+                return completeIntervention(route);
+        return false;
     }
 
-    private boolean completeIntervention(Cell target, Position station)
+    private boolean completeIntervention(List<Position> route)
     {
+        Cell target = destination(route);
+        Position station = route.get(0);
         if (!cellsToBurnNextTick.contains(target) || !isBurnable(target)
                 || !usedStations.add(station)) return false;
         cellsToBurnNextTick.remove(target);
         assigned.remove(target);
-        spread(target);
+        spread(target, grid.routeTraffic(route).spread);
         return true;
     }
 
@@ -248,7 +255,7 @@ public class Fire extends Event{
         // Completa solo gli interventi assegnati ai mezzi ancora disponibili.
         // Si fissano i percorsi prima di distruggere gli edifici rimasti.
         for (var route : routes())
-            completeIntervention(destination(route), route.get(0));
+            completeIntervention(route);
 
         for (Cell cell : new ArrayList<>(cellsToBurnNextTick))
             burn(cell);

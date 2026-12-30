@@ -9,7 +9,22 @@ public final class Port extends Construction
     public static final int MAINTENANCE_COST = 50;
 
     // I due posti seguono il molo anche quando la griglia si espande.
-    public record Cargo(PortTrade.Order first, PortTrade.Order waiting, boolean paid) { }
+    // Zero nei vecchi salvataggi e prima che il camion parta per la nave in testa.
+    public record Cargo(PortTrade.Order first, PortTrade.Order waiting, boolean paid, int readyTick)
+    {
+        public Cargo(PortTrade.Order first, PortTrade.Order waiting, boolean paid)
+        {
+            this(first, waiting, paid, 0);
+        }
+    }
+
+    boolean readyForDelivery(PortTrade.Order order, int tick, int delay)
+    {
+        if (order == null || order != cargo.first || cargo.paid) return false;
+        if (cargo.readyTick == 0 && delay > 0)
+            cargo = new Cargo(order, cargo.waiting, false, tick + delay);
+        return tick >= cargo.readyTick;
+    }
     private Cargo cargo = new Cargo(null, null, false);
     private final List<Integer> arrivals = new ArrayList<>();
 
@@ -40,7 +55,7 @@ public final class Port extends Construction
     void enqueue(PortTrade.Order order)
     {
         if (cargo.first == null) cargo = new Cargo(order, null, false);
-        else if (cargo.waiting == null) cargo = new Cargo(cargo.first, order, cargo.paid);
+        else if (cargo.waiting == null) cargo = new Cargo(cargo.first, order, cargo.paid, cargo.readyTick);
         else throw new IllegalStateException("Port full");
     }
 
@@ -63,7 +78,7 @@ public final class Port extends Construction
         }
         if (order == cargo.waiting)
         {
-            cargo = new Cargo(cargo.first, null, cargo.paid);
+            cargo = new Cargo(cargo.first, null, cargo.paid, cargo.readyTick);
             return true;
         }
         return false;

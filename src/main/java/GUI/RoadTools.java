@@ -29,7 +29,9 @@ import model.Traffic;
 final class RoadTools
 {
     static final Color GREEN = Color.web("#28ad68");
-    static final Color AMBER = Color.web("#efb535");
+    static final Color YELLOW = Color.web("#d6b62b");
+    static final Color AMBER = Color.web("#df8227");
+    static final Color BLOCKED = Color.web("#91294e");
     static final Color RED = Color.web("#e44c47");
 
     final Button roads = new Button("Strade");
@@ -69,7 +71,10 @@ final class RoadTools
         button.setContentDisplay(ContentDisplay.BOTTOM);
         button.setGraphicTextGap(4);
         button.setTooltip(new Tooltip("Mostra o nascondi la congestione sulla rete stradale"));
-        HBox legend = new HBox(4, dot(GREEN, "<80%"), dot(AMBER, "80–100%"), dot(RED, ">100%"));
+        VBox legend = new VBox(3,
+                new HBox(7, dot(GREEN, "0–60"), dot(YELLOW, "60–85"), dot(AMBER, "85–100%")),
+                new HBox(8, dot(RED, "100–150%"), dot(BLOCKED, ">150%")));
+        for (Node line : legend.getChildren()) ((HBox) line).setAlignment(Pos.CENTER);
         legend.setAlignment(Pos.CENTER);
         button.setOnAction(event -> {
             boolean visible = button.getGraphic() == null;
@@ -89,9 +94,14 @@ final class RoadTools
 
     static Color color(int load, int capacity)
     {
-        if (load > capacity) return RED;
-        if (load * 5 >= capacity * 4) return AMBER;
-        return GREEN;
+        return switch (Traffic.level(load, capacity))
+        {
+            case FREE -> GREEN;
+            case MODERATE -> YELLOW;
+            case HEAVY -> AMBER;
+            case JAM -> RED;
+            case BLOCKED -> BLOCKED;
+        };
     }
 
     private static GridPane demandTable(Function<ConstructionType, String> name)
@@ -108,10 +118,20 @@ final class RoadTools
             Integer demand = Traffic.DEMAND.get(type);
             if (demand == null) continue;
             String title = type == ConstructionType.STADIUM ? "Stadio aperto" : name.apply(type);
-            Label count = new Label(demand.toString());
+            String value = switch (type)
+            {
+                case RESIDENTIAL -> "0–" + demand + " secondo gli abitanti";
+                case STADIUM -> demand + " · partita " + Traffic.MATCH_TRIPS;
+                case COMMERCIAL -> demand + " · sciopero 0";
+                default -> demand.toString();
+            };
+            Label count = new Label(value);
             GridPane.setHalignment(count, javafx.geometry.HPos.RIGHT);
             table.addRow(row++, new Label(title), count);
         }
+        table.add(new Label("Senza corrente · 25% dei viaggi"), 0, row++, 2, 1);
+        table.add(new Label("Ricavi locali · oltre 85% −10% · oltre 100% −25% · oltre 150% −50%"), 0, row++, 2, 1);
+        table.add(new Label("Oltre 100% · inquinamento, disagi e ritardi per merci e soccorsi"), 0, row, 2, 1);
         for (Node node : table.getChildren())
         {
             Label label = (Label) node;

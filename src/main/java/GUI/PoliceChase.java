@@ -42,6 +42,11 @@ final class PoliceChase
     // Cerca un tratto continuo senza auto né incroci già impegnati.
     static PoliceChase find(List<Cell> connected, List<Vehicle> traffic, double step, Random random)
     {
+        return find(connected, traffic, step, random, null);
+    }
+
+    static PoliceChase find(List<Cell> connected, List<Vehicle> traffic, double step, Random random, StreetTraffic streets)
+    {
         var free = new HashSet<>(connected);
         for (Vehicle other : traffic)
         {
@@ -49,7 +54,7 @@ final class PoliceChase
             free.remove(other.lane.target);
         }
         if (free.size() < MIN_ROADS) return null;
-        var trips = new StreetTrips(free);
+        var trips = streets == null ? new StreetTrips(free) : new StreetTrips(free, streets::connectedTo);
         var starts = new ArrayList<>(free);
         List<Lane> best = List.of();
         for (int attempt = 0; attempt < 5 && best.size() < MAX_ROADS; attempt++)
@@ -63,11 +68,11 @@ final class PoliceChase
             while (!route.isEmpty() && lanes.size() < MAX_ROADS - 1)
             {
                 Direction out = route.removeFirst();
-                lanes.add(new Lane(cell, in, out, step, false));
+                lanes.add(streets == null ? new Lane(cell, in, out, step, false) : streets.lane(cell, in, out));
                 cell = cell.next(out);
                 in = out;
             }
-            lanes.add(new Lane(cell, in, in, step, false));
+            lanes.add(streets == null ? new Lane(cell, in, in, step, false) : streets.lane(cell, in, in));
             best = lanes;
         }
         return best.isEmpty() ? null : new PoliceChase(best, random.nextDouble() < CAPTURE_CHANCE);

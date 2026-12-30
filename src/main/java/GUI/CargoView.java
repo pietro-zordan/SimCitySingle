@@ -175,6 +175,7 @@ final class CargoView
             String price = ship.order.reward() + " €";
             if (ship.paid) result.setText("Consegnato   +" + price);
             else if (ship.departed) result.setText("Ordine non completato");
+            else if (ship.delay(this) > 0) result.setText("Traffico · attesa " + ship.delay(this) + " tick");
             else result.setText((complete ? "Carico disponibile" : "Scorte insufficienti") + "   ·   " + price);
             result.setText(ship.order.total() + " pezzi   ·   " + result.getText());
             result.setStyle("-fx-font-weight: bold; -fx-text-fill: " + (complete ? "#97f7bd" : "#ffd18b") + ";");

@@ -28,7 +28,7 @@ class TrafficTest
             game.placeRoad(EXPRESSWAY, 4, 5, Road.Axis.HORIZONTAL);
             game.placeRoad(MOTORWAY, 4, 6, Road.Axis.HORIZONTAL);
             grid.restoreConstruction(new Residential(), 3, 2);
-            assertEquals(30, game.getCellState(4, 2).traffic());
+            assertEquals(2, game.getCellState(4, 2).traffic()); // 10 abitanti senza corrente
             for (Road.Kind kind : Road.Kind.values())
                 assertEquals(kind, game.getCellState(4, 2 + kind.ordinal()).roadKind());
         }
@@ -40,11 +40,11 @@ class TrafficTest
         Grid grid = new Grid();
         grid.restoreConstruction(new Residential(), 0, 0);
         for (int i = 1; i < 395; i++) grid.restoreConstruction(new Road(), i / 20, i % 20);
-        assertEquals(15, grid.trafficAt(0, 1));
+        assertEquals(1, grid.trafficAt(0, 1));
         grid.placeConstruction(new Road(), 19, 15);
         assertTrue(grid.trafficEnabled());
-        assertEquals(15, grid.trafficAt(0, 1));
-        assertEquals(15, grid.trafficAt(1, 0));
+        assertEquals(1, grid.trafficAt(0, 1));
+        assertEquals(1, grid.trafficAt(1, 0));
     }
 
     @Test
@@ -68,15 +68,30 @@ class TrafficTest
         assertEquals(0, game.getBudget());
     }
 
+    private Residential fullHome()
+    {
+        var home = new Residential();
+        home.restoreState(50, 1, 1, 1, 0);
+        home.connectToPowerPlant(new PowerPlant());
+        return home;
+    }
+
+    private Industrial poweredIndustry()
+    {
+        var factory = new Industrial();
+        factory.connectToPowerPlant(new PowerPlant());
+        return factory;
+    }
+
     @Test
     void tripsCrossEachSegmentAndStopAtBrokenRoad()
     {
         Grid grid = new Grid(30, 30);
         for (int col = 1; col <= 5; col++) grid.restoreConstruction(new Road(), 1, col);
-        grid.restoreConstruction(new Residential(), 0, 1);
-        grid.restoreConstruction(new Industrial(), 0, 5);
+        grid.restoreConstruction(fullHome(), 0, 1);
+        grid.restoreConstruction(poweredIndustry(), 0, 5);
         for (int col = 1; col <= 5; col++) assertEquals(80, grid.trafficAt(1, col));
-        grid.restoreConstruction(new Residential(), 2, 1);
+        grid.restoreConstruction(fullHome(), 2, 1);
         assertEquals(110, grid.trafficAt(1, 3));
         grid.updateOfOneTick();
         assertEquals(110, grid.trafficAt(1, 3));
@@ -91,8 +106,8 @@ class TrafficTest
     {
         Grid grid = new Grid(30, 30);
         for (int i = 0; i < 4; i++) grid.restoreConstruction(new Road(), 1 + i / 2, 1 + i % 2);
-        grid.restoreConstruction(new Residential(), 0, 1);
-        grid.restoreConstruction(new Industrial(), 3, 2);
+        grid.restoreConstruction(fullHome(), 0, 1);
+        grid.restoreConstruction(poweredIndustry(), 3, 2);
         assertEquals(40, grid.trafficAt(1, 2));
         Controller game = new Controller(grid, new StandardPolicy());
         game.placeRoad(FOUR_LANES, 1, 2);
@@ -132,13 +147,13 @@ class TrafficTest
         game.placeRoad(SIX_LANES, 5,4,Road.Axis.VERTICAL);
         grid.restoreConstruction(new Residential(), 4,3);
         grid.restoreConstruction(new Industrial(), 5,6);
-        assertEquals(80, grid.trafficAt(4,4));
-        assertEquals(80, grid.trafficAt(4,5));
-        assertEquals(80, grid.trafficAt(5,4));
+        assertEquals(15, grid.trafficAt(4,4));
+        assertEquals(15, grid.trafficAt(4,5));
+        assertEquals(15, grid.trafficAt(5,4));
         Controller loaded = game.createProgress().restoreController();
         assertEquals(SIX_LANES, loaded.getCellState(4,5).roadKind());
         assertEquals(Road.Axis.VERTICAL, loaded.getCellState(4,5).roadSection().axis());
-        assertEquals(80, loaded.getCellState(4,5).traffic());
+        assertEquals(15, loaded.getCellState(4,5).traffic());
     }
 
     @Test

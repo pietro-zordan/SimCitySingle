@@ -39,9 +39,9 @@ final class FireBrigadeView extends Canvas
         double angle;
         boolean sharedStop;
 
-        Mission(List<Position> route, double time)
+        Mission(List<Position> route, double time, Controller controller)
         {
-            engine = new FireEngine(route, time);
+            engine = new FireEngine(route, time, controller);
         }
     }
 
@@ -86,7 +86,7 @@ final class FireBrigadeView extends Canvas
             }
             mission.engine.update(controller, orders.remove(station), fireActive, time);
         }
-        orders.forEach((station, route) -> missions.put(station, new Mission(route, time)));
+        orders.forEach((station, route) -> missions.put(station, new Mission(route, time, controller)));
 
         // Se due edifici affacciano sulla stessa strada, ciascun camion accosta dal suo lato.
         var stops = new LinkedHashMap<Position, Mission>();

@@ -392,6 +392,7 @@ public class Progress
         // Un elenco nullo mantiene compatibili le partite precedenti.
         controller.restoreMailbox(mailboxMessages);
 
+        controller.syncMatchTraffic();
         return controller;
     }
 

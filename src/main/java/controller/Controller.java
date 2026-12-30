@@ -193,6 +193,26 @@ public final class Controller
         return place(ConstructionFactory.create(type), row, column);
     }
 
+    public Traffic.Impact trafficImpact(int row, int column)
+    {
+        return grid.trafficImpact(grid.getCell(row, column).getConstruction());
+    }
+
+    public Traffic.Level routeTraffic(List<EnergyManager.Position> route)
+    {
+        return grid.routeTraffic(route);
+    }
+
+    // Sincronizza solo l'inizio e la fine della partita, mai il bilancio a ogni fotogramma.
+    public void syncMatchTraffic()
+    {
+        if (grid.setMatchTraffic(calendar.matchTime() >= 0 && hasOpenStadium()))
+        {
+            city.refreshStatistics();
+            notifyObservers();
+        }
+    }
+
     public boolean trafficEnabled() { return grid.trafficEnabled(); }
 
     public CellState placeRoad(Road.Kind kind, int row, int column)
@@ -309,6 +329,7 @@ public final class Controller
     {
         // Prima di un'eventuale ricostruzione assicurativa chiude la stagione del vecchio stadio.
         resetLostStadium();
+        grid.setMatchTraffic(calendar.matchTime() >= 0 && hasOpenStadium());
         boolean showCrimeWarning = simulation.updateOfOneTick();
 
         if (simulation.getCurrentTick() == MissileAttack.UNLOCK_TICK - 20)

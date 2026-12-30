@@ -34,6 +34,26 @@ class FireTest {
         }
     }
 
+    @Test
+    void delayedEnginesIncreaseSpreadOnlyOnTheirRoute()
+    {
+        var dice = mock(Random.class);
+        when(dice.nextInt(100)).thenReturn(54);
+        for (var kind : new model.Road.Kind[]{model.Road.Kind.CLASSIC, model.Road.Kind.FOUR_LANES})
+        {
+            Grid town = new Grid();
+            town.restoreConstruction(new FireStation(), 2, 1);
+            town.restoreConstruction(new model.Road(kind), 2, 2);
+            town.restoreConstruction(new model.Port(), 1, 2);
+            town.restoreConstruction(new TestBuilding(), 2, 3);
+            town.restoreConstruction(new Park(), 2, 4);
+            var event = new Fire(new City(town, new policies.StandardPolicy()), town, dice);
+            assertTrue(event.igniteBuilding(town.getCell(2, 3)));
+            assertTrue(event.extinguish(town.getCell(2, 3)));
+            assertEquals(kind == model.Road.Kind.CLASSIC, event.getQueuedCells().contains(town.getCell(2, 4)));
+        }
+    }
+
     // Prepara la griglia e l'evento incendio prima di ogni test.
     @BeforeEach
     void setUp() {

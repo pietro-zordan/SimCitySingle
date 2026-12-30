@@ -387,6 +387,8 @@ final class CityTiles
     static void road(GraphicsContext g, int row, int column, boolean north, boolean east, boolean south,
                      boolean west, Coast coast, Road.Kind kind, Color traffic)
     {
+        g.save();
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.BUTT);
         Color asphalt = traffic == null ? STREET : traffic;
         box(g, SHADE, 0, 0, 30, 30);
         g.setFill(asphalt);
@@ -403,6 +405,17 @@ final class CityTiles
         if (coast.east) box(g, asphalt, 26, 0, 4, 30);
 
         RoadShape shape = roadShape(north, east, south, west);
+        if (shape == RoadShape.CROSSROADS || shape == RoadShape.T_JUNCTION)
+        {
+            g.save();
+            g.translate(15, 15);
+            for (boolean open : new boolean[]{north, east, south, west})
+            {
+                if (open) box(g, WALL, -9, -9, 8, 1.3);
+                g.rotate(90);
+            }
+            g.restore();
+        }
         if (kind != null && kind != Road.Kind.CLASSIC)
         {
             laneMarkings(g, kind, shape, north, east, south, west);
@@ -431,83 +444,112 @@ final class CityTiles
             if (east) g.fillRect(20, 14.25, 7, 1.5);
         }
 
+        g.restore();
         if (hasLamp(row, column)) streetLamp(g, row, false);
     }
 
-    // Disegna una singola porzione trasversale della carreggiata, senza marciapiedi interni.
+    // Profilo del raccordo sul confine fra due tratti. Le coordinate includono il pixel fra celle.
+    record Mouth(double top, double bottom, double divider)
+    {
+        double center() { return (top + bottom) / 2; }
+        double lane(int side, double fraction)
+        {
+            return center() + side * (divider + fraction * (bottom - top - divider)) / 2;
+        }
+    }
+
+    static Mouth mouth(int first, int last, Road.Kind kind)
+    {
+        double edge = last == first ? 4 : 3;
+        double divider = switch (kind)
+        {
+            case MOTORWAY -> 10;
+            case EXPRESSWAY -> 3;
+            default -> 1.4;
+        };
+        return new Mouth(first * 31 + edge, last * 31 + 30 - edge, divider);
+    }
+
+    // Ritaglia lo stesso disegno nelle due o tre caselle e nel pixel di giunzione.
     static void wideRoad(GraphicsContext g, Road.Kind kind, Road.Section section, Color traffic,
-                         boolean north, boolean east, boolean south, boolean west)
+                         Mouth entry, Mouth exit, boolean seam)
     {
         g.save();
-        boolean horizontal = section.axis() == Road.Axis.HORIZONTAL;
-        if (!horizontal)
-        {
-            g.translate(30, 0);
-            g.rotate(90);
-        }
-        int index = horizontal ? section.index() : section.width()-1-section.index();
-        double top = index == 0 ? 3 : 0;
-        double bottom = index == section.width()-1 ? 27 : 30;
-        Color asphalt = traffic == null ? STREET : traffic;
-        box(g, SHADE, 0, 0, 30, 30);
-        box(g, asphalt, 0, top, 30, bottom-top);
-        double total = section.width()*30.0;
-        double center = total/2 - index*30;
-        Color median = kind == Road.Kind.MOTORWAY ? Color.web("#195943")
-                : kind == Road.Kind.EXPRESSWAY ? Color.web("#c2d4e5") : GOLD;
-        double medianWidth = kind == Road.Kind.MOTORWAY ? 10 : kind == Road.Kind.EXPRESSWAY ? 3 : 1;
-        double lo = Math.max(top, center-medianWidth/2), hi = Math.min(bottom, center+medianWidth/2);
-        if (hi > lo) box(g, median, 0, lo, 30, hi-lo);
+        if (section.axis() == Road.Axis.VERTICAL) g.transform(0, 1, 1, 0, 0, 0);
+        g.beginPath();
+        g.rect(0, 0, 30, seam ? 1 : 30);
+        g.clip();
+        g.translate(0, -31 * section.index() - (seam ? 30 : 0));
+        Mouth full = mouth(0, section.width() - 1, kind);
+        Mouth left = entry == null ? full : entry;
+        Mouth right = exit == null ? full : exit;
+        double height = section.width() * 31 - 1;
+        box(g, SHADE, 0, 0, 30, height);
+        band(g, traffic == null ? STREET : traffic, left, right, 1);
+        Color median = kind == Road.Kind.MOTORWAY ? TREE : kind == Road.Kind.EXPRESSWAY ? SHADE : GOLD;
+        band(g, median, left, right, 0);
         int lanes = kind == Road.Kind.EXPRESSWAY ? 2 : 3;
-        double span = (total/2 - 3 - medianWidth/2)/lanes;
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.BUTT);
         g.setStroke(WALL);
-        g.setLineWidth(1);
-        g.setLineDashes(5, 4);
-        for (int lane = 1; lane < lanes; lane++)
+        for (int side : new int[]{-1, 1})
         {
-            double left = center-medianWidth/2-lane*span;
-            double right = center+medianWidth/2+lane*span;
-            if (left > top && left < bottom) g.strokeLine(0,left,30,left);
-            if (right > top && right < bottom) g.strokeLine(0,right,30,right);
+            g.setLineWidth(0.9);
+            stripe(g, left, right, side, 0.96);
+            if (kind == Road.Kind.MOTORWAY) stripe(g, left, right, side, 0);
+            g.setLineDashes(5, 5);
+            g.setLineDashOffset(7.5);
+            for (int lane = 1; lane < lanes; lane++)
+                stripe(g, left, right, side, (double) lane / lanes);
+            g.setLineDashes();
         }
-        g.setLineDashes();
-        // La testata senza prosecuzione è delimitata: niente incroci laterali fittizi.
-        boolean start = horizontal ? west : north;
-        boolean end = horizontal ? east : south;
-        g.setFill(SHADE);
-        if (!start) g.fillRect(0,top,2,bottom-top);
-        if (!end) g.fillRect(28,top,2,bottom-top);
+        if (entry == null) box(g, SHADE, 0, 0, 2, height);
+        if (exit == null) box(g, SHADE, 28, 0, 2, height);
         g.restore();
     }
 
-    static void wideSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal,
-                         Road.Section a, Road.Section b, Road.Kind kind, Color traffic, Coast coast)
+    private static void band(GraphicsContext g, Color color, Mouth left, Mouth right, double fraction)
     {
-        Color asphalt = traffic == null ? STREET : traffic;
-        if (Road.sameStrip(a,b))
-        {
-            g.setFill(asphalt);
-            g.fillRect(x,y,horizontal ? gap : 30,horizontal ? 30 : gap);
-            if (a.width() == 2)
-            {
-                g.setFill(kind == Road.Kind.EXPRESSWAY ? Color.web("#c2d4e5") : GOLD);
-                g.fillRect(x,y,horizontal ? gap : 30,horizontal ? 30 : gap);
-            }
-            return;
-        }
-        // Un raccordo con una strada stretta mantiene la sua apertura centrale.
-        if (a == null || b == null)
-        {
-            roadSeam(g,x,y,gap,horizontal,coast,traffic);
-            return;
-        }
-        double start = Math.max(a.index()==0 ? 3 : 0, b.index()==0 ? 3 : 0);
-        double end = Math.min(a.index()==a.width()-1 ? 27 : 30, b.index()==b.width()-1 ? 27 : 30);
-        g.setFill(SHADE);
-        g.fillRect(x,y,horizontal ? gap : 30,horizontal ? 30 : gap);
-        g.setFill(asphalt);
-        if (horizontal) g.fillRect(x,y+start,gap,end-start);
-        else g.fillRect(x+start,y,end-start,gap);
+        double y1 = left.lane(-1, fraction), y2 = right.lane(-1, fraction);
+        double y3 = right.lane(1, fraction), y4 = left.lane(1, fraction);
+        g.setFill(color);
+        g.beginPath();
+        g.moveTo(0, y1);
+        g.bezierCurveTo(10, y1, 20, y2, 30, y2);
+        g.lineTo(30, y3);
+        g.bezierCurveTo(20, y3, 10, y4, 0, y4);
+        g.closePath();
+        g.fill();
+    }
+
+    private static void stripe(GraphicsContext g, Mouth left, Mouth right, int side, double fraction)
+    {
+        double a = left.lane(side, fraction), b = right.lane(side, fraction);
+        g.beginPath();
+        g.moveTo(0, a);
+        g.bezierCurveTo(10, a, 20, b, 30, b);
+        g.stroke();
+    }
+
+    // I raccordi longitudinali usano il profilo della strada più stretta.
+    static void wideSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal,
+                         Road.Section a, Road.Section b, Road.Kind kind, Color traffic)
+    {
+        int index = Math.min(a.index(), b.index());
+        int width = Math.min(a.width(), b.width());
+        Mouth edge = mouth(0, width - 1, kind);
+        g.save();
+        g.translate(x, y);
+        if (!horizontal) g.transform(0, 1, 1, 0, 0, 0);
+        box(g, SHADE, 0, 0, gap, 30);
+        double start = index == 0 ? 3 : 0;
+        double end = index == width - 1 ? 27 : 30;
+        box(g, traffic == null ? STREET : traffic, 0, start, gap, end - start);
+        double top = Math.max(0, edge.lane(-1, 0) - 31 * index);
+        double bottom = Math.min(30, edge.lane(1, 0) - 31 * index);
+        if (bottom > top)
+            box(g, kind == Road.Kind.MOTORWAY ? TREE : kind == Road.Kind.EXPRESSWAY ? SHADE : GOLD,
+                    0, top, gap, bottom - top);
+        g.restore();
     }
 
     // La mezzeria e le corsie seguono le curve. Negli incroci resta libero il centro.
@@ -521,6 +563,12 @@ final class CityTiles
         if (kind == Road.Kind.EXPRESSWAY) median = Color.web("#c2d4e5");
         if (kind == Road.Kind.MOTORWAY) median = Color.web("#195943");
 
+        if (shape == RoadShape.ISOLATED)
+        {
+            g.beginPath();
+            g.rect(4, 4, 22, 22);
+            g.clip();
+        }
         g.translate(15, 15);
         boolean[] exits = {north, east, south, west};
         for (int side = 0; side < 4; side++, g.rotate(90))

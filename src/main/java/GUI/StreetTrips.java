@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 
 // Ogni viaggio ha una meta. La ricerca si fa alla partenza, mai a ogni fotogramma.
 final class StreetTrips
@@ -23,9 +24,17 @@ final class StreetTrips
     private final Set<Cell> roads;
     private static final Direction[] DIRECTIONS = Direction.values();
 
+    private final BiPredicate<Cell, Cell> connected;
+
     StreetTrips(Set<Cell> roads)
     {
+        this(roads, (a, b) -> true);
+    }
+
+    StreetTrips(Set<Cell> roads, BiPredicate<Cell, Cell> connected)
+    {
         this.roads = roads;
+        this.connected = connected;
     }
 
     void reset()
@@ -155,7 +164,7 @@ final class StreetTrips
             {
                 Direction out = DIRECTIONS[(first + i) % DIRECTIONS.length];
                 Cell next = cell.next(out);
-                if (!roads.contains(next)) continue;
+                if (!roads.contains(next) || !connected.test(cell, next)) continue;
                 connections++;
                 if (incoming.containsKey(next)) continue;
                 incoming.put(next, out);

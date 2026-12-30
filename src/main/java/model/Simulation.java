@@ -131,7 +131,8 @@ public class Simulation{
     public boolean deliverCargo(int row, int column, PortTrade.Order order)
     {
         Port port = availablePort(row, column);
-        return port != null && trade.deliver(port, order, city);
+        return port != null && port.readyForDelivery(order, currentTick, grid.trafficImpact(port).delay())
+                && trade.deliver(port, order, city);
     }
 
     // L'arrivo resta nella quota dei dodici tick. Una nave perduta non viene sostituita gratis.

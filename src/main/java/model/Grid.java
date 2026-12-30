@@ -24,8 +24,47 @@ public class Grid
     public int trafficAt(int row, int column)
     {
         if (!trafficEnabled() || !(getCell(row, column).getConstruction() instanceof Road)) return 0;
-        if (traffic == null) traffic = new Traffic(this, ORTHOGONAL_DIRECTIONS);
-        return traffic.at(row, column);
+        return traffic().at(row, column);
+    }
+
+    private boolean matchActive;
+
+    public boolean setMatchTraffic(boolean active)
+    {
+        if (matchActive == active) return false;
+        matchActive = active;
+        traffic = null;
+        return true;
+    }
+
+    private Traffic traffic()
+    {
+        if (traffic == null) traffic = new Traffic(this, ORTHOGONAL_DIRECTIONS, matchActive);
+        return traffic;
+    }
+
+    Traffic trafficForStatistics()
+    {
+        if (traffic != null && !traffic.current(matchActive)) traffic = null;
+        return traffic();
+    }
+
+    public Traffic.Impact trafficImpact(Construction building)
+    {
+        return traffic().impact(building);
+    }
+
+    public Traffic.Level routeTraffic(List<EnergyManager.Position> route)
+    {
+        Traffic.Level worst = Traffic.Level.FREE;
+        for (var point : route)
+        {
+            int r = point.row(), c = point.column();
+            if (!(getCell(r, c).getConstruction() instanceof Road road)) continue;
+            Traffic.Level level = Traffic.level(trafficAt(r, c), road.kind().capacity);
+            if (level.ordinal() > worst.ordinal()) worst = level;
+        }
+        return worst;
     }
 
     private void checkRoad(Construction building)
@@ -815,7 +854,6 @@ public class Grid
        Rimuove quelle che non possono più rimanere nella griglia. */
     public void updateOfOneTick()
     {
-        traffic = null;
         long started = PerformanceMonitor.start();
         energyManager.updatePowerConnections();
         PerformanceMonitor.end("Griglia: rete elettrica", started);
@@ -862,6 +900,8 @@ public class Grid
         }
 
         fillTrappedCellsWithGrass();
+        // Se domanda e rete sono stabili, conserva i percorsi anche nella città 40×40.
+        if (traffic != null && !traffic.current(matchActive)) traffic = null;
         PerformanceMonitor.end("Griglia: aggiornamento costruzioni", started);
     }
 

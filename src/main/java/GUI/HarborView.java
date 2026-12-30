@@ -603,6 +603,14 @@ final class HarborView extends Pane
                     && Math.abs(local.getY() - size / 2) <= size * 0.10 + 3;
         }
 
+        int delay(CargoView market)
+        {
+            if (!moored || paid || order == null) return 0;
+            var cargo = market.cargoAt(pier.row, pier.col);
+            if (cargo == null || cargo.first() != order) return 0;
+            return Math.max(0, cargo.readyTick() - market.tick());
+        }
+
         String status()
         {
             if (departed) return "In partenza";

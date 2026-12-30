@@ -314,12 +314,13 @@ public class Main
         addShortcut(shortcuts, 15, "Gattini che giocano in strada", "⌘ + ⇧ + J");
         addShortcut(shortcuts, 16, "Distruggi la strada sotto il cursore", "⌘ + ⇧ + D");
         addShortcut(shortcuts, 17, "Vai alla partita ufficiale e apri le scommesse", "⌘ + ⇧ + O / F8");
-        addSection(shortcuts, 18, "Mappa espansa");
-        addShortcut(shortcuts, 19, "Zoom avanti e indietro", "+ / − o rotellina");
-        addShortcut(shortcuts, 20, "Sposta la visuale", "←  ↑  ↓  →");
+        addShortcut(shortcuts, 18, "Diminuisci la felicità di 10.000 punti", "⌘ + ⇧ + H");
+        addSection(shortcuts, 19, "Mappa espansa");
+        addShortcut(shortcuts, 20, "Zoom avanti e indietro", "+ / − o rotellina");
+        addShortcut(shortcuts, 21, "Sposta la visuale", "←  ↑  ↓  →");
 
-        addSection(shortcuts, 21, "Menu iniziale");
-        addShortcut(shortcuts, 22, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
+        addSection(shortcuts, 22, "Menu iniziale");
+        addShortcut(shortcuts, 23, "Azzera subito tutti gli obiettivi", "⌘ + ⇧ + A");
 
         var list = new javafx.scene.control.ScrollPane(shortcuts);
         list.setFitToWidth(true);

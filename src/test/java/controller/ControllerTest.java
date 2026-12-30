@@ -28,6 +28,21 @@ class ControllerTest {
     }
 
     @Test
+    void debugHappinessPenaltyAccumulatesWithoutAdvancingTickAndSurvivesSaving()
+    {
+        Controller game = new Controller();
+        TestObserver observer = new TestObserver();
+        game.addObserver(observer);
+        int initial = game.getHappiness();
+        game.decreaseHappinessForTesting();
+        game.decreaseHappinessForTesting();
+        assertEquals(initial - 20000, game.getHappiness());
+        assertEquals(0, game.getCurrentTick());
+        assertEquals(2, observer.getRefreshCount());
+        assertEquals(game.getHappiness(), game.createProgress().restoreController().getHappiness());
+    }
+
+    @Test
     void cruiseWreckAffectsActualHomesAndRefreshesTheCityOnce()
     {
         Grid grid = new Grid();

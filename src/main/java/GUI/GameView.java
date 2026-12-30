@@ -71,6 +71,7 @@ public final class GameView implements GameObserver
     private boolean monsterKeyHeld;
     private boolean roadKeyHeld;
     private boolean matchKeyHeld;
+    private boolean happinessKeyHeld;
     private final ChartView chartView;
     private final GameStatusView statusView;
     private final ConstructionToolbarView constructionToolbarView;
@@ -821,6 +822,21 @@ public final class GameView implements GameObserver
             if (event.getEventType() == KeyEvent.KEY_RELEASED
                     && (event.getCode() == KeyCode.O || event.getCode() == KeyCode.F8))
                 matchKeyHeld = false;
+            if (event.getEventType() == KeyEvent.KEY_RELEASED && event.getCode() == KeyCode.H)
+                happinessKeyHeld = false;
+            if (event.getEventType() == KeyEvent.KEY_PRESSED && event.getCode() == KeyCode.H
+                    && event.isShiftDown() && (event.isMetaDown() || event.isControlDown()))
+            {
+                if (!happinessKeyHeld && canInteract() && !sea.isVisible()
+                        && !(gameScene.getFocusOwner() instanceof javafx.scene.control.TextInputControl))
+                {
+                    happinessKeyHeld = true;
+                    controller.decreaseHappinessForTesting();
+                    showToast("Felicità -10000 · Totale: " + controller.getHappiness());
+                }
+                event.consume();
+                return;
+            }
             // Intercetta il comando prima dei controlli JavaFX, anche con una lettera aperta.
             if (event.getEventType() == KeyEvent.KEY_PRESSED
                     && (event.getCode() == KeyCode.F8

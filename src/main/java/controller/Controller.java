@@ -712,6 +712,13 @@ public final class Controller
         return city.getGlobalHappiness();
     }
 
+    // Comando di sviluppo: applica il normale malus temporaneo, senza avanzare il turno.
+    public void decreaseHappinessForTesting()
+    {
+        city.decreaseGlobalHappiness(10000);
+        notifyObservers();
+    }
+
     // Restituisce il numero di cittadini disoccupati.
     public int getUnemployed(){return city.getGlobalUnemployed(); }
 

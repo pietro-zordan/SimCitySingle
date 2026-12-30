@@ -85,6 +85,7 @@ final class DayNightView
     Runnable onClock = () -> { };
     Runnable onMapFrame = () -> { };
     private boolean atSea;
+    private double coughIntensity;
     private boolean decidingTick;
     private java.util.function.BooleanSupplier stadiumAvailable = () -> true;
     private SoundManager soundManager;
@@ -278,6 +279,7 @@ final class DayNightView
             var thunder = weather.thunder(time);
             if (thunder != null) soundManager.playThunder(thunder.strength(), thunder.x() * 2 - 1);
             soundManager.updateAmbience(time, CYCLE_SECONDS, skyline.skyTime);
+            soundManager.updateSmog(time, weatherAllowed() && !atSea ? coughIntensity : 0);
         }
     }
 
@@ -438,6 +440,8 @@ final class DayNightView
 
     void dispatch(Controller controller)
     {
+        effects.smog.setPollution(controller.getPollution());
+        coughIntensity = controller.getPopulation() > 0 ? Smog.intensity(controller.getPollution()) : 0;
         brigade.dispatch(controller, seconds);
     }
 

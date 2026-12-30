@@ -23,6 +23,8 @@ public class SoundManager
     private double snowIntensity;
     private final AudioTrack thunder;
     private final AudioTrack wetTires;
+    private final AudioTrack cough;
+    private double nextCough = Double.NaN;
     private final AudioTrack rainPlayer;
     private double rainIntensity;
     private final AudioTrack seaTheme;
@@ -91,6 +93,7 @@ public class SoundManager
         }
         thunder = loadClip("thunder.wav");
         wetTires = loadClip("wet_tires.wav");
+        cough = loadClip("smog_cough.wav");
         rainPlayer = loadLoop("city_rain.wav");
         snowBells = loadClip("snow_bells.wav");
         seaTheme = loadClip("sea_theme.wav");
@@ -490,6 +493,7 @@ public class SoundManager
         // Il meteo della città continua anche durante l'incontro.
         policeSiren.stop();
         stopSite();
+        updateSmog(0, 0);
         atSea = true;
         setFireBrigade(0, false);
         silenceAmbience();
@@ -608,6 +612,23 @@ public class SoundManager
             rainPlayer.play();
         }
         rainIntensity = intensity;
+    }
+
+    // Usa il tempo del paesaggio e lascia spazio alle sirene e agli altri suoni della città.
+    public void updateSmog(double time, double intensity)
+    {
+        if (atSea || intensity <= 0)
+        {
+            if (cough.isPlaying()) cough.stop();
+            nextCough = Double.NaN;
+            return;
+        }
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        if (Double.isNaN(nextCough)) nextCough = time + random.nextDouble(3, 7);
+        if (time < nextCough || eventAudible() || cough.isPlaying()
+                || (currentCue != null && currentCue.isPlaying())) return;
+        cough.play(0.13 + 0.13 * intensity, random.nextDouble(-0.65, 0.65), random.nextDouble(0.90, 1.08));
+        nextCough = time + random.nextDouble(18, 32) - intensity * 8;
     }
 
     // Un passaggio discreto, solo con pioggia e senza coprire altri effetti.
@@ -764,6 +785,7 @@ public class SoundManager
         setSnowIntensity(0);
         setRainIntensity(0);
         thunder.stop();
+        updateSmog(0, 0);
         lastSeaTime = 0;
         daytime.reset();
         silenceAmbience();

@@ -15,6 +15,7 @@ import java.util.Random;
 // Sopra la griglia, sotto i pannelli. I livelli si spostano senza ridisegnare ogni fotogramma.
 final class WeatherEffects extends Pane
 {
+    final Smog smog = new Smog();
     private final Canvas fogBack = new Canvas();
     private final Canvas fogFront = new Canvas();
     private final Canvas clouds = new Canvas();
@@ -40,7 +41,7 @@ final class WeatherEffects extends Pane
         setManaged(false);
         setMouseTransparent(true);
         setVisible(false);
-        getChildren().addAll(fogBack, fogFront, clouds, charge, lightning, manual);
+        getChildren().addAll(smog, fogBack, fogFront, clouds, charge, lightning, manual);
     }
 
     void draw(Pane root, double time, WeatherCycle weather, double lights)
@@ -49,7 +50,8 @@ final class WeatherEffects extends Pane
         double storm = weather.storm();
         var strike = weather.flash(time);
         var single = weather.manualFlash(time);
-        setVisible(root != null && getParent() != null && (mist > 0 || storm > 0 || strike != null || single != null));
+        boolean hazy = viewport != null && smog.advance(time);
+        setVisible(root != null && getParent() != null && (hazy || mist > 0 || storm > 0 || strike != null || single != null));
         if (!isVisible()) return;
 
         Point2D origin = getParent().sceneToLocal(root.localToScene(0, 0));
@@ -58,6 +60,7 @@ final class WeatherEffects extends Pane
         double h = corner.getY() - origin.getY();
         if (w <= 0 || h <= 0) return;
         resizeRelocate(origin.getX(), origin.getY(), w, h);
+        if (hazy) smog.drift(viewport.visibleIsland(this), time, lights);
         fogBack.setVisible(mist > 0);
         fogFront.setVisible(mist > 0);
         clouds.setVisible(storm > 0);

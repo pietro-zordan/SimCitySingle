@@ -103,7 +103,8 @@ public final class GameStatusView
 
         statsLabel.setText(
                 "Population: " + controller.getPopulation() + "\n"
-                        + "Pollution: " + controller.getPollution() + "\n"
+                        + "Pollution: " + controller.getPollution()
+                        + (controller.getPollution() > Smog.LIMIT ? "  ·  SMOG" : "") + "\n"
                         + "Economy: " + controller.getEconomy() + "\n"
                         + "Happiness: " + controller.getHappiness() + "\n"
                         + "Energy: " + controller.getTotalEnergyDemand()

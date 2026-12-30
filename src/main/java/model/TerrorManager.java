@@ -96,9 +96,9 @@ public class TerrorManager {
 
     // Controlla se la felicità è scesa di almeno 1200 punti rispetto a uno degli ultimi tre tick.
     private boolean hasSuddenHappinessDrop(int currentHappiness) {
-        return happinessOneTickAgo - currentHappiness >= HAPPINESS_DROP_THRESHOLD
-                || happinessTwoTicksAgo - currentHappiness >= HAPPINESS_DROP_THRESHOLD
-                || happinessThreeTicksAgo - currentHappiness >= HAPPINESS_DROP_THRESHOLD;
+        return happinessOneTickAgo - (long) currentHappiness >= HAPPINESS_DROP_THRESHOLD
+                || happinessTwoTicksAgo - (long) currentHappiness >= HAPPINESS_DROP_THRESHOLD
+                || happinessThreeTicksAgo - (long) currentHappiness >= HAPPINESS_DROP_THRESHOLD;
     }
 
     // Fa scorrere lo storico della felicità mantenendo gli ultimi tre valori.

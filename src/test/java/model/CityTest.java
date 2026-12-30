@@ -219,4 +219,19 @@ class CityTest {
 
         assertEquals(10, poorCity.getBudget());
     }
+
+    @Test
+    void severePenaltiesNeverTurnIntoPositiveHappiness()
+    {
+        var factory = new Industrial();
+        factory.connectToPowerPlant(new PowerPlant());
+        grid.restoreConstruction(factory, 1, 5);
+        city.refreshStatistics();
+        city.decreaseGlobalHappiness(Integer.MAX_VALUE);
+        assertEquals(Integer.MIN_VALUE, city.getGlobalHappiness());
+        city.decreaseGlobalHappiness(1000);
+        city.refreshStatistics();
+        assertEquals(Integer.MIN_VALUE, city.getGlobalHappiness());
+        assertEquals(Integer.MAX_VALUE, city.saveHappinessState().penalty());
+    }
 }

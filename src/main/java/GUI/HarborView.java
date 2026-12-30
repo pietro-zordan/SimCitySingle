@@ -291,9 +291,9 @@ final class HarborView extends Pane
                 if (!pier.loaded) restoreShips(pier, time);
         }
 
-        // Durante un evento bloccante si conserva il tempo di sosta, anche fuori inquadratura.
+        // Il ritardo del camion è in tick. La sosta in secondi riparte solo quando può consegnare.
         for (Ship ship : ships)
-            ship.pause(!ready && ship.moored && !ship.departed, time);
+            ship.pause(ship.moored && !ship.departed && (!ready || ship.delay(market) > 0), time);
         if (ready)
         {
             advanceVisits(time);
@@ -310,6 +310,7 @@ final class HarborView extends Pane
                 ship.lastAttempt = market.tick();
                 ship.paid = market.deliver(ship.pier.row, ship.pier.col, ship.order);
                 if (ship.paid) ship.paidAt = time;
+                else if (ship.delay(market) > 0) ship.pause(true, time);
             }
         }
     }
@@ -565,7 +566,7 @@ final class HarborView extends Pane
             setManaged(false);
         }
 
-        // Solo le animazioni bloccanti sospendono il tempo di sosta, non lo zoom.
+        // Le animazioni bloccanti e il traffico sospendono la sosta anche fuori inquadratura.
         void pause(boolean paused, double time)
         {
             if (paused && pausedAt < 0) pausedAt = time;

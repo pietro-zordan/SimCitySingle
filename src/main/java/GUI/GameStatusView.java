@@ -137,17 +137,18 @@ public final class GameStatusView
         boolean striking = controller.isStrikeActive();
         if (eventType != null || striking)
         {
-            String bannerText = "Evento in corso:";
+            boolean otherEvent = eventType != null && eventType != EventType.STRIKE;
+            String bannerText = striking && otherEvent ? "ONGOING EVENTS" : "ONGOING EVENT";
             if (striking)
-                bannerText += "\nSCIOPERO\nNegozi chiusi: " + controller.getStrikingShopCount();
+                bannerText += "\nSTRIKE\nClosed shops: " + controller.getStrikingShopCount();
 
-            if (eventType != null && eventType != EventType.STRIKE)
+            if (otherEvent)
             {
-                bannerText += "\n" + eventType.getDisplayName().toUpperCase();
+                bannerText += "\n" + eventType.getDisplayName().toUpperCase(java.util.Locale.ROOT);
                 if (eventType == EventType.FIRE && !controller.hasFlames())
-                    bannerText += "\nFiamme spente\nFocolai al prossimo tick";
+                    bannerText += "\nFlames out\nNew fires next tick";
                 if (eventType == EventType.TSUNAMI)
-                    bannerText += "\nProvenienza: "
+                    bannerText += "\nFrom: "
                             + getTsunamiCardinalDirection(controller.getActiveTsunamiDirection());
             }
 
@@ -160,14 +161,14 @@ public final class GameStatusView
         }
     }
 
-    // Converte il codice di direzione dello Tsunami (UP, DOWN, LEFT, RIGHT) nei corrispondenti punti cardinali in italiano.
+    // Converte il codice di direzione dello Tsunami (UP, DOWN, LEFT, RIGHT) nei corrispondenti punti cardinali in inglese.
     private String getTsunamiCardinalDirection(String direction)
     {
-        if ("UP".equals(direction)) return "Nord";
-        if ("DOWN".equals(direction)) return "Sud";
-        if ("LEFT".equals(direction)) return "Ovest";
-        if ("RIGHT".equals(direction)) return "Est";
-        return "Sconosciuta";
+        if ("UP".equals(direction)) return "North";
+        if ("DOWN".equals(direction)) return "South";
+        if ("LEFT".equals(direction)) return "West";
+        if ("RIGHT".equals(direction)) return "East";
+        return "Unknown";
     }
 
     // Restituisce il pannello VBox contenente tutte le informazioni di stato della citta.

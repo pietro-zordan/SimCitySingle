@@ -7,8 +7,8 @@ import java.util.*;
    senza affidare queste responsabilità alle singole centrali. */
 public class EnergyManager {
     private static final int BASE_MAX_ENERGY_SERVED = 10000;
-    private int expansionRequestedAtDemand = -1;
-    private long requestedEnergyDemand;
+    public record ExpansionRequest(int demand, long futureDemand) { }
+    private ExpansionRequest expansionRequest;
     private int maxEnergyServed = BASE_MAX_ENERGY_SERVED;
 
     private final Grid grid;
@@ -477,8 +477,7 @@ public class EnergyManager {
         if (demand > capacity) return;
         long futureDemand = (long) demand + construction.getPowerConsumption();
         if (futureDemand > capacity) {
-            expansionRequestedAtDemand = demand;
-            requestedEnergyDemand = futureDemand;
+            expansionRequest = new ExpansionRequest(demand, futureDemand);
         }
     }
 
@@ -486,15 +485,26 @@ public class EnergyManager {
     public boolean shouldShowNuclearPlant() {
         int demand = getTotalEnergyDemand();
         int capacity = getMaxEnergyServed();
-        if (expansionRequestedAtDemand != demand) {
-            expansionRequestedAtDemand = -1;
-            requestedEnergyDemand = 0;
+        return pendingExpansion(demand, capacity) != null || demand > capacity;
+    }
+
+    // Una richiesta scade se cambia la domanda o se la rete è già sufficiente.
+    private ExpansionRequest pendingExpansion(int demand, int capacity) {
+        if (expansionRequest != null && (expansionRequest.demand() != demand
+                || expansionRequest.futureDemand() <= capacity)) {
+            expansionRequest = null;
         }
-        if (requestedEnergyDemand <= capacity) {
-            expansionRequestedAtDemand = -1;
-            requestedEnergyDemand = 0;
-        }
-        return demand > capacity || requestedEnergyDemand > capacity;
+        return expansionRequest;
+    }
+
+    ExpansionRequest saveExpansionRequest() {
+        if (expansionRequest == null) return null;
+        return pendingExpansion(getTotalEnergyDemand(), getMaxEnergyServed());
+    }
+
+    void restoreExpansionRequest(ExpansionRequest request) {
+        expansionRequest = request;
+        if (request != null) pendingExpansion(getTotalEnergyDemand(), getMaxEnergyServed());
     }
 
     // Restituisce il limite massimo attuale della rete, aggiornandolo in base alle centrali nucleari presenti.

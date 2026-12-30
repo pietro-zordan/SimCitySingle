@@ -1,6 +1,10 @@
 package model;
 
+import com.google.gson.Gson;
+import controller.Controller;
 import org.junit.jupiter.api.Test;
+import policies.StandardPolicy;
+import progress.Progress;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -213,5 +217,20 @@ class EnergyManagerTest
         }
 
         return industrials;
+    }
+
+    @Test
+    void pendingGridExpansionSurvivesSavingAndExpiresAfterOnePlant()
+    {
+        Grid grid = new Grid();
+        createIndustrials(grid, 10);
+        grid.requestEnergyExpansion(new Residential());
+        var game = new Controller(grid, new StandardPolicy());
+        assertTrue(game.shouldShowNuclearPlant());
+        var gson = new Gson();
+        Grid loaded = gson.fromJson(gson.toJson(game.createProgress()), Progress.class).restoreGrid();
+        assertTrue(loaded.shouldShowNuclearPlant());
+        loaded.restoreConstruction(new NuclearPlant(), 1, 1);
+        assertFalse(loaded.shouldShowNuclearPlant());
     }
 }

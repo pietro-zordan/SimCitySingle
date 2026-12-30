@@ -4,6 +4,7 @@ import model.*;
 import model.EnergyManager.Position;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 // Dati persistenti dell'evento: nessun riferimento agli oggetti della vecchia griglia.
@@ -70,12 +71,20 @@ public record EventState(EventType type, int elapsed, String direction, int row,
                 }
             }
         }
-        else if (event instanceof Strike)
+        else if (event instanceof Strike strike)
         {
+            var positions = new IdentityHashMap<Commercial, Position>();
             for (int r = 0; r < grid.getNumberOfRows(); r++)
                 for (int c = 0; c < grid.getNumberOfColumns(); c++)
                     if (grid.getCell(r, c).getConstruction() instanceof Commercial shop && shop.isOnStrike())
-                        involved.add(new Position(r, c));
+                        positions.put(shop, new Position(r, c));
+
+            // Salva in ordine di chiusura, ignorando i negozi nel frattempo demoliti.
+            for (Commercial shop : strike.closedShops())
+            {
+                Position position = positions.get(shop);
+                if (position != null) involved.add(position);
+            }
         }
         else if (event instanceof EconomicBoom boom)
         {

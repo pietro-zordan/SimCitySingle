@@ -42,11 +42,13 @@ public class PowerPlant extends Construction {
     // Disattiva temporaneamente la centrale.
     public void suspend() {
         suspended = true;
+        invalidateTraffic();
     }
 
     // Riattiva la centrale.
     public void resume() {
         suspended = false;
+        invalidateTraffic();
     }
 
     // Comunica se la centrale è attiva.

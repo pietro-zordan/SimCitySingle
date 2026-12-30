@@ -152,4 +152,25 @@ class CongestionTest
         port.markPaid();
         assertFalse(port.readyForDelivery(first, 422, 1));
     }
+
+    @Test
+    void directTrafficQueriesSeeChangesBetweenTicks()
+    {
+        grid.restoreConstruction(new Road(), 2, 2);
+        grid.restoreConstruction(plant, 4, 2);
+        var shop = new Commercial();
+        shop.connectToPowerPlant(plant);
+        grid.restoreConstruction(shop, 2, 3);
+        var house = home(1, 2);
+        assertEquals(50, grid.trafficAt(2, 2));
+        shop.setOnStrike(true);
+        assertEquals(30, grid.trafficAt(2, 2));
+        house.decreasePopulationBy(40);
+        assertEquals(6, grid.trafficAt(2, 2));
+        plant.suspend();
+        assertEquals(2, grid.trafficAt(2, 2));
+        plant.resume();
+        shop.setOnStrike(false);
+        assertEquals(26, grid.trafficAt(2, 2));
+    }
 }

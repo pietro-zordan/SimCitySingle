@@ -139,6 +139,7 @@ public class Residential extends Construction
     public void decreasePopulationBy(int amount)
     {
         population -= amount;
+        invalidateTraffic();
 
         if (population < 0)
         {

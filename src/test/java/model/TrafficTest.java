@@ -117,6 +117,28 @@ class TrafficTest
     }
 
     @Test
+    void wideningAnIntersectionCannotCutOffTheSideStreet()
+    {
+        Grid grid = new Grid();
+        Controller game = new Controller(grid, new StandardPolicy(), 10000, 0, 0);
+        game.placeRoad(FOUR_LANES, 4, 3);
+        game.placeRoad(FOUR_LANES, 4, 4);
+        game.placeRoad(FOUR_LANES, 3, 4);
+        grid.restoreConstruction(fullHome(), 2, 4);
+        grid.restoreConstruction(poweredIndustry(), 4, 2);
+        int budget = game.getBudget();
+        assertEquals(80, grid.trafficAt(4, 4));
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(SIX_LANES, 4, 4, Road.Axis.HORIZONTAL));
+        assertEquals(budget, game.getBudget());
+        assertTrue(grid.getCell(5, 4).isEmpty());
+        assertEquals(FOUR_LANES, game.getCellState(4, 4).roadKind());
+        assertEquals(80, grid.trafficAt(4, 4));
+        // Il rettilineo accanto all'incrocio si può ancora allargare.
+        game.placeRoad(SIX_LANES, 4, 3, Road.Axis.HORIZONTAL);
+        assertEquals(80, grid.trafficAt(5, 3));
+    }
+
+    @Test
     void wideRoadsOccupyFullStripsAndChargeOnce()
     {
         Grid grid = new Grid(30, 30);

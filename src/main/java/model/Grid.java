@@ -15,6 +15,11 @@ public class Grid
 
     private Traffic traffic;
 
+    void invalidateTraffic()
+    {
+        traffic = null;
+    }
+
     public boolean trafficEnabled()
     {
         return numberOfRows >= 20 && numberOfColumns >= 20;
@@ -124,7 +129,13 @@ public class Grid
                 if (!isInside(r, c) || !(getCell(r, c).getConstruction() instanceof Road neighbor)
                         || neighbor == existing) continue;
                 Road.Section other = neighbor.section(r, c);
-                if (!Road.faces(section, dr, dc) || !Road.faces(other, -dr, -dc)) continue;
+                if (!Road.faces(section, dr, dc) || !Road.faces(other, -dr, -dc))
+                {
+                    // Una strada larga non ha accessi laterali. Conserva gli innesti già in uso.
+                    if (existing != null && occupant == existing && roadsConnect(row, column, r, c))
+                        throw new IllegalStateException("L'ampliamento interromperebbe un incrocio. Allarga il rettilineo accanto.");
+                    continue;
+                }
                 if (Math.abs(road.kind().ordinal() - neighbor.kind().ordinal()) > 1
                         || !Road.connects(road.kind(), section, neighbor.kind(), other, dr, dc))
                     throw new IllegalStateException("Innesto non valido: usa strade di categoria consecutiva e allinea le carreggiate.");
@@ -1032,6 +1043,16 @@ public class Grid
         }
         else construction.setRoadConnected(hasAdjacentRoad(getCell(row, column)));
         energyManager.updatePowerConnections();
+    }
+
+    public EnergyManager.ExpansionRequest saveExpansionRequest()
+    {
+        return energyManager.saveExpansionRequest();
+    }
+
+    public void restoreExpansionRequest(EnergyManager.ExpansionRequest request)
+    {
+        energyManager.restoreExpansionRequest(request);
     }
 
     public List<EnergyManager.PlantState> saveEnergyState()

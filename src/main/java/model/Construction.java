@@ -4,6 +4,7 @@ package model;
    Gestisce produzione, consumi e collegamenti a strada e centrale elettrica. */
 public abstract class Construction {
 
+    private transient Grid grid;
     private boolean roadConnected;
     private boolean tsunamiInsured;
     private PowerPlant connectedPowerPlant;
@@ -46,12 +47,14 @@ public abstract class Construction {
         }
 
         connectedPowerPlant=powerPlant;
+        invalidateTraffic();
     }
 
     //scollega la costruzione dalla centrale elettrica a cui è collegato
     public void disconnectFromPowerPlant()
     {
         connectedPowerPlant = null;
+        invalidateTraffic();
     }
 
     // Restituisce la quantità di energia consumata dalla costruzione.
@@ -116,6 +119,7 @@ public abstract class Construction {
        Restituisce il raggio di un eventuale effetto di distruzione: 0 significa nessun effetto. */
     public int prepareForRemoval()
     {
+        grid = null;
         if (isPowerPlantConnected())
         {
             disconnectFromPowerPlant();
@@ -184,10 +188,15 @@ public abstract class Construction {
         this.moneyProduction = moneyProduction;
     }
 
-    /* Esegue le eventuali inizializzazioni richieste dopo il piazzamento.
-   L'implementazione di base non esegue alcuna operazione. */
+    // Conserva la griglia per aggiornare i flussi anche fra due tick.
     public void initializeAfterPlacement(Grid grid, int row, int column)
     {
+        this.grid = grid;
+    }
+
+    protected void invalidateTraffic()
+    {
+        if (grid != null) grid.invalidateTraffic();
     }
 
     //stabilisce se una costruzione può venir rimossa

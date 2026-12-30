@@ -92,6 +92,12 @@ public final class Strike extends Event
         shop.setOnStrike(true);
     }
 
+    // L'ultimo negozio chiuso è il primo a riaprire.
+    List<Commercial> closedShops()
+    {
+        return List.copyOf(shops);
+    }
+
     void restoreShops(List<Cell> cells)
     {
         for (Cell cell : cells)

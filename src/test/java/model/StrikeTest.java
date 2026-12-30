@@ -222,4 +222,25 @@ class StrikeTest
         loaded.removeConstruction(0,2);
         assertNull(loaded.getActiveEventType());
     }
+
+    @Test
+    void savingPreservesWhichShopReopensFirst()
+    {
+        City city = town(4, -15000);
+        var game = new Controller(grid, new StandardPolicy());
+        game.restoreHappinessAndTerrorState(city.saveHappinessState(), null);
+        var order = List.of(new EnergyManager.Position(0, 3), new EnergyManager.Position(0, 2),
+                new EnergyManager.Position(0, 0));
+        game.restoreEventState(new EventState(EventType.STRIKE, 2, null, -1, -1, false, 0,
+                List.of(), order));
+        // Un evento già attivo evita un nuovo sorteggio casuale al tick di riapertura.
+        game.restoreEventState(new EventState(EventType.ENERGY_CRISIS, 1, null, -1, -1, false, 0,
+                List.of(), List.of()));
+        var loaded = game.createProgress().restoreController();
+        loaded.restoreHappinessAndTerrorState(new City.HappinessState(city.saveHappinessState().penalty() - 6000, false), null);
+        loaded.updateOfOneTick();
+        assertEquals(2, loaded.getStrikingShopCount());
+        assertEquals(0, loaded.getCellState(0, 0).strikeTicks());
+        assertEquals(-1, loaded.getCellState(0, 3).strikeTicks());
+    }
 }

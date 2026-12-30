@@ -50,6 +50,7 @@ public class Progress
     private boolean seaMonsterDisabled;
     private Integer lastSeaMonsterTick;
     private List<model.EnergyManager.PlantState> energyState;
+    private model.EnergyManager.ExpansionRequest expansionRequest;
     // Le vecchie partite prive del campo restano in attesa della scelta.
     private FreemasonryChoice freemasonryChoice;
     // Nei vecchi salvataggi il valore predefinito 0 non blocca i tick successivi.
@@ -187,6 +188,7 @@ public class Progress
         progress.seaMonsterDisabled = simulation.isSeaMonsterDisabled();
         progress.lastSeaMonsterTick = simulation.getLastSeaMonsterTick();
         progress.energyState = grid.saveEnergyState();
+        progress.expansionRequest = grid.saveExpansionRequest();
 
         return progress;
     }
@@ -311,6 +313,7 @@ public class Progress
             restoredGrid.expandIfNeeded();
         restoredGrid.rebuildConnectionsAfterLoad();
         restoredGrid.restoreEnergyState(energyState);
+        restoredGrid.restoreExpansionRequest(expansionRequest);
 
         return restoredGrid;
     }

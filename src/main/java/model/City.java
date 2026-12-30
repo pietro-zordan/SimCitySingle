@@ -14,7 +14,7 @@ public class City
     private int pollution;
     private int economy;
     private int budget;
-    private int happiness;
+    private long baseHappiness;
     private int unemployed;
     private int maintenance;
     private int temporaryHappinessPenalty;
@@ -66,7 +66,7 @@ public class City
         Traffic traffic = grid.trafficForStatistics();
         pollution = traffic.pollution();
         economy = 0;
-        happiness = 0;
+        baseHappiness = 0;
         maintenance = 0;
 
         int totalEmployeeSlots = 0;
@@ -83,9 +83,9 @@ public class City
                     income = Math.round(income * (100 - traffic.impact(construction).loss()) / 100f);
                 economy += income;
             }
-            happiness += construction.getHappinessImpact();
+            baseHappiness += construction.getHappinessImpact();
             if (construction instanceof Residential home)
-                happiness -= traffic.impact(home).unhappiness();
+                baseHappiness -= traffic.impact(home).unhappiness();
             maintenance += construction.getMaintenanceCost();
 
             // Un edificio senza energia non offre posti di lavoro effettivi.
@@ -98,7 +98,6 @@ public class City
         maintenance += administrativeCost(population);
         pollution = currentPolicy.modifyPollution(pollution);
         economy = currentPolicy.modifyEconomy(economy);
-        happiness -= temporaryHappinessPenalty;
 
         unemployed = Math.max(0, population - totalEmployeeSlots);
     }
@@ -181,7 +180,8 @@ public class City
     // Restituisce la felicità totale della città.
     public int getGlobalHappiness()
     {
-        return happiness;
+        long total = baseHappiness - temporaryHappinessPenalty;
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, total));
     }
 
     // Applica una penalità temporanea alla felicità che sopravvive ai ricalcoli delle statistiche.
@@ -192,9 +192,8 @@ public class City
             return;
         }
 
-        temporaryHappinessPenalty += amount;
+        temporaryHappinessPenalty = (int) Math.min(Integer.MAX_VALUE, (long) temporaryHappinessPenalty + amount);
         happinessPenaltyAppliedSinceLastTick = true;
-        happiness -= amount;
     }
 
     public record HappinessState(int penalty, boolean appliedSinceLastTick) { }

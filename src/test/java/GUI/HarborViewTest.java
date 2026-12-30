@@ -275,4 +275,37 @@ class HarborViewTest
             assertTrue(harbor.getChildren().contains(ship));
         }
     }
+
+    @Test
+    void trafficWaitUsesTicksEvenIfRealTimePassesOrAnEventBlocksTrade()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        var order = new PortTrade.Order(Map.of(Product.CLOTHING, 30));
+        var waiting = new PortTrade.Order(Map.of(Product.FURNITURE, 50));
+        when(market.ready()).thenReturn(true);
+        when(market.tick()).thenReturn(420);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(order, waiting, false, 422));
+        when(market.deliver(0, 7, order)).thenAnswer(call -> market.tick() >= 422);
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        harbor.advanceTrade(0);
+        harbor.advanceTrade(30);
+        when(market.tick()).thenReturn(421);
+        harbor.advanceTrade(40);
+        verify(market, never()).depart(anyInt(), anyInt(), any());
+        verify(market, never()).deliver(0, 7, waiting);
+        when(market.ready()).thenReturn(false);
+        when(market.tick()).thenReturn(422);
+        harbor.advanceTrade(60);
+        when(market.ready()).thenReturn(true);
+        harbor.advanceTrade(90);
+        harbor.advanceTrade(91);
+        verify(market, times(3)).deliver(0, 7, order);
+        harbor.advanceTrade(99);
+        verify(market).depart(0, 7, order);
+        harbor.advanceTrade(103);
+        verify(market).deliver(0, 7, waiting);
+    }
 }

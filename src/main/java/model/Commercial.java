@@ -39,6 +39,7 @@ public class Commercial extends EconomicBuilding
     public void setOnStrike(boolean active)
     {
         onStrike = active;
+        invalidateTraffic();
         refreshProduction();
     }
 

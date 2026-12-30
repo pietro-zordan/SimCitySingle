@@ -42,6 +42,7 @@ public class Progress
     // Nei vecchi salvataggi il campo manca e Gson usa zero.
     private int criticalTicks;
     private Events.EventState eventState;
+    private Events.EventState concurrentStrikeState;
     private City.HappinessState happinessState;
     private model.TerrorManager.State terrorState;
     private model.PortTrade.State trade;
@@ -179,6 +180,7 @@ public class Progress
 
         progress.criticalTicks = simulation.getCriticalTicks();
         progress.eventState = simulation.saveEventState();
+        progress.concurrentStrikeState = simulation.saveConcurrentStrikeState();
         progress.happinessState = city.saveHappinessState();
         progress.terrorState = simulation.saveTerrorState();
         progress.trade = simulation.saveTrade();
@@ -382,6 +384,7 @@ public class Progress
         }
 
         controller.restoreEventState(eventState);
+        controller.restoreEventState(concurrentStrikeState);
 
         controller.restoreMasonicLodgeRemovedTick(masonicLodgeRemovedTick);
         controller.restoreFreemasonryChoice(getFreemasonryChoice());

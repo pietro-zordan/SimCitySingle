@@ -900,7 +900,7 @@ public final class GameView implements GameObserver
             var visible = background.localToScene(mapViewport.visibleIsland(background));
             var target = gridView.igniteRandomVisibleBuilding(visible);
             if (target != null) dayNight.strikeAt(target);
-            else if (controller.getActiveEventType() != null) showToast("Attendi la fine dell'evento in corso.");
+            else if (controller.hasOrdinaryEvent()) showToast("Attendi la fine dell'evento in corso.");
             else showToast("Nessun edificio visibile può essere incendiato in questo momento.");
         });
         addEventShortcut(gameScene, KeyCode.J, CasinoEvents.Event.KITTENS);

@@ -1199,6 +1199,16 @@ public final class Controller
         return achievementManager.isUnlocked(achievement);
     }
 
+    public boolean isStrikeActive()
+    {
+        return simulation.isStrikeActive();
+    }
+
+    public boolean hasOrdinaryEvent()
+    {
+        return simulation.hasOrdinaryEvent();
+    }
+
     // Restituisce il tipo dell'evento attualmente attivo.
     public EventType getActiveEventType()
     {

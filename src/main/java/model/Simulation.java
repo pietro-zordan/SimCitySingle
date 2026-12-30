@@ -34,6 +34,8 @@ public class Simulation{
     private final City city;
     private final Mailbox mailbox = new Mailbox();
     private Event activeEvent;
+    private Strike activeStrike;
+    private int strikeTicksPassed;
     private boolean raining;
     // private EnemyInvasion.Plan finalAssault;
     // private EnemyInvasion pausedInvasion;
@@ -160,21 +162,42 @@ public class Simulation{
     public int strikeTicksRemaining()
     {
         // -1 indica uno sciopero attivo senza una scadenza fissa.
-        if (activeEvent instanceof Strike) return -1;
+        if (activeStrike != null) return -1;
         return 0;
+    }
+
+    public boolean isStrikeActive()
+    {
+        return activeStrike != null;
     }
 
     public EventState saveEventState()
     {
+        // Mantiene compatibili i salvataggi con un solo evento, incluso lo sciopero.
+        if (activeEvent == null) return EventState.capture(activeStrike, strikeTicksPassed, grid);
         return EventState.capture(activeEvent, eventTicksPassed, grid);
+    }
+
+    public EventState saveConcurrentStrikeState()
+    {
+        return activeEvent == null ? null : EventState.capture(activeStrike, strikeTicksPassed, grid);
     }
 
     public void restoreEventState(EventState state)
     {
         if (state == null) return;
-        activeEvent = state.restore(city, grid, missileDefense);
-        eventTicksPassed = Math.max(0, state.elapsed());
-        finishStrikeIfEmpty();
+        if (state.type() == EventType.STRIKE)
+        {
+            if (activeStrike != null) activeStrike.end();
+            activeStrike = (Strike) state.restore(city, grid, missileDefense);
+            strikeTicksPassed = Math.max(0, state.elapsed());
+            finishStrikeIfEmpty();
+        }
+        else
+        {
+            activeEvent = state.restore(city, grid, missileDefense);
+            eventTicksPassed = Math.max(0, state.elapsed());
+        }
         city.refreshStatistics();
     }
 
@@ -445,7 +468,7 @@ public class Simulation{
     }
 
     // Crea casualmente uno degli eventi disponibili.
-    private Event createRandomEvent()
+    Event createRandomEvent()
     {
         // Estrae prima il tipo, poi crea soltanto l'evento selezionato.
         // L'ordine e la probabilità di scelta rimangono quelli dell'array originale.
@@ -491,7 +514,7 @@ public class Simulation{
         boolean fireAtStart = activeEvent instanceof Fire;
         boolean quietPeriod = isUfoQuietPeriod(currentTick + 1);
 
-        if (quietPeriod && isEventActive() && !(activeEvent instanceof Strike))
+        if (quietPeriod && activeEvent != null)
         {
             /* Invasione nemica temporaneamente disattivata.
             // Durante la pausa UFO i superstiti non attaccano e non vengono rimpiazzati.
@@ -530,7 +553,7 @@ public class Simulation{
         }
         */
 
-        if (isEventActive() && (!quietPeriod || activeEvent instanceof Strike))
+        if (!quietPeriod && activeEvent != null)
         {
             activeEvent.updateOfOneTick();
             eventTicksPassed++;
@@ -557,9 +580,9 @@ public class Simulation{
             }
             */
             // Il rischio di sciopero dipende direttamente dalla felicità, senza un secondo sorteggio.
-            if (city.getGlobalHappiness() < 0)
+            if (activeStrike == null && city.getGlobalHappiness() < 0)
                 startEventForTick(new Strike(city, grid), currentTick + 1);
-            if (!isEventActive()) startEventForTick(createRandomEvent(), currentTick + 1);
+            if (activeEvent == null) startEventForTick(createRandomEvent(), currentTick + 1);
         }
 
         PerformanceMonitor.end("Tick: eventi", phaseStarted);
@@ -597,6 +620,15 @@ public class Simulation{
         terroristicGroupCreated = terrorManager.updateOfOneTick();
 
         tryToPlaceMasonicLodge();
+
+        // Lo sciopero si aggiorna anche durante un evento ordinario o la pausa UFO.
+        if (activeStrike != null)
+        {
+            city.refreshStatistics();
+            activeStrike.updateOfOneTick();
+            strikeTicksPassed++;
+            finishStrikeIfEmpty();
+        }
 
         blackoutOccurredThisTick = hasNewBlackout(poweredBeforeTick);
         // L'ultimo turno dell'incendio può chiudere l'evento mentre i pompieri sono ancora fuori.
@@ -773,10 +805,16 @@ public class Simulation{
         return grid.getMaxEnergyServed();
     }
 
-    // Controlla se è già presente un evento attivo.
+    // Indica se è attivo almeno un evento, incluso lo sciopero.
     public boolean isEventActive()
     {
-        return activeEvent!=null;
+        return activeEvent != null || activeStrike != null;
+    }
+
+    // Solo gli eventi ordinari impediscono l'avvio di un altro evento.
+    public boolean hasOrdinaryEvent()
+    {
+        return activeEvent != null;
     }
 
     // Avvia l'evento ricevuto se non ci sono altri eventi attivi e l'estrazione ha successo.
@@ -788,7 +826,8 @@ public class Simulation{
     /** Avvia un evento solo se il turno in cui agirebbe non è riservato. */
     private void startEventForTick(Event event, int eventTick)
     {
-        if (event == null || isEventActive() || isUfoQuietPeriod(eventTick) || (raining && event instanceof Fire))
+        if (event == null || activeEvent != null || (event instanceof Strike && activeStrike != null)
+                || isUfoQuietPeriod(eventTick) || (raining && event instanceof Fire))
             return;
 
         /* Invasione nemica temporaneamente disattivata.
@@ -810,7 +849,7 @@ public class Simulation{
     // Il comando salta il sorteggio, senza consumare un tick o sovrascrivere un evento in corso.
     public boolean triggerPortTsunami(int row, int column)
     {
-        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)) return false;
+        if (isGameOver() || hasOrdinaryEvent() || isUfoQuietPeriod(currentTick)) return false;
         Tsunami wave = Tsunami.fromPort(city, grid, row, column);
         if (wave == null) return false;
         beginEvent(wave);
@@ -819,7 +858,7 @@ public class Simulation{
 
     public boolean triggerStadiumMissile()
     {
-        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)) return false;
+        if (isGameOver() || hasOrdinaryEvent() || isUfoQuietPeriod(currentTick)) return false;
         MissileAttack missile = MissileAttack.atStadium(city, grid);
         if (missile == null) return false;
         beginEvent(missile);
@@ -828,6 +867,13 @@ public class Simulation{
 
     private void beginEvent(Event event)
     {
+        if (event instanceof Strike strike)
+        {
+            activeStrike = strike;
+            strikeTicksPassed = 0;
+            strike.start();
+            return;
+        }
         activeEvent = event;
         eventTicksPassed = 0;
         activeEvent.start();
@@ -886,7 +932,7 @@ public class Simulation{
     // Il fulmine non consuma un turno e non sostituisce un altro evento.
     public boolean igniteFromLightning(int row, int column)
     {
-        if (isGameOver() || isEventActive() || isUfoQuietPeriod(currentTick)
+        if (isGameOver() || hasOrdinaryEvent() || isUfoQuietPeriod(currentTick)
                 || !grid.isInside(row, column)) return false;
         Fire fire = new Fire(city, grid);
         if (!fire.igniteBuilding(grid.getCell(row, column))) return false;
@@ -921,21 +967,21 @@ public class Simulation{
 
     private void finishStrikeIfEmpty()
     {
-        if (!(activeEvent instanceof Strike strike)) return;
-        if (!strike.isFinished(eventTicksPassed))
+        if (activeStrike == null) return;
+        if (!activeStrike.isFinished(strikeTicksPassed))
             for (Construction building : grid.getConstructions())
                 if (building instanceof Commercial shop && shop.isOnStrike()) return;
-        strike.end();
-        activeEvent = null;
-        eventTicksPassed = 0;
+        activeStrike.end();
+        activeStrike = null;
+        strikeTicksPassed = 0;
     }
 
     public void onConstructionRemoved(int row, int column)
     {
-        if (activeEvent instanceof Strike strike)
+        if (activeStrike != null)
         {
             city.refreshStatistics();
-            strike.updateOfOneTick();
+            activeStrike.updateOfOneTick();
             finishStrikeIfEmpty();
         }
         if (activeEvent instanceof Fire fire)
@@ -1228,15 +1274,11 @@ public class Simulation{
         return lastPolicyChangeTick;
     }
 
-    // Restituisce il tipo dell'evento attivo oppure null se non ce ne sono.
+    // L'evento ordinario ha la precedenza per le animazioni; lo sciopero resta consultabile a parte.
     public EventType getActiveEventType()
     {
-        if (isEventActive())
-        {
-            return activeEvent.getType();
-        }
-
-        return null;
+        if (activeEvent != null) return activeEvent.getType();
+        return activeStrike != null ? EventType.STRIKE : null;
     }
 
     // Indica se il gestore della bancarotta ha decretato la fine della partita.

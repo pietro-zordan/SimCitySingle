@@ -134,20 +134,21 @@ public final class GameStatusView
         }
         else if (eventType != null)
         */
-        if (eventType != null)
+        boolean striking = controller.isStrikeActive();
+        if (eventType != null || striking)
         {
-            String bannerText = "Evento in corso:\n" + eventType.getDisplayName().toUpperCase();
+            String bannerText = "Evento in corso:";
+            if (striking)
+                bannerText += "\nSCIOPERO\nNegozi chiusi: " + controller.getStrikingShopCount();
 
-            if (eventType == EventType.STRIKE)
-                bannerText = "Event in progress\nSTRIKE\nClosed shops: " + controller.getStrikingShopCount();
-            if (eventType == EventType.FIRE && !controller.hasFlames())
+            if (eventType != null && eventType != EventType.STRIKE)
             {
-                bannerText = "Fiamme spente\nFocolai al prossimo tick";
-            }
-            if (eventType == EventType.TSUNAMI)
-            {
-                bannerText = bannerText + "\nProvenienza: "
-                        + getTsunamiCardinalDirection(controller.getActiveTsunamiDirection());
+                bannerText += "\n" + eventType.getDisplayName().toUpperCase();
+                if (eventType == EventType.FIRE && !controller.hasFlames())
+                    bannerText += "\nFiamme spente\nFocolai al prossimo tick";
+                if (eventType == EventType.TSUNAMI)
+                    bannerText += "\nProvenienza: "
+                            + getTsunamiCardinalDirection(controller.getActiveTsunamiDirection());
             }
 
             eventBanner.setText(bannerText);

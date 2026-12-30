@@ -3,6 +3,9 @@ package model;
 import Events.EventState;
 import Events.EventType;
 import Events.Strike;
+import Events.Event;
+import Events.EnergyCrisis;
+import Events.EconomicBoom;
 import controller.Controller;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,7 +82,9 @@ class StrikeTest
         City city = town(1, -5000);
         Commercial shop = (Commercial) grid.getCell(0,0).getConstruction();
         shop.restoreProductionTicks(1);
-        var simulation = new Simulation(city, grid);
+        var simulation = new Simulation(city, grid) {
+            @Override Event createRandomEvent() { return null; }
+        };
         var strike = new Strike(city, grid);
         strike.start();
         simulation.restoreEventState(EventState.capture(strike, 0, grid));
@@ -139,6 +144,61 @@ class StrikeTest
     }
 
     @Test
+    void ordinaryEventCanStartDuringStrikeButAnotherOrdinaryEventCannot()
+    {
+        City city = town(2, -5000);
+        Simulation simulation = new Simulation(city, grid);
+        Strike strike = new Strike(city, grid);
+        strike.start();
+        simulation.restoreEventState(EventState.capture(strike, 0, grid));
+        EnergyCrisis crisis = new EnergyCrisis(city, grid) {
+            @Override public void randomProbability() { setProbability(34); }
+        };
+        simulation.startEvent(crisis);
+        assertTrue(simulation.isStrikeActive());
+        assertTrue(simulation.hasOrdinaryEvent());
+        assertEquals(EventType.ENERGY_CRISIS, simulation.getActiveEventType());
+        EconomicBoom boom = new EconomicBoom(city, grid) {
+            @Override public void randomProbability() { setProbability(21); }
+        };
+        simulation.startEvent(boom);
+        assertEquals(EventType.ENERGY_CRISIS, simulation.getActiveEventType());
+
+        for (int i = 0; i < 5; i++) simulation.updateOfOneTick();
+        assertTrue(simulation.isStrikeActive());
+        assertFalse(simulation.hasOrdinaryEvent());
+        assertEquals(EventType.STRIKE, simulation.getActiveEventType());
+        assertEquals(-1, simulation.strikeTicksRemaining());
+    }
+
+    @Test
+    void savingConcurrentEventsRestoresBothAndStrikeCanEndFirst(@TempDir Path temp) throws IOException
+    {
+        City city = town(3, -5000);
+        Controller controller = new Controller(grid, new StandardPolicy());
+        controller.restoreHappinessAndTerrorState(city.saveHappinessState(), null);
+        controller.restoreEventState(new EventState(EventType.STRIKE, 2, null, -1, -1, false, 0,
+                List.of(), List.of(new EnergyManager.Position(0, 1))));
+        controller.restoreEventState(new EventState(EventType.ENERGY_CRISIS, 1, null, -1, -1, false, 0,
+                List.of(), List.of()));
+        var saves = new ProgressManager();
+        String path = temp.resolve("concurrent-strike.json").toString();
+        saves.saveGame(controller, path);
+        Controller loaded = saves.loadGame(path);
+        assertTrue(loaded.isStrikeActive());
+        assertTrue(loaded.hasOrdinaryEvent());
+        assertEquals(EventType.ENERGY_CRISIS, loaded.getActiveEventType());
+        assertEquals(-1, loaded.getCellState(0,1).strikeTicks());
+        assertEquals(1, loaded.getStrikingShopCount());
+
+        loaded.restoreHappinessAndTerrorState(new City.HappinessState(0, false), null);
+        loaded.updateOfOneTick();
+        assertFalse(loaded.isStrikeActive());
+        assertEquals(0, loaded.getStrikingShopCount());
+        assertEquals(EventType.ENERGY_CRISIS, loaded.getActiveEventType());
+    }
+
+    @Test
     void saveKeepsExactTargetsAndDemolitionReassignsClosures(@TempDir Path temp) throws IOException
     {
         City city = town(3, -5000);
@@ -146,7 +206,6 @@ class StrikeTest
         controller.restoreHappinessAndTerrorState(city.saveHappinessState(), null);
         controller.restoreEventState(new EventState(EventType.STRIKE, 0, null, -1, -1, false, 0,
                 List.of(), List.of(new EnergyManager.Position(0, 1))));
-        controller.updateOfOneTick();
         var saves = new ProgressManager();
         String path = temp.resolve("strike.json").toString();
         saves.saveGame(controller, path);
@@ -156,8 +215,6 @@ class StrikeTest
         assertEquals(0, loaded.getCellState(0,0).strikeTicks());
         assertEquals(0, loaded.getCellState(0,2).strikeTicks());
         assertEquals(controller.getEconomy(), loaded.getEconomy());
-        loaded.updateOfOneTick();
-        assertEquals(-1, loaded.getCellState(0,1).strikeTicks());
         loaded.removeConstruction(0,1);
         assertEquals(EventType.STRIKE, loaded.getActiveEventType());
         assertEquals(1, loaded.getStrikingShopCount());

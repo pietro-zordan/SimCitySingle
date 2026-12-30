@@ -11,6 +11,7 @@ import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
@@ -32,23 +33,10 @@ final class RoadTools
     static final Color RED = Color.web("#e44c47");
 
     final Button roads = new Button("Strade");
-    final Button traffic = new Button("Traffico OFF");
     final List<Node> options = new ArrayList<>();
-    private boolean visible;
 
-    RoadTools(Consumer<Road.Kind> select, Consumer<Boolean> overlay, Function<ConstructionType, String> name)
+    RoadTools(Consumer<Road.Kind> select, Function<ConstructionType, String> name)
     {
-        traffic.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
-        traffic.setGraphicTextGap(10);
-        traffic.setTooltip(new Tooltip("Mostra o nascondi la congestione sulla rete stradale"));
-        HBox legend = new HBox(5, dot(GREEN, "< 80%"), dot(AMBER, "80–100%"), dot(RED, "> 100%"));
-        traffic.setOnAction(event -> {
-            visible = !visible;
-            traffic.setText(visible ? "Traffico ON" : "Traffico OFF");
-            traffic.setGraphic(visible ? legend : null);
-            overlay.accept(visible);
-        });
-
         for (Road.Kind kind : Road.Kind.values())
         {
             Canvas icon = new Canvas(23, 23);
@@ -72,6 +60,23 @@ final class RoadTools
             else menu.show(guide, Side.TOP, 0, -6);
         });
         options.add(guide);
+    }
+
+    // La legenda segue il pulsante della mappa e usa le stesse soglie delle strade.
+    static Button trafficButton(Consumer<Boolean> showTraffic)
+    {
+        Button button = new Button("Traffico OFF");
+        button.setContentDisplay(ContentDisplay.RIGHT);
+        button.setGraphicTextGap(10);
+        button.setTooltip(new Tooltip("Mostra o nascondi la congestione sulla rete stradale"));
+        HBox legend = new HBox(8, dot(GREEN, "< 80%"), dot(AMBER, "80–100%"), dot(RED, "> 100%"));
+        button.setOnAction(event -> {
+            boolean visible = button.getGraphic() == null;
+            button.setText(visible ? "Traffico ON" : "Traffico OFF");
+            button.setGraphic(visible ? legend : null);
+            showTraffic.accept(visible);
+        });
+        return button;
     }
 
     private static Label dot(Color color, String label)

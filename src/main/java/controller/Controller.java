@@ -702,11 +702,6 @@ public final class Controller
         return city.getGlobalHappiness();
     }
 
-    public NeighborhoodHappiness getNeighborhoodHappiness()
-    {
-        return city.getNeighborhoodHappiness();
-    }
-
     // Restituisce il numero di cittadini disoccupati.
     public int getUnemployed(){return city.getGlobalUnemployed(); }
 

@@ -219,7 +219,7 @@ public final class GameView implements GameObserver
         statusView = new GameStatusView(controller, raEyeView);
 
         constructionToolbarView = new ConstructionToolbarView(controller, gridView::setSelectedType,
-                gridView::selectRoad, gridView::showTraffic);
+                gridView::selectRoad);
 
         gridView.getDayNight().parkDryness.addListener((property, oldValue, dry) ->
                 constructionToolbarView.refreshPark(dry.doubleValue()));
@@ -678,6 +678,11 @@ public final class GameView implements GameObserver
                 gridView.getGridVisualWidth(), gridView.getGridVisualHeight(), controller.getNumberOfRows() > 20
                 || controller.getNumberOfColumns() > 20);
 
+        Button trafficButton = RoadTools.trafficButton(gridView::showTraffic);
+        trafficButton.setVisible(controller.trafficEnabled());
+        trafficButton.managedProperty().bind(trafficButton.visibleProperty());
+        mapViewport.addMapControl(trafficButton);
+
         // Missile e scudo stanno sopra il viewport; la loro geometria viene
         // adattata alla scala della griglia al momento dell'evento.
         mapViewport.getEventOverlay().getChildren().addAll(eventAnimationView.getMissileShieldNode(),
@@ -690,6 +695,7 @@ public final class GameView implements GameObserver
             @Override
             public void run()
             {
+                trafficButton.setVisible(controller.trafficEnabled());
                 mapViewport.animateToFit();
             }
         });

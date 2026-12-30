@@ -52,7 +52,6 @@ public final class GameStatusView
     {
         budgetLabel.setTooltip(new Tooltip());
         budgetLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
-        statsLabel.setTooltip(new Tooltip());
         statsLabel.setStyle("-fx-font-size: 13px;");
         statsLabel.setMinHeight(Region.USE_PREF_SIZE);
         statsLabel.setWrapText(true);
@@ -111,14 +110,6 @@ public final class GameStatusView
                         + " / " + controller.getMaxEnergyServed() + "\n"
                         + employmentLine
         );
-        var bonus = controller.getNeighborhoodHappiness();
-        statsLabel.getTooltip().setText("Felicità dei quartieri  +" + bonus.total()
-                + "\nLavoro entro 12 caselle di strada  +" + bonus.workAccess()
-                + "\nTragitto entro 5 caselle  +" + bonus.shortCommute()
-                + "\nPolizia entro 8 caselle  +" + bonus.police()
-                + "\nPompieri entro 8 caselle  +" + bonus.fire()
-                + "\nBoom economico  +" + bonus.boom()
-                + "\nEdifici e altri eventi  " + (controller.getHappiness() - bonus.total()));
         policyLabel.setText("Policy: " + controller.getCurrentPolicyName());
     }
 

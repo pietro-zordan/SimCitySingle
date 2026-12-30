@@ -1,5 +1,6 @@
 package model;
 
+import Events.EconomicBoom;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import policies.Policy;
@@ -104,6 +105,35 @@ class CityTest {
         assertEquals(0, city.getGlobalHappiness());
         city.decreaseGlobalHappiness(15);
         assertEquals(-15, city.getGlobalHappiness());
+    }
+
+    @Test
+    void happinessCountsBuildingsAndPenaltiesWithoutNeighborhoodBonuses() {
+        for (int col = 0; col < 4; col++) grid.restoreConstruction(new Road(), 1, col);
+        grid.restoreConstruction(new PowerPlant(), 2, 0);
+        grid.restoreConstruction(new Residential(), 0, 0);
+        grid.restoreConstruction(new Commercial(), 0, 1);
+        grid.restoreConstruction(new PoliceStation(), 0, 2);
+        grid.restoreConstruction(new FireStation(), 0, 3);
+        grid.restoreConstruction(new Park(), 2, 1);
+        grid.rebuildConnectionsAfterLoad();
+        city.refreshStatistics();
+        assertEquals(350, city.getGlobalHappiness()); // Parco +200, negozio alimentato +150.
+
+        city.decreaseGlobalHappiness(500);
+        EconomicBoom boom = new EconomicBoom(city, grid);
+        boom.start();
+        city.refreshStatistics();
+        assertEquals(-150, city.getGlobalHappiness());
+        boom.end();
+        city.refreshStatistics();
+        assertEquals(-150, city.getGlobalHappiness());
+    }
+
+    @Test
+    void savedCityKeepsHappinessAfterReload() throws java.io.IOException {
+        var game = new progress.ProgressManager().loadGame("city-tsunami.json");
+        assertEquals(game.getHappiness(), game.createProgress().restoreController().getHappiness());
     }
 
     // Verifica l'assegnazione di una politica valida e il rifiuto di una politica nulla.

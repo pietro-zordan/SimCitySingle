@@ -54,14 +54,12 @@ public class EconomicBoom extends Event
     public void end()
     {
         removeEconomicBoosts();
-        city.refreshStatistics();
     }
 
     /* Applica il bonus agli edifici compatibili
        che non sono ancora stati potenziati. */
     private void boostEconomyGrowth()
     {
-        int previousCount = boostedBuildings.size();
         for (Construction construction : grid.getConstructions())
         {
             if (construction instanceof EconomyBoostable boostable && !isBoosted(construction))
@@ -71,7 +69,6 @@ public class EconomicBoom extends Event
                 boostedBuildings.add(boostable);
             }
         }
-        if (boostedBuildings.size() != previousCount) city.refreshStatistics();
     }
 
     /* Rimuove il bonus temporaneo dagli edifici coinvolti

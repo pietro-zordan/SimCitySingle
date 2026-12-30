@@ -205,6 +205,7 @@ public final class MapViewport
 
         zoomControls = new HBox(6, zoomOutButton, zoomLabel, zoomInButton, fitGridButton);
         zoomControls.setAlignment(Pos.CENTER);
+        zoomControls.setMaxWidth(HBox.USE_PREF_SIZE);
         zoomControls.getStyleClass().add("island-zoom");
 
         zoomControls.setVisible(expanded);
@@ -215,6 +216,12 @@ public final class MapViewport
 
         updateZoomLabel();
         centerMap();
+    }
+
+    // Affianca i comandi della mappa a Fit, fuori dalla griglia e dalla barra delle costruzioni.
+    void addMapControl(Node control)
+    {
+        zoomControls.getChildren().add(control);
     }
 
     // Durante il volo si blocca la navigazione manuale, senza cambiare la scala scelta.

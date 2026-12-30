@@ -67,11 +67,10 @@ public final class ConstructionToolbarView
     private VBox nuclearPlantBox;
     private RoadTools roadTools;
     private final Consumer<model.Road.Kind> selectRoad;
-    private final Consumer<Boolean> overlay;
 
     // Inizializza la barra delle costruzioni e collega le selezioni al gestore fornito.
     public ConstructionToolbarView(Controller controller, Consumer<ConstructionType> selectionHandler,
-            Consumer<model.Road.Kind> selectRoad, Consumer<Boolean> overlay)
+            Consumer<model.Road.Kind> selectRoad)
     {
         if (controller == null || selectionHandler == null)
         {
@@ -81,7 +80,6 @@ public final class ConstructionToolbarView
         this.controller = controller;
         this.selectionHandler = selectionHandler;
         this.selectRoad = selectRoad;
-        this.overlay = overlay;
 
         categoryButtons = new HBox(10, zonesButton, infrastructureButton, servicesButton);
 
@@ -319,12 +317,12 @@ public final class ConstructionToolbarView
     private void refreshRoadTools()
     {
         if (roadTools != null || !controller.trafficEnabled()) return;
-        roadTools = new RoadTools(selectRoad, overlay, this::getButtonText);
+        roadTools = new RoadTools(selectRoad, this::getButtonText);
         roadTools.roads.setOnAction(event -> {
             showCategory(List.of(), roadTools.roads);
             constructionButtons.getChildren().setAll(roadTools.options);
         });
-        categoryButtons.getChildren().addAll(roadTools.roads, roadTools.traffic);
+        categoryButtons.getChildren().add(roadTools.roads);
         buttons.get(ConstructionType.ROAD).setTooltip(new javafx.scene.control.Tooltip(
                 "Strada classica · Per gli ampliamenti apri Strade"));
     }

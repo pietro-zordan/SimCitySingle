@@ -41,20 +41,31 @@ final class ShopTiles
         g.restore();
     }
 
-    // Lascia riconoscibile la merce nella metà superiore e mostra la chiusura senza conto alla rovescia.
+    // Cronometro fermo in basso a destra. La riapertura dipende dalla felicità.
     static void drawStrike(GraphicsContext g)
     {
         g.save();
         g.setFill(Color.rgb(20, 38, 61, 0.36));
         g.fillRect(1, 1, 28, 28);
-        g.setFill(INK);
-        g.fillRoundRect(2, 14, 26, 15, 8, 8);
-        g.setFill(GOLD);
-        g.fillRoundRect(5, 18, 20, 7, 3, 3);
+        g.translate(19, 20);
         g.setStroke(INK);
-        g.setLineWidth(1.5);
-        g.strokeLine(10, 18, 20, 25);
-        g.strokeLine(20, 18, 10, 25);
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        g.setLineWidth(3);
+        g.strokeLine(0, -8, 0, -11);
+        g.strokeLine(5, -5, 7, -7);
+        g.setFill(INK);
+        g.fillRoundRect(-4, -13, 8, 4, 3, 3);
+        g.fillOval(-9, -9, 18, 18);
+        g.setFill(GOLD);
+        g.fillRoundRect(-2.5, -12, 5, 1.5, 1, 1);
+        g.fillOval(-7.3, -7.3, 14.6, 14.6);
+        g.setFill(WHITE);
+        g.fillOval(-5.8, -5.8, 11.6, 11.6);
+        g.setLineWidth(2);
+        g.strokeLine(0, 0, 0, -4.3);
+        g.strokeLine(0, 0, 3.2, 1.8);
+        g.setFill(INK);
+        g.fillOval(-1.3, -1.3, 2.6, 2.6);
         g.restore();
     }
 

@@ -222,7 +222,7 @@ public class Fire extends Event{
         return grid.getCell(end.row(), end.column());
     }
 
-    // Si salva la costruzione raggiunta. Le scintille possono aver già acceso i vicini.
+    // true indica che l'intervento si è concluso, anche se il mezzo è arrivato troppo tardi.
     public boolean extinguish(Cell target)
     {
         return extinguish(target, null);
@@ -237,6 +237,17 @@ public class Fire extends Event{
         return false;
     }
 
+    private static int rescuePercent(int roadCells)
+    {
+        if (roadCells <= 5) return 100;
+        if (roadCells <= 10) return 90;
+        if (roadCells <= 15) return 75;
+        if (roadCells <= 20) return 60;
+        if (roadCells <= 30) return 40;
+        return 20;
+    }
+
+    // L'arrivo del camion e Next Tick risolvono lo stesso intervento una sola volta.
     private boolean completeIntervention(List<Position> route)
     {
         Cell target = destination(route);
@@ -245,7 +256,15 @@ public class Fire extends Event{
                 || !usedStations.add(station)) return false;
         cellsToBurnNextTick.remove(target);
         assigned.remove(target);
-        spread(target, grid.routeTraffic(route).spread);
+        // Il primo punto è la caserma, l'ultimo è l'edificio in fiamme.
+        int chance = rescuePercent(route.size() - 2);
+        int delayRisk = grid.routeTraffic(route).spread;
+        if (chance < 100 && random.nextInt(100) >= chance)
+        {
+            grid.removeConstruction(target.getRow(), target.getColumn());
+            city.refreshStatistics();
+        }
+        spread(target, delayRisk);
         return true;
     }
 

@@ -7,8 +7,11 @@ import model.NuclearPlant;
 import model.Park;
 import model.Construction;
 import model.ConstructionType;
+import model.Road;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Random;
 
@@ -32,6 +35,74 @@ class FireTest {
         public ConstructionType getType() {
             return ConstructionType.RESIDENTIAL;
         }
+    }
+
+    // La strada piega dopo 16 celle per provare anche i tragitti lunghi sulla mappa 20x20.
+    @ParameterizedTest
+    @CsvSource({"1,100", "5,100", "6,90", "10,90", "11,75", "15,75",
+            "16,60", "20,60", "21,40", "30,40", "31,20"})
+    void rescueChanceUsesOnlyRoadCells(int distance, int chance)
+    {
+        grid.restoreConstruction(new FireStation(), 1, 0);
+        for (int i = 1; i <= distance; i++)
+            grid.restoreConstruction(new Road(), 1 + Math.max(0, i - 16), Math.min(i, 16));
+        var target = grid.getCell(1 + Math.max(0, distance - 15), Math.min(distance + 1, 16));
+
+        for (int roll = chance - 1; roll <= Math.min(chance, 99); roll++)
+        {
+            if (target.isEmpty()) grid.restoreConstruction(new TestBuilding(), target.getRow(), target.getColumn());
+            var dice = mock(Random.class);
+            when(dice.nextInt(100)).thenReturn(roll);
+            var event = new Fire(city, grid, dice);
+            assertTrue(event.igniteBuilding(target));
+            event.updateOfOneTick();
+            assertEquals(roll >= chance, target.isEmpty());
+            if (chance == 100) verifyNoInteractions(dice);
+            else verify(dice).nextInt(100);
+        }
+    }
+
+    @Test
+    void adjacentStationStillNeedsARoad()
+    {
+        grid.restoreConstruction(new FireStation(), 1, 0);
+        grid.restoreConstruction(new TestBuilding(), 1, 1);
+        var target = grid.getCell(1, 1);
+        assertTrue(fire.igniteBuilding(target));
+        assertTrue(fire.routes().isEmpty());
+        fire.updateOfOneTick();
+        assertTrue(target.isEmpty());
+    }
+
+    @Test
+    void detourCanCostTheBuildingAndNextTickDoesNotRetry()
+    {
+        // Due celle in linea d'aria, nove di strada a U.
+        grid.restoreConstruction(new FireStation(), 2, 1);
+        for (int col = 2; col <= 5; col++)
+        {
+            grid.restoreConstruction(new Road(), 2, col);
+            grid.restoreConstruction(new Road(), 4, col);
+        }
+        grid.restoreConstruction(new Road(), 3, 5);
+        grid.restoreConstruction(new model.CriminalActivity(), 4, 1);
+        grid.restoreConstruction(new Park(), 5, 1);
+        city.refreshStatistics();
+        int before = city.getGlobalHappiness();
+        var dice = mock(Random.class);
+        when(dice.nextInt(100)).thenReturn(90, 0);
+        var event = new Fire(city, grid, dice);
+        var target = grid.getCell(4, 1);
+        assertTrue(event.igniteBuilding(target));
+        var station = event.routes().get(0).get(0);
+        assertTrue(event.extinguish(target, station));
+        assertTrue(target.isEmpty());
+        assertEquals(before + 400, city.getGlobalHappiness());
+        assertTrue(event.getUsedStations().contains(station));
+        assertFalse(event.extinguish(target, station));
+        event.updateOfOneTick();
+        assertTrue(event.isCellOnFire(5, 1));
+        verify(dice, times(2)).nextInt(100);
     }
 
     @Test

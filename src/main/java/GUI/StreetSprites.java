@@ -17,6 +17,7 @@ final class StreetSprites
     private static final Color SHINE = Color.web("#b6edff");
     private static final Color LAMP = Color.web("#fff3b7");
     private static final Color TAIL = Color.web("#ff4635");
+    private static final Color BRAKE_GLOW = Color.web("#ff230e", 0.42);
     private static final Color[] PAINT = {Color.web("#ff6048"), Color.web("#ffca3b"), Color.web("#27dbd4"),
             Color.web("#f5f8ff"), Color.web("#69adff"), Color.web("#b185f9"),
             Color.web("#99de47"), Color.web("#ff9340"), Color.web("#ff7cb2")};
@@ -59,6 +60,13 @@ final class StreetSprites
         }
         g.translate(point.getX(), point.getY());
         g.rotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())) + v.skidAngle);
+        if (v.pullOver > 0)
+        {
+            // Accosta sempre a destra rispetto alla direzione di marcia, anche in curva.
+            double shift = v.pullOver * v.pullOver * (3 - 2 * v.pullOver);
+            g.translate(0, (v.bike ? 5 : 6) * shift);
+            g.rotate(v.steering * 4 * shift * (1 - shift));
+        }
         g.setGlobalAlpha(v.opacity);
         if (!v.bike)
         {
@@ -68,6 +76,21 @@ final class StreetSprites
             lighting(g, intensity, lights, wet, fog, v.kind.halfLength - 7.5);
         }
         body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing, v.cargo);
+        if (!v.bike && v.brakes > 0)
+        {
+            double rear = -v.kind.halfLength;
+            g.setGlobalAlpha(v.opacity * Math.min(1, v.brakes * 8));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                double y = side * 2.3;
+                g.setFill(BRAKE_GLOW);
+                g.fillOval(rear - 4, y - 3.2, 8, 6.4);
+                g.setFill(TAIL);
+                g.fillRoundRect(rear - 0.6, y - 1.2, 2.8, 2.4, 1, 1);
+                g.setFill(IVORY);
+                g.fillRect(rear, y - 0.55, 1.4, 1.1);
+            }
+        }
         g.restore();
     }
 

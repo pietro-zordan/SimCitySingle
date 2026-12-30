@@ -190,6 +190,7 @@ final class DayNightView
 
     DayNightView()
     {
+        cityLife.traffic.watchBrigade(brigade);
         skyline.harbor.setOnShipment(cityLife.traffic::dispatchFreight);
         shade.setMouseTransparent(true);
         lights.setMouseTransparent(true);

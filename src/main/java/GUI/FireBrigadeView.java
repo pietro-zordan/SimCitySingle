@@ -37,6 +37,7 @@ final class FireBrigadeView extends Canvas
         final FireEngine engine;
         Point2D previous;
         double angle;
+        double distance;
         boolean sharedStop;
 
         Mission(List<Position> route, double time, Controller controller)
@@ -66,6 +67,25 @@ final class FireBrigadeView extends Canvas
     }
 
     void onArrival(BiPredicate<Position, Position> finish) { this.finish = finish; }
+
+    // Solo i veicoli sul percorso liberano il passaggio, compresi quelli in senso opposto.
+    double clearance(StreetTraffic.Cell cell)
+    {
+        double amount = 0;
+        for (Mission mission : missions.values())
+        {
+            var path = mission.engine.path;
+            int current = (int) mission.distance;
+            for (int i = Math.max(0, current - 1); i <= current + 3 && i < path.size(); i++)
+            {
+                Position point = path.get(i);
+                if (point.row() != cell.row() || point.column() != cell.column()) continue;
+                double ahead = i - mission.distance;
+                amount = Math.max(amount, Math.min(1, Math.min(3.5 - ahead, 2 + ahead)));
+            }
+        }
+        return amount;
+    }
 
     void dispatch(Controller controller, double time)
     {
@@ -149,6 +169,7 @@ final class FireBrigadeView extends Canvas
         {
             FireEngine engine = m.engine;
             double distance = engine.distance(time);
+            m.distance = distance;
             Point2D pos = position(engine.path, distance);
             Point2D forward = position(engine.path, distance + 0.02).subtract(position(engine.path, distance - 0.02));
             if (forward.magnitude() > 0) m.angle = Math.toDegrees(Math.atan2(forward.getY(), forward.getX()));

@@ -2,6 +2,7 @@ package GUI;
 
 import controller.Controller;
 import model.EnergyManager.Position;
+import model.Traffic;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ final class FireEngine
     private double start;
     private double duration;
     private double offset;
+    private double[] arrival;
 
     FireEngine(List<Position> route, double time)
     {
@@ -41,11 +43,23 @@ final class FireEngine
         start = time;
         double length = path.size() - 1 - offset;
         duration = length > 0 ? Math.min(9, 0.65 + 0.28 * length) : 0;
-        if (controller != null && length > 0)
+        arrival = null;
+        if (controller == null || length <= 0) return;
+
+        // Il ritardo è locale. Calcoliamo i tempi al passaggio fra le celle solo alla partenza.
+        double perCell = duration / length;
+        arrival = new double[path.size()];
+        for (int i = 1; i < path.size(); i++)
         {
-            // Le sirene consentono di superare parte della coda.
-            duration *= 1 + (1 - controller.routeTraffic(path).speed);
+            Position p = path.get(i);
+            var road = controller.getCellState(p.row(), p.column());
+            double factor = 1;
+            if (road.roadKind() != null)
+                factor = 2 - Traffic.level(road.traffic(), road.roadKind().capacity).speed;
+            double remaining = i == 1 ? 1 - offset : 1;
+            arrival[i] = arrival[i - 1] + remaining * perCell * factor;
         }
+        duration = arrival[arrival.length - 1];
     }
 
     double parked(double time) { return time - start - duration; }
@@ -54,8 +68,19 @@ final class FireEngine
     {
         if (parked(time) >= 0) return path.size() - 1;
         double t = Math.max(0, (time - start) / duration);
-        double progress = t - 0.1 * Math.sin(t * Math.PI * 2);
-        return offset + (path.size() - 1 - offset) * progress;
+        // Partenza e arresto dolci, velocità di crociera costante a parità di traffico.
+        double progress = t;
+        if (t < 0.15) progress = t * t / 0.3;
+        else if (t > 0.85) progress = 0.85 - (1 - t) * (1 - t) / 0.3;
+        else progress = t - 0.075;
+        progress /= 0.85;
+        if (arrival == null) return offset + (path.size() - 1 - offset) * progress;
+        double elapsed = progress * duration;
+        int i = 1;
+        while (i < arrival.length - 1 && elapsed > arrival[i]) i++;
+        double fraction = (elapsed - arrival[i - 1]) / (arrival[i] - arrival[i - 1]);
+        if (i == 1) return offset + (1 - offset) * fraction;
+        return i - 1 + fraction;
     }
 
     // In assenza di fiamme visibili può esserci ancora una propagazione in attesa del tick.

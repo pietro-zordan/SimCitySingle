@@ -62,6 +62,47 @@ final class StreetTrips
 
     record Trip(Entrance from, Entrance to, List<Direction> steps) { }
 
+    // Cerca due accessi su rami diversi della coda. La ricerca avviene solo alla partenza.
+    Trip through(Cell start, List<Entrance> gates, Predicate<Cell> free, Random random)
+    {
+        var incoming = search(start, null);
+        if (incoming.size() < StreetTraffic.MIN_ROADS) return null;
+        var entrances = new ArrayList<Entrance>();
+        for (Cell street : incoming.keySet())
+        {
+            for (Direction side : DIRECTIONS)
+            {
+                ConstructionType type = buildings.get(street.next(side));
+                if (type != null && type != ConstructionType.GRASS && type != ConstructionType.CRIMINAL_ACTIVITY
+                        && type != ConstructionType.TERRORISTIC_GROUP)
+                    entrances.add(new Entrance(street, side));
+            }
+            if (entrances.size() >= 16) break;
+        }
+        // Senza edifici usiamo solo attraversamenti completi fra due bordi.
+        if (entrances.size() < 2)
+        {
+            entrances.clear();
+            for (Entrance gate : gates)
+                if (incoming.containsKey(gate.street)) entrances.add(gate);
+        }
+        java.util.Collections.shuffle(entrances, random);
+        for (Entrance from : entrances)
+        {
+            if (!free.test(from.street)) continue;
+            var before = path(start, from.street, incoming);
+            for (Entrance to : entrances)
+            {
+                if (from.street.equals(to.street) || from.building().equals(to.building())) continue;
+                var after = path(start, to.street, incoming);
+                if (before.peekFirst() == after.peekFirst() || before.size() + after.size() < 2) continue;
+                while (!before.isEmpty()) after.addFirst(before.removeFirst().opposite());
+                return new Trip(from, to, List.copyOf(after));
+            }
+        }
+        return null;
+    }
+
     // Sulle reti piccole prepariamo i tragitti di andata e ritorno solo quando cambia la mappa.
     List<Trip> commutes(List<Cell> streets, List<Entrance> gates)
     {

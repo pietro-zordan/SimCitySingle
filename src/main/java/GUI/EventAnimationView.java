@@ -1287,7 +1287,7 @@ public final class EventAnimationView
                     if (nextBoom < nextStart && chain.get(nextBoom).hit().isNuclear()
                             && chain.get(nextBoom).start() + BlastView.CHARGE_MS <= elapsed)
                     {
-                        startNuclearExplosionAudio(nextBoom > 0);
+                        startNuclearExplosionAudio();
                         while (nextBoom < nextStart && chain.get(nextBoom).start() + BlastView.CHARGE_MS <= elapsed)
                             nextBoom++;
                     }
@@ -1362,7 +1362,7 @@ public final class EventAnimationView
     }
 
     // Riproduce l'audio dell'esplosione nucleare attenuando temporaneamente gli altri effetti.
-    private void startNuclearExplosionAudio(boolean secondary)
+    private void startNuclearExplosionAudio()
     {
         if (nuclearAudioDuckTransition != null)
         {
@@ -1371,8 +1371,7 @@ public final class EventAnimationView
 
         soundManager.duckLongEventSoundsForNuclearExplosion();
 
-        if (secondary) soundManager.playSecondaryBlast();
-        else soundManager.playNuclearExplosionSound();
+        soundManager.playNuclearExplosionSound();
 
         nuclearAudioDuckTransition = new PauseTransition(Duration.millis(1800));
 

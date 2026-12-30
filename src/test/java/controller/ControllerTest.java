@@ -202,6 +202,28 @@ class ControllerTest {
         assertEquals(1, observer.getRefreshCount());
     }
 
+    @Test
+    void missileWarningArrivesOnceTwentyTicksBeforeUnlockAndSurvivesSaving()
+    {
+        Controller game = new Controller(new Grid(), new StandardPolicy(), 100000, 328, 0);
+        game.updateOfOneTick();
+        assertEquals(329, game.getCurrentTick());
+        assertFalse(game.getMailbox().hasMessages());
+
+        game.updateOfOneTick();
+        assertEquals(1, game.getMailbox().getUnreadCount());
+        var message = game.getMailbox().getMessages().get(0);
+        assertEquals(330, message.getReceivedTick());
+        assertEquals(Events.MissileAttack.UNLOCK_TICK, message.getReceivedTick() + 20);
+        assertTrue(message.getBody().contains("Tensions are rising with neighboring states."));
+        Controller restored = game.createProgress().restoreController();
+        assertEquals(1, restored.getMailbox().getUnreadCount());
+        assertTrue(restored.getMailbox().markAsRead(message.getId()));
+        restored.updateOfOneTick();
+        assertEquals(1, restored.getMailbox().getMessageCount());
+        assertEquals(0, restored.createProgress().restoreController().getMailbox().getUnreadCount());
+    }
+
     /** Verifica la consegna al tick 508, la scelta e il salvataggio della posta. */
     @Test
     void lodgeWarningArrivesAt508OnlyForMembersAndSurvivesSaving() {

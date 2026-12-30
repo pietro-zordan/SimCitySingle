@@ -38,6 +38,8 @@ final class CityLife extends Canvas
     private double previous;
     private double nextSplash;
     private boolean painted;
+    private boolean shaking;
+    private final Map<StreetTraffic.Cell, Building> movingBuildings = new HashMap<>();
     private List<StreetTraffic.Vehicle> vehicles = List.of();
 
     CityLife()
@@ -105,13 +107,43 @@ final class CityLife extends Canvas
             StadiumArt.machinery(g, works.x, works.y, works.stage, time);
     }
 
-    // Mantiene gru e camion sullo stesso Canvas mentre il traffico è sospeso.
-    void drawSiteOnly(double time, double lights)
+    boolean isShaking() { return shaking; }
+
+    void setShaking(boolean active)
+    {
+        shaking = active;
+        movingBuildings.clear();
+    }
+
+    // Solo le finestre della linea in movimento passano al livello della scossa.
+    void moveBuildingToQuake(int row, int column)
+    {
+        var cell = new StreetTraffic.Cell(row, column);
+        Building building = buildings.remove(cell);
+        if (building != null) movingBuildings.put(cell, building);
+    }
+
+    void drawMovedLights(GraphicsContext target, int row, int column, double x, double y, double time, double lights)
+    {
+        // Il tipo viene letto dallo stato grafico precedente alla distruzione.
+        var building = movingBuildings.get(new StreetTraffic.Cell(row, column));
+        if (building == null) return;
+        target.translate(x - building.x, y - building.y);
+        drawBuildingLights(target, building, time, lights);
+    }
+
+    // Mantiene gru, camion e finestre sullo stesso Canvas mentre il traffico è sospeso.
+    void drawWhilePaused(double time, double lights, double windowLights)
     {
         previous = time;
         site.advance(time);
         if (painted) g.clearRect(0, 0, getWidth(), getHeight());
-        painted = hasWorks();
+        painted = hasWorks() || windowLights > 0;
+        if (windowLights > 0)
+        {
+            for (var building : buildings.values()) drawBuildingLights(g, building, time, windowLights);
+            g.setGlobalAlpha(1);
+        }
         if (site.active()) site.draw(g, time, lights);
         drawMachinery(g, time);
     }
@@ -164,13 +196,9 @@ final class CityLife extends Canvas
         {
             if (zoom && (building.x < left-45 || building.x > left+115
                     || building.y < top-32 || building.y > top+120)) continue;
-            switch (building.type)
-            {
-                case CASINO -> CasinoArt.night(g, building.x, building.y, time, buildingLights);
-                case RESIDENTIAL, COMMERCIAL -> windows(g, building, time, buildingLights);
-                case NUCLEAR_PLANT, INDUSTRIAL -> plume(g, building, time, rain.drops());
-                default -> { }
-            }
+            if (building.type == ConstructionType.NUCLEAR_PLANT || building.type == ConstructionType.INDUSTRIAL)
+                plume(g, building, time, rain.drops());
+            else drawBuildingLights(g, building, time, buildingLights);
         }
         g.setGlobalAlpha(1);
         for (StreetTraffic.Vehicle v : vehicles)
@@ -185,6 +213,14 @@ final class CityLife extends Canvas
         shuttle.draw(g, time, lights, rain.wet(), fog);
         vip.draw(g, time);
         kittens.draw(g, time);
+    }
+
+    private void drawBuildingLights(GraphicsContext target, Building building, double time, double lights)
+    {
+        if (building.type == ConstructionType.CASINO)
+            CasinoArt.night(target, building.x, building.y, time, lights);
+        else if (building.type == ConstructionType.RESIDENTIAL || building.type == ConstructionType.COMMERCIAL)
+            windows(target, building, time, lights);
     }
 
     // Ogni finestra ha un proprio intervallo. La luce cambia gradualmente, senza lampeggiare.

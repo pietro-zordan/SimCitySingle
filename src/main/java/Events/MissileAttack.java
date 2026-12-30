@@ -10,6 +10,7 @@ public class MissileAttack extends Event
 {
     private final Grid grid;
     private final MissileDefense missileDefense;
+    public static final int UNLOCK_TICK = 350;
     private static final int TICK_DURATION = 1;
     private static final int HAPPINESS_DECREASE = 800;
 
@@ -21,7 +22,7 @@ public class MissileAttack extends Event
     // Inizializza l'attacco e memorizza la griglia e il sistema di difesa.
     public MissileAttack(City city, Grid grid, MissileDefense missileDefense)
     {
-        super(TICK_DURATION, city, 350);
+        super(TICK_DURATION, city, UNLOCK_TICK);
 
         this.grid = grid;
         this.missileDefense = missileDefense;

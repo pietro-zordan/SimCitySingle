@@ -127,7 +127,9 @@ final class DayNightView
                 lastWeatherFrame = now;
                 effects.draw(controls, seconds, weather, lighting.lights());
                 skyline.moveStorm(seconds, weather.storm());
-                boolean trafficVisible = weatherAllowed() && lights.isVisible();
+                boolean shaking = cityLife.isShaking();
+                boolean trafficVisible = weatherAllowed() && !shaking;
+                boolean windowsVisible = weatherAllowed() && shaking && lights.getOpacity() > 0;
                 if (!trafficVisible || brigade.isVisible() || atSea) cityLife.kittens.clear();
                 double matchTime = calendar.matchTime();
                 // Lo stadio può essere stato completato mentre un altro evento era già in corso.
@@ -140,9 +142,9 @@ final class DayNightView
                 cityLife.match.advance(matchTime, calendar.game(), trafficVisible, soundManager);
                 skyline.matchDisplay.update(calendar, cityLife.match, trafficVisible && !atSea, soundManager);
                 boolean siteVisible = cityLife.hasWorks() && soundManager != null && controls.isVisible();
-                cityLife.setVisible(trafficVisible || siteVisible);
+                cityLife.setVisible(trafficVisible || siteVisible || windowsVisible);
                 // La linea della scossa ridisegna anche i lotti vuoti. Tieni i lavori sopra di essa.
-                cityLife.setViewOrder(siteVisible && !lights.isVisible() ? -1 : 0);
+                cityLife.setViewOrder(siteVisible && shaking ? -1 : 0);
                 if (trafficVisible)
                 {
                     var rescue = brigade.draw(seconds);
@@ -162,7 +164,8 @@ final class DayNightView
                 }
                 else if (soundManager != null)
                 {
-                    if (siteVisible) cityLife.drawSiteOnly(seconds, lighting.lights());
+                    if (siteVisible || windowsVisible)
+                        cityLife.drawWhilePaused(seconds, lighting.lights(), windowsVisible ? lights.getOpacity() : 0);
                     cityLife.traffic.allowChase(false);
                     soundManager.setPoliceChase(0, 0);
                     soundManager.setFireBrigade(0, false);

@@ -42,6 +42,7 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
+import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 import model.ConstructionType;
@@ -1490,7 +1491,7 @@ public final class GridView
         }
 
         earthquakeActive = true;
-        dayNight.getLights().setVisible(false);
+        dayNight.getCityLife().setShaking(true);
         pressedCell = null;
         earthquakeProgress = 0;
         mouseTransparentBeforeEarthquake = view.isMouseTransparent();
@@ -1504,7 +1505,7 @@ public final class GridView
             int column = vertical ? lineIndex : i;
             CellPosition cell = new CellPosition(row, column);
             Controller.CellState previous = renderedStates[row][column];
-            if (previous != null && previous.stadium() != null && controller.getCellState(row,column).stadium() != null)
+            if (previous != null && previous.stadium() != null)
                 continue;
             earthquakeCells.add(cell);
             if (previous != null && !previous.empty() && previous.type() != ConstructionType.ROAD
@@ -1537,6 +1538,9 @@ public final class GridView
         for (CellPosition cell : earthquakeCells)
         {
             gc.clearRect(cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
+            dayNight.getLights().getGraphicsContext2D().clearRect(
+                    cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
+            dayNight.getCityLife().moveBuildingToQuake(cell.row(), cell.column());
             dayNight.getMapRain().updateRoad(cellX(cell.column()), cellY(cell.row()), cell.row(), cell.column(), null);
             dayNight.getSnowCover().getGraphicsContext2D().clearRect(
                     cellX(cell.column()), cellY(cell.row()), CELL_SIZE, CELL_SIZE);
@@ -1567,6 +1571,10 @@ public final class GridView
     // Scuote la linea e dissolve gradualmente gli edifici distrutti, senza allargare la griglia.
     private void drawEarthquake(GraphicsContext gc)
     {
+        // Il livello mobile sta sopra la tinta notturna. Riproduci la stessa sfumatura della mappa.
+        var tint = (LinearGradient) dayNight.getShade().getFill();
+        var shade = new LinearGradient(0, 0, tint.getEndX() * buildingsCanvas.getWidth(),
+                tint.getEndY() * buildingsCanvas.getHeight(), false, tint.getCycleMethod(), tint.getStops());
         double progress = earthquakeProgress;
         double attack = Math.min(1.0, progress / 0.06);
         double release = Math.min(1.0, (1.0 - progress) / 0.25);
@@ -1591,20 +1599,38 @@ public final class GridView
                 cellY += y;
             }
 
+            double opacity = 1;
             EarthquakeGhost ghost = earthquakeGhosts.get(cell);
             if (ghost == null)
             {
-                drawCell(gc, cellX, cellY, renderedStates[row][column], crisisCells[row][column]);
+                // Calcola orientamento della strada e posizione del lampione sulla cella originale.
+                gc.save();
+                gc.translate(cellX - cellX(column), cellY - cellY(row));
+                drawCell(gc, cellX(column), cellY(row), renderedStates[row][column], crisisCells[row][column]);
+                gc.restore();
             }
             else
             {
                 drawCell(gc, cellX, cellY, null, false);
                 double fade = Math.max(0, Math.min(1, (progress - ghost.delay()) / ghost.duration()));
                 double smoothFade = fade * fade * (3.0 - 2.0 * fade);
-                gc.setGlobalAlpha(1.0 - smoothFade);
+                opacity = 1.0 - smoothFade;
+                gc.setGlobalAlpha(opacity);
                 gc.drawImage(earthquakeSnapshot, cellX(column), cellY(row), CELL_SIZE, CELL_SIZE,
                         cellX, cellY, CELL_SIZE, CELL_SIZE);
                 gc.setGlobalAlpha(1.0);
+            }
+            gc.setFill(shade);
+            gc.fillRect(cellX, cellY, CELL_SIZE, CELL_SIZE);
+            double light = opacity * dayNight.getLights().getOpacity();
+            if (light > 0)
+            {
+                gc.save();
+                gc.setGlobalAlpha(light);
+                var state = renderedStates[row][column];
+                DayNightView.paintLights(gc, cellX, cellY, row, column, state);
+                dayNight.getCityLife().drawMovedLights(gc, row, column, cellX, cellY, dayNight.seconds(), light);
+                gc.restore();
             }
             drawCellEffects(gc, row, column, cellX, cellY);
         }
@@ -1613,12 +1639,14 @@ public final class GridView
     // Ripristina la linea sulla superficie principale e riabilita il mouse.
     public void clearEarthquake()
     {
-        GraphicsContext gc = buildingsCanvas.getGraphicsContext2D();
         for (CellPosition cell : earthquakeCells)
         {
             int row = cell.row();
             int column = cell.column();
-            drawCell(gc, cellX(column), cellY(row), renderedStates[row][column], crisisCells[row][column]);
+            // Ripristina anche luci e riflessi delle strade rimaste identiche nel modello.
+            var state = renderedStates[row][column];
+            if (earthquakeGhosts.containsKey(cell)) state = controller.getCellState(row, column);
+            renderCell(row, column, state, lastRenderedCrisisState);
         }
         earthquakeCells.clear();
         earthquakeGhosts.clear();
@@ -1629,7 +1657,7 @@ public final class GridView
             earthquakeActive = false;
             refreshParks();
         }
-        dayNight.getLights().setVisible(true);
+        dayNight.getCityLife().setShaking(false);
         drawEffects();
     }
 

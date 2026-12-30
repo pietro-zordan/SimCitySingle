@@ -3,6 +3,7 @@ package controller;
 // import Events.EnemyInvasion;
 import Events.EventType;
 import Events.Fire;
+import Events.MissileAttack;
 import model.*;
 import policies.Policy;
 import policies.PolicyFactory;
@@ -99,6 +100,19 @@ public final class Controller
 
         this.city = new City(grid, initialPolicy);
         this.simulation = new Simulation(city, grid);
+    }
+
+    // L'avviso precede lo sblocco dei missili, indipendentemente dal primo lancio casuale.
+    private void deliverMissileWarning()
+    {
+        simulation.getMailbox().addMessage(new MailMessage(
+                "missile_tensions_warning",
+                "Ministry of Foreign Affairs",
+                "Rising tensions",
+                "Dear Mayor,\n\nTensions are rising with neighboring states. "
+                        + "We recommend reviewing the city's emergency plans and missile defenses.",
+                simulation.getCurrentTick()
+        ));
     }
 
     /** Avvisa il sindaco massone due tick prima del passaggio dell'UFO. */
@@ -287,6 +301,11 @@ public final class Controller
         // Prima di un'eventuale ricostruzione assicurativa chiude la stagione del vecchio stadio.
         resetLostStadium();
         boolean showCrimeWarning = simulation.updateOfOneTick();
+
+        if (simulation.getCurrentTick() == MissileAttack.UNLOCK_TICK - 20)
+        {
+            deliverMissileWarning();
+        }
 
         if (simulation.getCurrentTick() == 508 && simulation.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
         {

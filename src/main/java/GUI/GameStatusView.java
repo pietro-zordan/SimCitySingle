@@ -78,12 +78,7 @@ public final class GameStatusView
         int admin = controller.getAdministrativeCost();
         int total = controller.getMaintenance();
         long balance = (long) controller.getEconomy() - total;
-        String budgetText = "Budget: " + controller.getBudget() + " €";
-        if (balance < 0)
-        {
-            budgetText += "\nDeficit: " + (-balance) + " €/tick";
-        }
-        budgetLabel.setText(budgetText);
+        budgetLabel.setText("Budget: " + controller.getBudget() + " €");
         budgetLabel.getTooltip().setText("Bilancio ordinario per tick"
                 + "\nEntrate  " + controller.getEconomy() + " €"
                 + "\nManutenzione  " + (total - admin) + " €"

@@ -87,11 +87,11 @@ public class Commercial extends EconomicBuilding
         return 0;
     }
 
-    // Restituisce l'aumento della felicità se l'edificio è alimentato.
+    // Un negozio contribuisce alla felicità solo quando è operativo.
     @Override
     public int getHappinessImpact()
     {
-        if (isPowered())
+        if (canProduce())
         {
             return withStaff(HAPPINESS_INCREASE);
         }

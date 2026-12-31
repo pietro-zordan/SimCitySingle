@@ -46,6 +46,31 @@ class StrikeTest
     }
 
     @Test
+    void closureAndReopeningUpdateCityHappinessImmediately()
+    {
+        City city = town(1, -5000);
+        Commercial shop = (Commercial) grid.getCell(0, 0).getConstruction();
+        int before = city.getGlobalHappiness();
+        int contribution = shop.getHappinessImpact();
+        assertEquals(150, contribution);
+        Strike strike = new Strike(city, grid);
+        strike.start();
+        assertTrue(shop.isOnStrike());
+        assertEquals(before - contribution, city.getGlobalHappiness());
+        strike.end();
+        assertFalse(shop.isOnStrike());
+        assertEquals(before, city.getGlobalHappiness());
+    }
+
+    // Imposta la felicità effettiva, inclusa la perdita dovuta ai negozi già chiusi.
+    private void setHappiness(City city, int target)
+    {
+        int penalty = city.saveHappinessState().penalty() + city.getGlobalHappiness() - target;
+        city.restoreHappinessState(new City.HappinessState(penalty, false));
+        assertEquals(target, city.getGlobalHappiness());
+    }
+
+    @Test
     void chanceAndClosuresIncreaseWithUnhappiness()
     {
         City city = town(8, 0);
@@ -128,18 +153,17 @@ class StrikeTest
         strike.start();
         assertEquals(6, EventState.capture(strike, 0, grid).involved().size());
 
-        int penalty = city.saveHappinessState().penalty();
         var original = EventState.capture(strike, 0, grid).involved();
-        city.restoreHappinessState(new City.HappinessState(penalty - 5000, false));
+        setHappiness(city, -10000);
         strike.updateOfOneTick();
         var remaining = EventState.capture(strike, 1, grid).involved();
         assertEquals(4, remaining.size());
         assertTrue(original.containsAll(remaining));
 
-        city.restoreHappinessState(new City.HappinessState(penalty - 10000, false));
+        setHappiness(city, -5000);
         strike.updateOfOneTick();
         assertEquals(2, EventState.capture(strike, 2, grid).involved().size());
-        city.decreaseGlobalHappiness(10000);
+        setHappiness(city, -15000);
         strike.updateOfOneTick();
         assertEquals(6, EventState.capture(strike, 3, grid).involved().size());
         assertFalse(strike.isFinished(100));

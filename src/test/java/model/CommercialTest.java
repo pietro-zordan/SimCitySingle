@@ -50,6 +50,23 @@ class CommercialTest {
         assertTrue(commercial.isPowered());
     }
 
+    @Test
+    void strikeSuspendsHappinessAndReopeningRestoresStaffAdjustedImpact() {
+        connectToActivePowerPlant();
+        commercial.assignWorkers(15);
+        assertEquals(75, commercial.getHappinessImpact());
+
+        commercial.setOnStrike(true);
+        assertTrue(commercial.isPowered());
+        assertEquals(15, commercial.getWorkers());
+        assertEquals(0, commercial.getHappinessImpact());
+
+        commercial.setOnStrike(false);
+        assertEquals(75, commercial.getHappinessImpact());
+        commercial.assignWorkers(0);
+        assertEquals(0, commercial.getHappinessImpact());
+    }
+
     // Verifica l'assenza di produzione e impatti senza alimentazione.
     @Test
     void noMoneyOrImpactsAreProducedWithoutPower() {

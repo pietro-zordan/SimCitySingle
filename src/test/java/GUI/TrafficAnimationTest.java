@@ -351,6 +351,81 @@ class TrafficAnimationTest
         }
     }
 
+    private StreetTraffic dividedRoad(Road.Kind start, Road.Kind end, boolean vertical, int percent)
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        traffic.allowChase(false);
+        for (int i = 0; i < 20; i++)
+        {
+            var kind = i < 10 ? start : end;
+            int row = vertical ? i : 5, column = vertical ? 5 : i;
+            for (int strip = 0; strip < kind.width(); strip++)
+            {
+                var axis = vertical ? Road.Axis.VERTICAL : Road.Axis.HORIZONTAL;
+                var section = new Road.Section(axis, row, column, kind.width(), strip);
+                var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                        ConstructionType.ROAD, null, null, kind, kind.capacity * percent / 100, section, 0, 0, 0);
+                traffic.updateRoad(new Cell(vertical ? row : row + strip, vertical ? column + strip : column), true, state);
+            }
+        }
+        return traffic;
+    }
+
+    @Test
+    void wideRoadsUseEveryLaneInBothDirectionsAndHaveDifferentCruisingSpeeds()
+    {
+        double previous = 32;
+        for (var kind : new Road.Kind[]{Road.Kind.EXPRESSWAY, Road.Kind.MOTORWAY})
+        {
+            for (boolean vertical : new boolean[]{false, true})
+            {
+                var traffic = dividedRoad(kind, kind, vertical, 170);
+                var cars = traffic.advance(0.05, 0, 1600, 1, 0);
+                Direction forward = vertical ? Direction.SOUTH : Direction.EAST;
+                for (Direction direction : new Direction[]{forward, forward.opposite()})
+                {
+                    long count = cars.stream().filter(v -> v.lane.out == direction)
+                            .map(v -> v.lane.track).distinct().count();
+                    assertEquals(kind.width(), count);
+                }
+                double speed = traffic.lane(new Cell(5, 5), forward, forward).speed;
+                assertTrue(speed > previous);
+                if (vertical) previous = speed;
+            }
+        }
+    }
+
+    @Test
+    void overtakingAndMergingKeepCarsSeparateAndAllowReturningToTheRight()
+    {
+        for (var end : new Road.Kind[]{Road.Kind.MOTORWAY, Road.Kind.EXPRESSWAY})
+        {
+            var traffic = dividedRoad(Road.Kind.MOTORWAY, end, false, 95);
+            var overtaking = new java.util.HashSet<Vehicle>();
+            boolean returned = false;
+            var previous = new java.util.HashMap<Vehicle, javafx.geometry.Point2D>();
+            for (int frame = 0; frame < 800; frame++)
+            {
+                var cars = traffic.advance(0.05, frame * 0.05, 1600, 1, 0);
+                for (Vehicle car : cars)
+                {
+                    if (car.beyond != 0 || car.opacity < 0.5) continue;
+                    if (car.lane.track > car.lane.firstTrack) overtaking.add(car);
+                    if (car.lane.track < car.lane.firstTrack && overtaking.contains(car)) returned = true;
+                    assertTrue(car.waiting < 10);
+                    if (previous.containsKey(car)) assertTrue(previous.get(car).distance(car.position) < 3.6);
+                    for (Vehicle other : cars)
+                        if (other != car && other.beyond == 0 && other.opacity >= 0.5)
+                            assertTrue(car.position.distance(other.position) >= 9);
+                }
+                previous.clear();
+                for (Vehicle car : cars) previous.put(car, car.position);
+            }
+            assertTrue(returned);
+        }
+    }
+
     private Controller response()
     {
         Grid grid = new Grid();
@@ -381,6 +456,59 @@ class TrafficAnimationTest
             previous = current;
         }
         assertEquals(13, previous);
+    }
+
+    @Test
+    void fireEngineReactsToCongestionAndRecoveryMidTripWithoutJumping()
+    {
+        var game = response();
+        var engine = new FireEngine(game.fireRoutes().get(0), 0, game);
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 10, 15);
+        street(traffic, 3, 10);
+        engine.watchTraffic(traffic);
+        double start = engine.distance(0.7);
+        double before = engine.distance(1);
+        street(traffic, 3, 300);
+        assertEquals(before, engine.distance(1));
+        double blocked = engine.distance(1.3);
+        street(traffic, 3, 10);
+        assertEquals(blocked, engine.distance(1.3));
+        double after = engine.distance(1.6);
+        assertTrue(blocked > before);
+        assertTrue(before - start > 1.5 * (blocked - before));
+        assertEquals(before - start, after - blocked, 0.001);
+        assertTrue(engine.parked(6) > 0);
+    }
+
+    @Test
+    void fireEngineFollowsTheCarAheadUntilItPullsOver()
+    {
+        var game = response();
+        var route = game.fireRoutes().get(0);
+        var engine = new FireEngine(route, 0, game);
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 10, 15);
+        street(traffic, 3, 10);
+        street(traffic, 4, 10);
+        var cars = traffic.advance(0, 0, 0, 0, 0);
+        engine.watchTraffic(traffic);
+        double start = engine.distance(0.8);
+        var parallel = new Vehicle(1, traffic.lane(new Cell(4, 4), Direction.EAST, Direction.EAST));
+        parallel.opacity = 1;
+        cars.add(parallel);
+        double before = engine.distance(1);
+        var ahead = new Vehicle(2, traffic.lane(new Cell(3, 4), Direction.EAST, Direction.EAST));
+        ahead.opacity = 1;
+        cars.add(ahead);
+        double slowed = engine.distance(1.2);
+        ahead.pullOver = 1;
+        double clear = engine.distance(1.4);
+        assertTrue(slowed > before && slowed - before < 0.65 * (before - start));
+        assertEquals(before - start, clear - slowed, 0.001);
+        game.setTrafficEnabled(false);
+        ahead.pullOver = 0;
+        assertEquals(clear - slowed, engine.distance(1.6) - clear, 0.001);
     }
 
     @Test

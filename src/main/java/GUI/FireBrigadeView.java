@@ -50,6 +50,13 @@ final class FireBrigadeView extends Canvas
     private final Map<Position, Mission> missions = new LinkedHashMap<>();
     private BiPredicate<Position, Position> finish = (station, target) -> false;
     private double step;
+    private StreetTraffic traffic;
+
+    void watchTraffic(StreetTraffic traffic)
+    {
+        this.traffic = traffic;
+        for (Mission mission : missions.values()) mission.engine.watchTraffic(traffic);
+    }
 
     FireBrigadeView()
     {
@@ -79,7 +86,8 @@ final class FireBrigadeView extends Canvas
             for (int i = Math.max(0, current - 1); i <= current + 3 && i < path.size(); i++)
             {
                 Position point = path.get(i);
-                if (point.row() != cell.row() || point.column() != cell.column()) continue;
+                if ((point.row() != cell.row() || point.column() != cell.column())
+                        && (traffic == null || !traffic.sameSection(cell, point))) continue;
                 double ahead = i - mission.distance;
                 amount = Math.max(amount, Math.min(1, Math.min(3.5 - ahead, 2 + ahead)));
             }
@@ -113,6 +121,7 @@ final class FireBrigadeView extends Canvas
         for (Mission mission : missions.values())
         {
             var path = mission.engine.path;
+            mission.engine.watchTraffic(traffic);
             mission.sharedStop = false;
             if (mission.engine.returning) continue;
             Mission other = stops.put(path.get(path.size() - 1), mission);

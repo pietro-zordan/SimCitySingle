@@ -17,7 +17,7 @@ import java.util.Set;
 // rappresenta più viaggi, indipendentemente dal numero di abitanti.
 final class StreetFlow
 {
-    record Segment(int index, int length) { }
+    record Segment(int index, int length, int track) { }
 
     static final class Stream
     {
@@ -154,7 +154,7 @@ final class StreetFlow
             {
                 double load = network.load(cell);
                 double density = load > 1 ? 0.85 + (load - 1) * 2.1 : 0.55 * load * load + 0.12 * load;
-                stream.demand += density * (network.junction(cell) ? 0.25 : 0.5);
+                stream.demand += density * network.tracks(cell) * (network.junction(cell) ? 0.25 : 0.5);
             }
             moving.add(stream);
             return;
@@ -162,20 +162,18 @@ final class StreetFlow
 
         // Distribuisce la fila su tutta la distanza fra i due incroci. Le due
         // direzioni hanno lo stesso spazio disponibile, indipendentemente dal resto della città.
-        int first = 1;
-        for (int i = first; i < stream.path.size(); i++)
+        for (int track = 0; track < 3; track++)
         {
-            Cell cell = stream.path.get(i);
-            if (i < stream.path.size() - 1 && !network.junction(cell)
-                    && network.closed(cell) && network.load(cell) > 0) continue;
-            if (i > first) queue(stream, first, i - first);
-            first = i + 1;
+            int first = 1;
+            for (int i = first; i < stream.path.size(); i++)
+            {
+                Cell cell = stream.path.get(i);
+                if (i < stream.path.size() - 1 && !network.junction(cell) && network.tracks(cell) > track
+                        && network.closed(cell) && network.load(cell) > 0) continue;
+                if (i > first) stream.segments.add(new Segment(first, i - first, track));
+                first = i + 1;
+            }
         }
-    }
-
-    private void queue(Stream route, int first, int length)
-    {
-        if (route.segments.isEmpty()) queues.add(route);
-        route.segments.add(new Segment(first, length));
+        if (!stream.segments.isEmpty()) queues.add(stream);
     }
 }

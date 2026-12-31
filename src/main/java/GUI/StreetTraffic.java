@@ -4,6 +4,7 @@ import GUI.StreetTrips.Entrance;
 import GUI.StreetTrips.Trip;
 import javafx.geometry.Point2D;
 import model.ConstructionType;
+import model.EnergyManager.Position;
 import model.Product;
 import model.Road;
 import model.Traffic;
@@ -73,15 +74,18 @@ final class StreetTraffic
         final Direction out;
         final Point2D a, b, c, d;
         final double speed;
+        final int firstTrack, track;
 
         Lane(Cell cell, Direction in, Direction out, double step, boolean junction)
         {
-            this(cell, in, out, step, junction, 5, 5);
+            this(cell, in, out, step, junction, 5, 5, 0, 0, 32);
         }
 
         Lane(Cell cell, Direction in, Direction out, double step, boolean junction,
-             double incoming, double outgoing)
+             double incoming, double outgoing, int firstTrack, int track, double cruise)
         {
+            this.firstTrack = firstTrack;
+            this.track = track;
             this.cell = cell;
             target = cell.next(out);
             this.in = in;
@@ -95,7 +99,7 @@ final class StreetTraffic
             if (in == out)
             {
                 handle = step / 3;
-                speed = junction ? 22 : 32;
+                speed = junction ? 22 : cruise;
             }
             else if (out == in.opposite())
             {
@@ -111,6 +115,18 @@ final class StreetTraffic
             }
             b = a.add(in.forward.multiply(handle));
             c = d.subtract(out.forward.multiply(handle));
+        }
+
+        // Durante un cambio di corsia il veicolo occupa entrambe le corsie.
+        boolean uses(int number)
+        {
+            return firstTrack == number || track == number;
+        }
+
+        boolean parallel(Lane other)
+        {
+            return in == out && other.in == out && other.out == out
+                    && !uses(other.firstTrack) && !uses(other.track);
         }
 
         Point2D point(double t)
@@ -162,6 +178,7 @@ final class StreetTraffic
         double progress;
         double opacity;
         double waiting;
+        private double enteredAt;
         double brakes;
         double pullOver;
         double steering;
@@ -225,7 +242,48 @@ final class StreetTraffic
         this.random = random;
     }
 
-    void watchBrigade(FireBrigadeView brigade) { this.brigade = brigade; }
+    void watchBrigade(FireBrigadeView brigade)
+    {
+        this.brigade = brigade;
+        if (brigade != null) brigade.watchTraffic(this);
+    }
+
+    double fireDelay(Position to)
+    {
+        return 2 - level(streetStates.get(new Cell(to.row(), to.column()))).speed;
+    }
+
+    // Considera l'ingombro davanti all'autopompa. Quando l'auto si accosta
+    // il corridoio si libera progressivamente, anche se la colonna è ferma.
+    double firePace(List<Position> path, int i, double fraction)
+    {
+        Position from = path.get(i - 1), to = path.get(i);
+        int dx = to.column() - from.column(), dy = to.row() - from.row();
+        double x = (from.column() + fraction * dx) * step + 15;
+        double y = (from.row() + fraction * dy) * step + 15;
+        // La visuale finisce alla prima curva o all'arrivo.
+        int last = i;
+        while (last + 1 < path.size() && last < i + 4)
+        {
+            var next = path.get(last + 1);
+            if (next.column() - path.get(last).column() != dx || next.row() - path.get(last).row() != dy) break;
+            last++;
+        }
+        double sight = (last - i + 1 - fraction) * step + 10;
+        double pace = 1;
+        for (Vehicle car : vehicles)
+        {
+            if (car.beyond != 0 || car.opacity < 0.1 || car.pullOver >= 1) continue;
+            double rx = car.position.getX() - x, ry = car.position.getY() - y;
+            double ahead = rx * dx + ry * dy;
+            if (ahead <= 0 || ahead >= sight || ahead >= 4 * step || Math.abs(rx * dy - ry * dx) > 10) continue;
+            double proximity = Math.min(1, (4 * step - ahead) / (4 * step - 14 - car.kind.halfLength));
+            double forward = car.speed * (car.lane.out.dx * dx + car.lane.out.dy * dy);
+            double slowing = 1 - Math.max(0, Math.min(0.8, forward / 100));
+            pace = Math.min(pace, 1 - 0.9 * proximity * slowing * (1 - car.pullOver));
+        }
+        return pace;
+    }
 
     void reset(double step, int rows, int columns)
     {
@@ -377,9 +435,22 @@ final class StreetTraffic
 
     // Ogni auto controlla soltanto il proprio tratto, le corsie adiacenti e
     // gli altri ingressi dell'incrocio. Il costo cresce con le auto, non con le coppie.
+    private Cell reference(Cell cell)
+    {
+        var state = streetStates.get(cell);
+        if (state == null || state.roadSection() == null) return cell;
+        var section = state.roadSection();
+        return new Cell(section.row(), section.column());
+    }
+
+    boolean sameSection(Cell cell, Position point)
+    {
+        return reference(cell).equals(reference(new Cell(point.row(), point.column())));
+    }
+
     private void index(Vehicle v)
     {
-        Cell c = v.lane.cell;
+        Cell c = reference(v.lane.cell);
         for (int r = Math.max(0, c.row - 2); r <= Math.min(rows - 1, c.row + 2); r++)
         {
             int range = 2 - Math.abs(r - c.row);
@@ -390,7 +461,8 @@ final class StreetTraffic
 
     private List<Vehicle> neighbors(Cell cell)
     {
-        return outside(cell) ? vehicles : nearby.get(cell.row * columns + cell.column);
+        Cell c = reference(cell);
+        return outside(c) ? vehicles : nearby.get(c.row * columns + c.column);
     }
 
     private static double clearance(Kind a, Kind b)
@@ -398,15 +470,17 @@ final class StreetTraffic
         return Math.max(17, a.halfLength + b.halfLength + 2);
     }
 
-    private boolean placeInLane(int id, StreetFlow.Stream stream, int index, double t, Kind kind, boolean queue)
+    private boolean placeInLane(int id, StreetFlow.Stream stream, int index, double t, Kind kind, boolean queue, int track)
     {
         Cell cell = stream.path.get(index);
         if (junction(cell) || deliveries.contains(cell) || chase != null && chase.uses(cell)) return false;
         Direction dir = stream.direction;
-        Lane lane = lane(cell, dir, dir);
+        if (ramp(cell, dir)) return false;
+        Lane lane = lane(cell, dir, dir, track, track);
         Point2D point = lane.point(t);
         for (Vehicle other : neighbors(cell))
         {
+            if (lane.parallel(other.lane)) continue;
             if (other.starting && cell.equals(other.lane.cell)) return false;
             double gap = other.position.distance(point);
             if (other.lane.in == dir.opposite() && other.lane.out == dir.opposite() && gap >= 9) continue;
@@ -417,6 +491,7 @@ final class StreetTraffic
         if (outside(stream.trip.to().building())) v.remaining.add(dir);
         else v.destination = stream.trip.to();
         v.progress = t;
+        v.enteredAt = signalTime;
         v.position = point;
         v.opacity = initialTraffic ? 1 : 0;
         v.speed = (queue ? crawl(cell) : lane.speed * level(streetStates.get(cell)).speed) * kind.speed;
@@ -434,7 +509,7 @@ final class StreetTraffic
         Cell start = stream.path.get(segment.index());
         for (Vehicle other : vehicles)
         {
-            if (other.lane.out != stream.direction) continue;
+            if (other.lane.out != stream.direction || !other.lane.uses(segment.track())) continue;
             int dx = other.lane.cell.column - start.column;
             int dy = other.lane.cell.row - start.row;
             Direction dir = stream.direction;
@@ -458,21 +533,23 @@ final class StreetTraffic
                 if (!initialize && segment != stream.segments.get(0) && !needsCars(stream, segment)) continue;
                 // Misura la fila da paraurti a paraurti. Un autobus richiede più
                 // spazio di una vettura, anche quando si ricrea la fila dopo un tick.
-                double rear = stream.direction.ordinal() < 2 ? 0.5 : 2;
+                double rear = (stream.direction.ordinal() < 2 ? 0.5 : 2) + 3.5 * segment.track();
+                boolean bikeHere = addBike && tracks(stream.path.get(segment.index())) == 1;
                 double length = segment.length() * step;
                 while (rear < length)
                 {
-                    Kind kind = addBike ? Kind.BIKE : fleetKind();
+                    Kind kind = bikeHere ? Kind.BIKE : fleetKind();
                     double center = rear + kind.halfLength;
                     if (center + kind.halfLength > length) break;
                     int offset = (int) (center / step);
-                    int id = addBike ? MAX_CARS : nextQueueId;
-                    if (placeInLane(id, stream, segment.index() + offset, center / step - offset, kind, true))
+                    int id = bikeHere ? MAX_CARS : nextQueueId;
+                    if (placeInLane(id, stream, segment.index() + offset, center / step - offset, kind, true, segment.track()))
                     {
                         Vehicle added = vehicles.get(vehicles.size() - 1);
                         index(added);
-                        if (addBike)
+                        if (bikeHere)
                         {
+                            bikeHere = false;
                             byId[MAX_CARS] = added;
                             addBike = false;
                         }
@@ -496,16 +573,27 @@ final class StreetTraffic
         {
             if (stream.cars > stream.demand + 0.5) continue;
             var path = stream.path;
-            if (initialTraffic && placeInLane(id, stream, random.nextInt(1, path.size() - 1),
-                    random.nextDouble(0.25, 0.75), fleetKind(), false))
+            if (initialTraffic)
             {
-                advanceFleet();
-                return true;
+                int index = random.nextInt(1, path.size() - 1);
+                int count = tracks(path.get(index));
+                for (int i = 0; i < count; i++)
+                {
+                    int track = (stream.cars + i) % count;
+                    if (!placeInLane(id, stream, index, random.nextDouble(0.25, 0.75), fleetKind(), false, track))
+                        continue;
+                    advanceFleet();
+                    return true;
+                }
             }
             Cell start = path.get(0);
             if (outside(stream.trip.from().building()))
             {
-                if (!laneOpen(start, stream.direction)) continue;
+                int track = 0;
+                while (track < tracks(start) && !laneOpen(start, stream.direction, track)) track++;
+                if (track == tracks(start)) continue;
+                depart(id, nextKind(), stream.trip, track);
+                return true;
             }
             else if (!availableForTruck(start) || !availableForTruck(path.get(1))) continue;
             depart(id, nextKind(), stream.trip);
@@ -515,14 +603,14 @@ final class StreetTraffic
     }
 
     // Al confine un veicolo in uscita sulla corsia opposta non impedisce un nuovo ingresso.
-    private boolean laneOpen(Cell start, Direction direction)
+    private boolean laneOpen(Cell start, Direction direction, int track)
     {
         // Un ingresso laterale alla prima casella è un incrocio anche nell'angolo della mappa.
         if (exits(start).size() > 1) return availableForTruck(start);
         if (deliveries.contains(start) || chase != null && chase.uses(start)) return false;
         for (Vehicle other : vehicles)
         {
-            if (!start.equals(other.lane.cell)) continue;
+            if (!reference(start).equals(reference(other.lane.cell)) || !other.lane.uses(track)) continue;
             if (other.lane.in != direction.opposite() || other.lane.out != direction.opposite()) return false;
         }
         return true;
@@ -643,7 +731,7 @@ final class StreetTraffic
     }
 
     // Ai due lati di un raccordo il veicolo passa per la stessa corsia della sezione più stretta.
-    private double offset(Cell cell, Direction motion, Direction side)
+    private double offset(Cell cell, Direction motion, Direction side, int track)
     {
         var state = streetStates.get(cell);
         if (state == null || state.roadSection() == null) return 5;
@@ -658,15 +746,118 @@ final class StreetTraffic
             state = neighbor;
         }
         int sign = motion.dx - motion.dy;
-        double fraction = state.roadKind() == Road.Kind.EXPRESSWAY ? 0.75 : 0.5;
+        int count = tracks(state);
+        double fraction = 1 - (Math.min(track, count - 1) + 0.5) / count;
         double lane = CityTiles.mouth(0, section.width() - 1, state.roadKind()).lane(sign, fraction);
         return sign * (lane - section.index() * step - 15);
     }
 
+    // La corsia zero è quella di destra. Le vecchie strade da una cella
+    // mantengono un solo flusso per senso perché non c'è spazio per due auto.
+    private int tracks(Controller.CellState road)
+    {
+        if (road == null || road.roadSection() == null) return 1;
+        return road.roadKind() == Road.Kind.EXPRESSWAY ? 2 : 3;
+    }
+
+    int tracks(Cell cell) { return tracks(streetStates.get(cell)); }
+
+    private double cruise(Cell cell)
+    {
+        var state = streetStates.get(cell);
+        if (state == null || state.roadKind() == null) return 32;
+        return switch (state.roadKind())
+        {
+            case CLASSIC -> 32;
+            case FOUR_LANES -> 36;
+            case SIX_LANES -> 40;
+            case EXPRESSWAY -> 48;
+            case MOTORWAY -> 58;
+        };
+    }
+
     Lane lane(Cell cell, Direction in, Direction out)
     {
+        return lane(cell, in, out, 0, 0);
+    }
+
+    private Lane lane(Cell cell, Direction in, Direction out, int from, int to)
+    {
+        int count = tracks(cell);
+        Cell previous = cell.next(in.opposite()), next = cell.next(out);
+        from = Math.min(from, (roads.contains(previous) ? Math.min(count, tracks(previous)) : count) - 1);
+        to = Math.min(to, (roads.contains(next) ? Math.min(count, tracks(next)) : count) - 1);
         return new Lane(cell, in, out, step, exits(cell).size() >= 3,
-                offset(cell, in, in.opposite()), offset(cell, out, out));
+                offset(cell, in, in.opposite(), from), offset(cell, out, out, to), from, to, cruise(cell));
+    }
+
+    // Controlla sia chi precede sia chi sopraggiunge da dietro. Le distanze
+    // sono proiettate sul senso di marcia, quindi valgono anche in verticale.
+    private boolean gapForChange(Vehicle v, int track, double front)
+    {
+        Direction d = v.lane.out;
+        for (Vehicle other : neighbors(v.lane.target))
+        {
+            if (other == v || other.lane.out != d || !other.lane.uses(track)) continue;
+            double gap = other.position.subtract(v.position).dotProduct(d.forward);
+            double minimum = clearance(v.kind, other.kind) + 4;
+            double back = minimum + Math.max(0, other.speed - v.speed) * 0.8;
+            if (gap > -back && gap < Math.max(front, minimum)) return false;
+        }
+        return true;
+    }
+
+    private int chooseTrack(Vehicle v, Cell cell, Direction in, Direction out, double pace)
+    {
+        int count = tracks(cell);
+        if (count == 1 || in != out || v.bike) return 0;
+        int track = Math.min(v.lane.track, count - 1);
+        Cell next = cell.next(out);
+        if (v.lastBlock || closed(cell) || v.lane.firstTrack != v.lane.track) return track;
+        boolean narrowing = tracks(next) < count || tracks(next.next(out)) < count;
+        if (track > 0 && gapForChange(v, track - 1, narrowing ? 30 : 58)) return track - 1;
+        if (narrowing || track + 1 >= count || !continuesStraight(v)) return track;
+        double desired = cruise(cell) * v.kind.speed * pace * flowFactor(cell, level(streetStates.get(cell)));
+        for (Vehicle other : neighbors(cell))
+        {
+            if (other == v || other.lane.out != out || !other.lane.uses(track)) continue;
+            double ahead = other.position.subtract(v.position).dotProduct(out.forward);
+            if (ahead <= 0 || ahead > 58 || other.speed + 1 >= desired) continue;
+            if (gapForChange(v, track + 1, 45)) return track + 1;
+        }
+        return track;
+    }
+
+    private boolean ramp(Cell cell, Direction d)
+    {
+        int n = tracks(cell);
+        if (n == 1) return false;
+        Cell before = cell.next(d.opposite()), after = cell.next(d);
+        return roads.contains(before) && tracks(before) < n || roads.contains(after) && tracks(after) < n;
+    }
+
+    // Al restringimento non iniziare due spostamenti convergenti affiancati.
+    // Si alternano in ordine di arrivo per non lasciare una fila ferma indefinitamente.
+    private boolean waitForRamp(Vehicle v)
+    {
+        Lane lane = v.lane;
+        if (v.lastBlock || lane.in != lane.out || !ramp(lane.target, lane.out)) return false;
+        double remaining = v.position.distance(lane.d);
+        for (Vehicle other : neighbors(lane.target))
+        {
+            Lane peer = other.lane;
+            if (other == v || peer.out != lane.out) continue;
+            if (reference(peer.cell).equals(reference(lane.target))) return true;
+            if (!reference(peer.target).equals(reference(lane.target))) continue;
+            if (other.enteredAt != v.enteredAt)
+            {
+                if (other.enteredAt < v.enteredAt) return true;
+                continue;
+            }
+            double gap = other.position.distance(peer.d);
+            if (gap < remaining || gap == remaining && other.id < v.id) return true;
+        }
+        return false;
     }
 
     private boolean valid(Vehicle vehicle)
@@ -690,7 +881,7 @@ final class StreetTraffic
     }
 
     // Se una strada è stata demolita, il viaggio finisce nell'ultima casella ancora percorribile.
-    private void enterBlock(Vehicle vehicle)
+    private void enterBlock(Vehicle vehicle, double pace)
     {
         Cell cell = vehicle.lane.target;
         Direction in = vehicle.lane.out;
@@ -698,7 +889,9 @@ final class StreetTraffic
         vehicle.starting = false;
         vehicle.lastBlock = out == null || (!connectedTo(cell, cell.next(out)) && !gateway(cell, out));
         if (vehicle.lastBlock) out = vehicle.destination == null ? in : vehicle.destination.side();
-        vehicle.lane = lane(cell, in, out);
+        int track = chooseTrack(vehicle, cell, in, out, pace);
+        vehicle.lane = lane(cell, in, out, vehicle.lane.track, track);
+        vehicle.enteredAt = signalTime;
         vehicle.progress = 0;
     }
 
@@ -778,9 +971,14 @@ final class StreetTraffic
 
     private Vehicle depart(int id, Kind kind, Trip trip)
     {
+        return depart(id, kind, trip, 0);
+    }
+
+    private Vehicle depart(int id, Kind kind, Trip trip, int track)
+    {
         Entrance from = trip.from();
         var path = new ArrayDeque<>(trip.steps());
-        Lane lane = lane(from.street(), from.side().opposite(), path.removeFirst());
+        Lane lane = lane(from.street(), from.side().opposite(), path.removeFirst(), track, track);
         Vehicle v = new Vehicle(id, lane, kind);
         v.remaining = path;
         v.opacity = 1;
@@ -819,6 +1017,7 @@ final class StreetTraffic
             Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.street();
             if (gate == null && attempt < 10 && !trips.hasAddress(cell)
                     && (localTrip || exits(cell).size() != 1)) continue;
+            if (bike && tracks(cell) > 1) continue;
             if (closed(cell) || deliveries.contains(cell) || chase != null && chase.uses(cell)) continue;
             boolean free = true;
             for (Vehicle other : vehicles)
@@ -930,6 +1129,7 @@ final class StreetTraffic
         Cell target = lane.target;
         if (!vehicle.lastBlock && remaining < 15 && (deliveries.contains(target)
                 || chase != null && chase.uses(target))) return true;
+        if (remaining < 22 && waitForRamp(vehicle)) return true;
         boolean giveWay = false;
         boolean straight = continuesStraight(vehicle);
         for (Vehicle other : neighbors(vehicle.lane.cell))
@@ -937,6 +1137,7 @@ final class StreetTraffic
             // La coda di un mezzo già uscito dalla mappa non occupa più l'incrocio.
             if (other == vehicle || other.beyond >= other.kind.halfLength) continue;
             Lane peer = other.lane;
+            if (lane.parallel(peer)) continue;
             // Chi esce a destra dal negozio interessa una sola corsia.
             if (turnsIntoOppositeLane(vehicle, other) || turnsIntoOppositeLane(other, vehicle)) continue;
             // Lasciano uscire il mezzo dal passo carraio. Chi ha già superato
@@ -1027,7 +1228,7 @@ final class StreetTraffic
         Direction heading = v.lane.out;
         for (Vehicle other : neighbors(v.lane.cell))
         {
-            if (other == v || other.lane.in != heading) continue;
+            if (other == v || other.lane.in != heading || v.lane.parallel(other.lane)) continue;
             if (!v.lane.cell.equals(other.lane.cell) && !v.lane.target.equals(other.lane.cell)) continue;
             double dx = other.position.getX() - v.position.getX();
             double dy = other.position.getY() - v.position.getY();
@@ -1044,6 +1245,13 @@ final class StreetTraffic
     private double crawl(Cell cell)
     {
         return 1.6 + 0.9 / Math.max(1.5, load(cell));
+    }
+
+    private double flowFactor(Cell cell, Traffic.Level traffic)
+    {
+        if (traffic != Traffic.Level.JAM) return traffic.speed;
+        var state = streetStates.get(cell);
+        return 0.48 - 0.58 * ((double) state.traffic() / state.roadKind().capacity - 1);
     }
 
     private void move(Vehicle v, double dt, double pace)
@@ -1063,14 +1271,9 @@ final class StreetTraffic
             boolean clearTurn = lane.in != lane.out || junction(lane.cell);
             if (clearTurn) targetSpeed *= Math.max(0.73, traffic.speed);
             else if (traffic == Traffic.Level.BLOCKED) targetSpeed = crawl(lane.cell);
-            else
-            {
-                var state = streetStates.get(lane.cell);
-                double factor = traffic.speed;
-                if (traffic == Traffic.Level.JAM)
-                    factor = 0.48 - 0.58 * ((double) state.traffic() / state.roadKind().capacity - 1);
-                targetSpeed *= factor;
-            }
+            else targetSpeed *= flowFactor(lane.cell, traffic);
+            if (waitForRamp(v))
+                targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - 22) * 2);
             if (waitAtJunction(v))
                 targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - v.kind.halfLength - 0.5) * 2);
             else if (!v.lastBlock && closed(lane.target) && !junction(lane.target))
@@ -1134,7 +1337,7 @@ final class StreetTraffic
             if (beyond >= v.kind.halfLength + 2) v.arrived = true;
         }
         else if (v.lastBlock && t == 0.5) v.arrived = true;
-        else if (t == 1 && !outside(lane.target)) enterBlock(v);
+        else if (t == 1 && !outside(lane.target)) enterBlock(v, pace);
     }
 
     // Le due punte seguono l'orologio del cielo, indipendentemente dal meteo e dai tick.

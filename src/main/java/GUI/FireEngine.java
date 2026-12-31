@@ -16,7 +16,11 @@ final class FireEngine
     Position target;
     boolean spraying;
     boolean returning;
-    private double start;
+    private double lastTime;
+    private double elapsed;
+    private Controller controller;
+    private StreetTraffic traffic;
+    private double[] referenceDelay;
     private double duration;
     private double offset;
     private double[] arrival;
@@ -40,45 +44,94 @@ final class FireEngine
     {
         this.path = path;
         this.offset = offset;
-        start = time;
+        lastTime = time;
+        elapsed = 0;
+        this.controller = controller;
         double length = path.size() - 1 - offset;
         duration = length > 0 ? Math.min(9, 0.65 + 0.28 * length) : 0;
         arrival = null;
-        if (controller == null || length <= 0) return;
+        if (length <= 0) return;
 
-        // Il ritardo è locale. Calcoliamo i tempi al passaggio fra le celle solo alla partenza.
+        // Profilo iniziale per l'accelerazione e la frenata. Durante il viaggio
+        // avanza più o meno rapidamente in base al traffico del tratto corrente.
+        referenceDelay = new double[path.size()];
         double perCell = duration / length;
         arrival = new double[path.size()];
         for (int i = 1; i < path.size(); i++)
         {
-            Position p = path.get(i);
-            var road = controller.getCellState(p.row(), p.column());
-            double factor = 1;
-            if (road.roadKind() != null)
-                factor = 2 - Traffic.level(road.traffic(), road.roadKind().capacity).speed;
+            referenceDelay[i] = delay(path.get(i));
             double remaining = i == 1 ? 1 - offset : 1;
-            arrival[i] = arrival[i - 1] + remaining * perCell * factor;
+            arrival[i] = arrival[i - 1] + remaining * perCell * referenceDelay[i];
         }
         duration = arrival[arrival.length - 1];
     }
 
-    double parked(double time) { return time - start - duration; }
+    void watchTraffic(StreetTraffic traffic) { this.traffic = traffic; }
+
+    private double delay(Position to)
+    {
+        if (controller != null && !controller.trafficEnabled()) return 1;
+        if (traffic != null) return traffic.fireDelay(to);
+        if (controller == null) return 1;
+        var road = controller.getCellState(to.row(), to.column());
+        if (road.roadKind() == null) return 1;
+        return 2 - Traffic.level(road.traffic(), road.roadKind().capacity).speed;
+    }
+
+    // Aggiorna solo il tempo ancora da percorrere. Più letture nello stesso
+    // fotogramma non spostano il camion e un cambio di carico non lo fa saltare.
+    private void advance(double time)
+    {
+        double remaining = time - lastTime;
+        if (remaining <= 0) return;
+        lastTime = time;
+        while (remaining > 0 && elapsed < duration)
+        {
+            double distance = position();
+            int i = Math.min((int) distance + 1, path.size() - 1);
+            Position to = path.get(i);
+            double rate = referenceDelay[i] / delay(to);
+            if (traffic != null && (controller == null || controller.trafficEnabled()))
+                rate *= traffic.firePace(path, i, distance - (i - 1));
+            double dt = Math.min(remaining, 0.04);
+            if (dt * rate >= duration - elapsed)
+            {
+                remaining -= (duration - elapsed) / rate;
+                elapsed = duration;
+                break;
+            }
+            elapsed += dt * rate;
+            remaining -= dt;
+        }
+        elapsed += remaining;
+    }
+
+    double parked(double time)
+    {
+        advance(time);
+        return elapsed - duration;
+    }
 
     double distance(double time)
     {
-        if (parked(time) >= 0) return path.size() - 1;
-        double t = Math.max(0, (time - start) / duration);
+        advance(time);
+        return position();
+    }
+
+    private double position()
+    {
+        if (elapsed >= duration) return path.size() - 1;
+        double t = elapsed / duration;
         // Partenza e arresto dolci, velocità di crociera costante a parità di traffico.
         double progress = t;
         if (t < 0.15) progress = t * t / 0.3;
         else if (t > 0.85) progress = 0.85 - (1 - t) * (1 - t) / 0.3;
         else progress = t - 0.075;
         progress /= 0.85;
-        if (arrival == null) return offset + (path.size() - 1 - offset) * progress;
-        double elapsed = progress * duration;
+        double referenceTime = progress * duration;
         int i = 1;
-        while (i < arrival.length - 1 && elapsed > arrival[i]) i++;
-        double fraction = (elapsed - arrival[i - 1]) / (arrival[i] - arrival[i - 1]);
+        while (i < arrival.length - 1 && referenceTime > arrival[i]) i++;
+        double fraction = (referenceTime - arrival[i - 1]) / (arrival[i] - arrival[i - 1]);
         if (i == 1) return offset + (1 - offset) * fraction;
         return i - 1 + fraction;
     }
@@ -86,6 +139,7 @@ final class FireEngine
     // In assenza di fiamme visibili può esserci ancora una propagazione in attesa del tick.
     void update(Controller controller, List<Position> route, boolean fireActive, double time)
     {
+        advance(time);
         if (route == null)
         {
             spraying = false;

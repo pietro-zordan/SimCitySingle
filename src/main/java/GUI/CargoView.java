@@ -15,6 +15,7 @@ import model.Product;
 
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 // Il mare è trasparente al mouse. Il riquadro segue lo scafo senza intercettare clic sulla città.
@@ -79,6 +80,8 @@ final class CargoView
     }
 
     boolean ready() { return canTrade.getAsBoolean(); }
+    void invalidateRoutes() { shownTick = -1; }
+    Set<Product> freightProducts(int row, int column) { return controller.freightProducts(row, column); }
     int tick() { return controller.getCurrentTick(); }
     Port.Cargo cargoAt(int row, int column) { return controller.cargoAt(row, column); }
     PortTrade.Order approach(int row, int column) { return controller.approachPort(row, column); }
@@ -158,6 +161,8 @@ final class CargoView
             phase = status;
             shownTick = controller.getCurrentTick();
             title.setText("Portacontainer  ·  " + phase);
+            Set<Product> reachable = ship.paid ? Set.of() : ship.freightProducts(this);
+            boolean connected = ship.paid || reachable.containsAll(ship.order.items().keySet());
             boolean complete = true;
             for (Product product : Product.values())
             {
@@ -166,15 +171,17 @@ final class CargoView
                 line.setVisible(count != null);
                 if (count == null) continue;
                 long stock = controller.stockOf(product);
-                boolean enough = ship.paid || stock >= count;
+                boolean enough = ship.paid || reachable.contains(product) && stock >= count;
                 if (!enough) complete = false;
                 line.setStyle(enough ? "-fx-text-fill: #f3fbff;" : "-fx-text-fill: #ffd18b;");
                 String details = ship.paid ? "  ✓" : "   ·   disponibili " + stock;
+                if (!ship.paid && !reachable.contains(product)) details = "   ·   nessun negozio attivo collegato";
                 line.setText(ShopTiles.name(product) + "  × " + count + details);
             }
             String price = ship.order.reward() + " €";
             if (ship.paid) result.setText("Consegnato   +" + price);
             else if (ship.departed) result.setText("Ordine non completato");
+            else if (!connected) result.setText("Consegna bloccata   ·   " + price);
             else if (ship.delay(this) > 0) result.setText("Traffico · attesa " + ship.delay(this) + " tick");
             else result.setText((complete ? "Carico disponibile" : "Scorte insufficienti") + "   ·   " + price);
             result.setText(ship.order.total() + " pezzi   ·   " + result.getText());

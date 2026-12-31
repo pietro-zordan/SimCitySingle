@@ -8,6 +8,7 @@ import progress.Progress;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static model.Product.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -168,12 +169,99 @@ class PortTradeTest
         assertNotNull(trade.approach(dock, 432));
     }
 
+    // Stock sufficiente, tutti i prodotti raggiungibili, nessun ritardo da traffico.
+    private void connectShops(Grid grid)
+    {
+        for (int c = 1; c <= 14; c++)
+            grid.restoreConstruction(new Road(Road.Kind.SIX_LANES, Road.Axis.HORIZONTAL), 1, c);
+        grid.restoreConstruction(new PowerPlant(), 3, 8);
+        var home = new Residential();
+        home.restoreState(50, 1, 1, 1, 0);
+        grid.restoreConstruction(home, 3, 7);
+        grid.restoreConstruction(new Commercial(CLOTHING), 0, 7);
+        grid.restoreConstruction(new Commercial(GROCERIES), 0, 8);
+        grid.restoreConstruction(new Commercial(FURNITURE), 0, 9);
+        grid.rebuildConnectionsAfterLoad();
+    }
+
+    @Test
+    void disconnectedProductPreventsTheWholeSaleUntilTheRoadIsRestored()
+    {
+        var grid = new Grid();
+        var port = new Port();
+        grid.restoreConstruction(port, 0, 1);
+        connectShops(grid);
+        var order = new PortTrade.Order(Map.of(CLOTHING, 10, FURNITURE, 20));
+        port.enqueue(order);
+        var game = new Controller(grid, new StandardPolicy(), 100000, 420, 0);
+        game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 50L, FURNITURE, 40L), List.of()));
+        assertTrue(game.freightProducts(0, 1).containsAll(order.items().keySet()));
+        assertTrue(grid.destroyRoad(1, 8));
+        assertEquals(Set.of(CLOTHING), game.freightProducts(0, 1));
+        assertFalse(game.deliverCargo(0, 1, order));
+        assertFalse(port.cargo().paid());
+        assertEquals(100000, game.getBudget());
+        assertEquals(50, game.stockOf(CLOTHING));
+        assertEquals(40, game.stockOf(FURNITURE));
+        grid.restoreConstruction(new Road(Road.Kind.SIX_LANES, Road.Axis.HORIZONTAL), 1, 8);
+        assertTrue(game.deliverCargo(0, 1, order));
+        assertEquals(102500, game.getBudget());
+        assertEquals(40, game.stockOf(CLOTHING));
+        assertEquals(20, game.stockOf(FURNITURE));
+        assertFalse(game.deliverCargo(0, 1, order));
+    }
+
+    @Test
+    void stockAloneCannotSupplyAnIsolatedPortOrReplaceAnInactiveShop()
+    {
+        var grid = new Grid();
+        var port = new Port();
+        grid.restoreConstruction(port, 0, 1);
+        var order = new PortTrade.Order(Map.of(CLOTHING, 30));
+        port.enqueue(order);
+        var game = new Controller(grid, new StandardPolicy(), 100000, 420, 0);
+        game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 50L), List.of()));
+        assertFalse(game.deliverCargo(0, 1, order));
+        connectShops(grid);
+        var shop = (Commercial) grid.getCell(0, 7).getConstruction();
+        shop.setOnStrike(true);
+        assertFalse(game.deliverCargo(0, 1, order));
+        shop.setOnStrike(false);
+        shop.assignWorkers(0);
+        assertFalse(game.deliverCargo(0, 1, order));
+        shop.assignWorkers(1);
+        var plant = (PowerPlant) grid.getCell(3, 8).getConstruction();
+        plant.suspend();
+        assertFalse(game.deliverCargo(0, 1, order));
+        plant.resume();
+        assertTrue(game.igniteFromLightning(0, 7));
+        assertFalse(game.deliverCargo(0, 1, order));
+        assertEquals(100000, game.getBudget());
+        assertEquals(50, game.stockOf(CLOTHING));
+    }
+
+    @Test
+    void truckCannotCutAcrossTheMedianOrUseAnIsolatedStretch()
+    {
+        var grid = new Grid();
+        grid.restoreConstruction(new Port(), 0, 1);
+        connectShops(grid);
+        grid.restoreConstruction(poweredShop(FURNITURE), 3, 4);
+        grid.removeConstruction(0, 9);
+        var game = new Controller(grid, new StandardPolicy(), 100000, 420, 0);
+        assertEquals(Set.of(CLOTHING, GROCERIES), game.freightProducts(0, 1));
+        grid.restoreConstruction(poweredShop(CLOTHING), 0, 3);
+        assertTrue(grid.destroyRoad(1, 4));
+        assertTrue(game.freightProducts(0, 1).isEmpty());
+    }
+
     @Test
     void saveCannotResetTheQuotaOrPayTheSameShipTwice()
     {
         var grid = new Grid();
         grid.restoreConstruction(new Port(), 0, 1);
         grid.restoreConstruction(new Port(), 0, 5);
+        connectShops(grid);
         var game = new Controller(grid, new StandardPolicy(), 100000, 420, 0);
         game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 200L, FURNITURE, 200L, GROCERIES, 200L), List.of()));
         var first = game.approachPort(0, 1);
@@ -210,6 +298,7 @@ class PortTradeTest
             port.enqueue(new PortTrade.Order(Map.of(FURNITURE, 30)));
             grid.restoreConstruction(port, 0, col);
         }
+        connectShops(grid);
         var game = new Controller(grid, new StandardPolicy(), 100000, 480, 0);
         game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 90L, FURNITURE, 50L), List.of()));
         assertTrue(game.deliverCargo(0, 13, game.cargoAt(0, 13).first()));
@@ -225,6 +314,7 @@ class PortTradeTest
         var grid = new Grid();
         grid.restoreConstruction(new Port(), 0, 1);
         grid.restoreConstruction(new Port(), 0, 5);
+        connectShops(grid);
         var game = new Controller(grid, new StandardPolicy(), 100000, 420, 0);
         game.restoreTrade(new PortTrade.State(Map.of(CLOTHING, 200L, FURNITURE, 200L, GROCERIES, 200L), List.of()));
         var first = game.approachPort(0, 1);

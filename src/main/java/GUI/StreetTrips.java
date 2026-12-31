@@ -4,6 +4,7 @@ import GUI.StreetTraffic.Cell;
 import GUI.StreetTraffic.Direction;
 import model.ConstructionType;
 import model.Product;
+import model.FreightRoutes;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -127,30 +128,36 @@ final class StreetTrips
     Shipment freight(Cell port, Set<Product> requested, Predicate<Cell> free)
     {
         if (buildings.get(port) != ConstructionType.PORT || shops.isEmpty()) return null;
+        var routes = FreightRoutes.find(port, StreetTrips::neighbors, roads::contains, connected, shops::get, free);
+        if (!routes.keySet().containsAll(requested)) return null;
         Shipment best = null;
-        for (Direction side : DIRECTIONS)
+        for (var entry : routes.entrySet())
         {
-            Cell gate = port.next(side);
-            if (!roads.contains(gate)) continue;
-            var incoming = search(gate, null);
-            if (incoming.size() < StreetTraffic.MIN_ROADS) continue;
-            for (Cell street : incoming.keySet())
-            {
-                if (street.equals(gate)) continue;
-                for (Direction door : DIRECTIONS)
-                {
-                    Product product = shops.get(street.next(door));
-                    if (product == null || !requested.contains(product) || !free.test(street)) continue;
-                    var route = path(gate, street, incoming);
-                    if (best != null && route.size() >= best.trip.steps.size()) continue;
-                    var steps = new ArrayList<Direction>();
-                    while (!route.isEmpty()) steps.add(route.removeLast().opposite());
-                    var trip = new Trip(new Entrance(street, door), new Entrance(gate, side.opposite()), steps);
-                    best = new Shipment(trip, product);
-                }
-            }
+            if (!requested.contains(entry.getKey())) continue;
+            var route = entry.getValue();
+            int last = route.size() - 2;
+            if (best != null && last - 1 >= best.trip.steps.size()) continue;
+            var from = new Entrance(route.get(1), direction(route.get(1), route.get(0)));
+            var to = new Entrance(route.get(last), direction(route.get(last), port));
+            var steps = new ArrayList<Direction>();
+            for (int i = 1; i < last; i++) steps.add(direction(route.get(i), route.get(i + 1)));
+            best = new Shipment(new Trip(from, to, steps), entry.getKey());
         }
         return best;
+    }
+
+    private static List<Cell> neighbors(Cell cell)
+    {
+        var neighbors = new ArrayList<Cell>(4);
+        for (Direction side : DIRECTIONS) neighbors.add(cell.next(side));
+        return neighbors;
+    }
+
+    private static Direction direction(Cell from, Cell to)
+    {
+        for (Direction side : DIRECTIONS)
+            if (from.next(side).equals(to)) return side;
+        throw new IllegalArgumentException("Celle non adiacenti");
     }
 
     boolean exists(Entrance entrance) { return buildings.containsKey(entrance.building()); }

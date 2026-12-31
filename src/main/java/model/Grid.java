@@ -164,6 +164,31 @@ public class Grid
         return Road.connects(a.kind(), a.section(row, column), b.kind(), b.section(r, c), r-row, c-column);
     }
 
+    private List<Cell> adjacentCells(Cell cell)
+    {
+        var result = new ArrayList<Cell>(4);
+        for (int[] direction : ORTHOGONAL_DIRECTIONS)
+        {
+            int row = cell.getRow() + direction[0], column = cell.getColumn() + direction[1];
+            if (isInside(row, column)) result.add(getCell(row, column));
+        }
+        return result;
+    }
+
+    // Una sezione larga è una sola carreggiata. Il camion non può tagliare
+    // lo spartitraffico per passare tra due celle della stessa sezione.
+    Set<Product> freightProducts(int row, int column, java.util.function.Predicate<Cell> onFire)
+    {
+        var routes = FreightRoutes.find(getCell(row, column), this::adjacentCells,
+                cell -> cell.getConstruction() instanceof Road && !onFire.test(cell),
+                (a, b) -> a.getConstruction() != b.getConstruction()
+                        && roadsConnect(a.getRow(), a.getColumn(), b.getRow(), b.getColumn()),
+                cell -> cell.getConstruction() instanceof Commercial shop && shop.canProduce() && !onFire.test(cell)
+                        ? shop.getProduct() : null,
+                street -> true);
+        return Set.copyOf(routes.keySet());
+    }
+
     private int numberOfRows;
     private int numberOfColumns;
 

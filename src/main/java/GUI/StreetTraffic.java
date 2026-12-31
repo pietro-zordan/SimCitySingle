@@ -27,7 +27,7 @@ final class StreetTraffic
     private static final int FREIGHT_ID = MAX_CARS + 1;
     private static final int FLOW_CARS = 40;
     private static final int LAST_MOVING = FREIGHT_ID + FLOW_CARS;
-    static final int MIN_ROADS = 4;
+    static final int MIN_ROADS = model.FreightRoutes.MIN_ROADS;
     private static final int LOCAL_LIMIT = 12;
     private record District(List<Cell> streets, List<Trip> routes) { }
 
@@ -746,15 +746,17 @@ final class StreetTraffic
         return false;
     }
 
-    // Un solo camion scenografico in viaggio. Il pagamento non dipende dal suo arrivo.
-    void dispatchFreight(Cell port, Set<Product> requested)
+    // Un camion rappresenta la spedizione. Il modello verifica i collegamenti di tutte le merci.
+    boolean dispatchFreight(Cell port, Set<Product> requested)
     {
-        if (blastCenter != null || vehicles.stream().anyMatch(v -> v.kind == Kind.FREIGHT)) return;
+        if (blastCenter != null || vehicles.stream().anyMatch(v -> v.kind == Kind.FREIGHT)) return false;
         var shipment = trips.freight(port, requested, this::availableForTruck);
         // Se tutti gli accessi sono in coda, il camion aspetta dietro
         // la facciata del negozio finché i mezzi sulla strada lo lasciano uscire.
         if (shipment == null) shipment = trips.freight(port, requested, this::serviceAccess);
-        if (shipment != null) depart(FREIGHT_ID, Kind.FREIGHT, shipment.trip()).cargo = shipment.product();
+        if (shipment == null) return false;
+        depart(FREIGHT_ID, Kind.FREIGHT, shipment.trip()).cargo = shipment.product();
+        return true;
     }
 
     // La navetta usa un posto distinto dagli autobus di linea. Si ferma

@@ -185,6 +185,30 @@ class HarborViewTest
     }
 
     @Test
+    void streetRepairAllowsOneMoreDeliveryAttemptDuringTheSameStop()
+    {
+        var harbor = new HarborView();
+        var market = mock(CargoView.class);
+        var order = new PortTrade.Order(Map.of(Product.CLOTHING, 30));
+        when(market.ready()).thenReturn(true);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(order, null, false));
+        when(market.deliver(0, 7, order)).thenReturn(false, true);
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        harbor.setOnShipment((port, products) -> attempts.incrementAndGet() == 2);
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        harbor.advanceTrade(0);
+        harbor.advanceTrade(1);
+        verify(market).deliver(0, 7, order);
+        harbor.updateCell(1, 7, false);
+        harbor.advanceTrade(2);
+        harbor.advanceTrade(3);
+        verify(market, times(2)).deliver(0, 7, order);
+        assertEquals(2, attempts.get());
+    }
+
+    @Test
     void monsterRemovesOnlyThePassingShipAndPromotesItsSuccessor()
     {
         var harbor = new HarborView();

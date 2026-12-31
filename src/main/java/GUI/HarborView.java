@@ -13,7 +13,7 @@ import model.ExplosionInfo;
 import model.PortTrade.Order;
 import model.Product;
 import java.util.Set;
-import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ArrayList;
@@ -66,9 +66,10 @@ final class HarborView extends Pane
     private int visit;
     private double nextArrival;
     private CargoView market;
-    private BiConsumer<StreetTraffic.Cell, Set<Product>> onShipment = (port, products) -> { };
+    private boolean routesChanged;
+    private BiPredicate<StreetTraffic.Cell, Set<Product>> onShipment = (port, products) -> false;
 
-    void setOnShipment(BiConsumer<StreetTraffic.Cell, Set<Product>> handler) { onShipment = handler; }
+    void setOnShipment(BiPredicate<StreetTraffic.Cell, Set<Product>> handler) { onShipment = handler; }
     private Pier reserved;
     private boolean sternClear;
 
@@ -158,6 +159,7 @@ final class HarborView extends Pane
 
     void updateCell(int row, int col, boolean port)
     {
+        routesChanged = true;
         int columns = (int) Math.round(width / step);
         int id = row * columns + col;
         if (port)
@@ -287,6 +289,13 @@ final class HarborView extends Pane
         boolean ready = market == null || market.ready();
         if (ready && market != null)
         {
+            if (routesChanged)
+            {
+                // Il giocatore può riparare una strada durante la sosta, nello stesso tick.
+                for (Ship ship : ships) ship.lastAttempt = -1;
+                market.invalidateRoutes();
+                routesChanged = false;
+            }
             for (Pier pier : piers.values())
                 if (!pier.loaded) restoreShips(pier, time);
         }
@@ -306,8 +315,9 @@ final class HarborView extends Pane
             ship.moored = !ship.queued && !ship.departed && ship.advanceAt < 0 && age >= 10 && age <= 18;
             if (ready && ship.moored && ship.order != null && !ship.paid && ship.lastAttempt != market.tick())
             {
-                // Il magazzino può rifornirsi solo al tick successivo.
+                // Un tentativo per tick o dopo una modifica alla mappa.
                 ship.lastAttempt = market.tick();
+                if (!ship.truckSent) dispatchTruck(ship);
                 ship.paid = market.deliver(ship.pier.row, ship.pier.col, ship.order);
                 if (ship.paid) ship.paidAt = time;
                 else if (ship.delay(market) > 0) ship.pause(true, time);
@@ -345,14 +355,22 @@ final class HarborView extends Pane
                 // In partita non sostituire un arrivo negato con una barca da diporto.
                 if (market != null && order == null) continue;
                 int type = order != null ? 0 : 1 + 2 * (visit++ % 3);
-                launch(pier, time, order, type);
-                if (order != null) onShipment.accept(new StreetTraffic.Cell(pier.row, pier.col), order.items().keySet());
+                Ship ship = launch(pier, time, order, type);
+                if (order != null) dispatchTruck(ship);
                 previous = cursor;
                 nextArrival = time + (market == null ? VISIT : 5);
                 return;
             }
         }
         nextArrival = time + 0.5;
+    }
+
+    // Se il tragitto mancava all'arrivo, riprova al molo dopo un cambiamento
+    // della rete. Vale anche per una nave ripristinata dal salvataggio.
+    private void dispatchTruck(Ship ship)
+    {
+        var port = new StreetTraffic.Cell(ship.pier.row, ship.pier.col);
+        ship.truckSent = onShipment.test(port, ship.order.items().keySet());
     }
 
     private Ship launch(Pier pier, double time, Order order, int type)
@@ -554,7 +572,7 @@ final class HarborView extends Pane
         private double advanceAt = -1;
         private double pausedAt = -1;
         private int lastAttempt = -1;
-        boolean queued, departed, paid, moored;
+        boolean queued, departed, paid, moored, truckSent;
         double paidAt = Double.NEGATIVE_INFINITY;
 
         Ship(Pier pier, Order order, int type, double time)
@@ -602,6 +620,11 @@ final class HarborView extends Pane
             double size = getWidth();
             return Math.abs(local.getX() - size / 2) <= size * 0.25 + 2
                     && Math.abs(local.getY() - size / 2) <= size * 0.10 + 3;
+        }
+
+        Set<Product> freightProducts(CargoView market)
+        {
+            return market.freightProducts(pier.row, pier.col);
         }
 
         int delay(CargoView market)

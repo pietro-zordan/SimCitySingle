@@ -540,8 +540,12 @@ public final class GridView
             else if (state.type() == ConstructionType.PORT)
             {
                 StringBuilder goods = new StringBuilder("Magazzino della città · limite ").append(PortTrade.CAPACITY_PER_PRODUCT).append(" per tipo");
+                var reachable = controller.freightProducts(row, column);
                 for (Product product : Product.values())
+                {
                     goods.append("\n").append(ShopTiles.name(product)).append("  ").append(controller.stockOf(product));
+                    if (!reachable.contains(product)) goods.append("  ·  nessun negozio attivo collegato");
+                }
                 int delay = controller.trafficImpact(row, column).delay();
                 if (delay > 0) goods.append("\nTraffico · consegne +").append(delay).append(" tick");
                 message = goods.toString();

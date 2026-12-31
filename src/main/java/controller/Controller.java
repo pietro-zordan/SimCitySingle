@@ -859,6 +859,11 @@ public final class Controller
         return simulation.approachPort(row, column);
     }
 
+    public java.util.Set<Product> freightProducts(int row, int column)
+    {
+        return simulation.freightProducts(row, column);
+    }
+
     public boolean deliverCargo(int row, int column, PortTrade.Order order)
     {
         if (!simulation.deliverCargo(row, column, order)) return false;

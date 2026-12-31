@@ -128,10 +128,18 @@ public class Simulation{
         return port == null ? null : trade.approach(port, currentTick);
     }
 
+    public Set<Product> freightProducts(int row, int column)
+    {
+        if (availablePort(row, column) == null) return Set.of();
+        return grid.freightProducts(row, column, cell -> isCellOnFire(cell.getRow(), cell.getColumn()));
+    }
+
     public boolean deliverCargo(int row, int column, PortTrade.Order order)
     {
         Port port = availablePort(row, column);
         return port != null && port.readyForDelivery(order, currentTick, grid.trafficImpact(port).delay())
+                // Ricontrolla alla vendita: durante l'attesa può essere cambiata la rete.
+                && freightProducts(row, column).containsAll(order.items().keySet())
                 && trade.deliver(port, order, city);
     }
 

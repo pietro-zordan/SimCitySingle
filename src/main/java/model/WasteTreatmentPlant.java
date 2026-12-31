@@ -5,7 +5,7 @@ public class WasteTreatmentPlant extends Construction{
     // Crea un impianto di trattamento rifiuti con i relativi parametri.
     public WasteTreatmentPlant()
     {
-        super(0, 400, -1600);
+        super(0, 400, -1700);
     }
 
     // Identifica la costruzione come impianto di trattamento rifiuti.
@@ -19,7 +19,7 @@ public class WasteTreatmentPlant extends Construction{
     public int getPollutionImpact() {
         if (isPowered())
         {
-            return -1200;
+            return -1500;
         }
         return 0;
     }

@@ -6,16 +6,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class WasteTreatmentPlantTest
 {
-    // Verifica che l'impianto consumi energia senza modificare i costi.
+    // Verifica il consumo energetico, i costi e il tick di sblocco.
     @Test
-    void requiresPowerAndKeepsOriginalCosts()
+    void requiresPowerAndHasExpectedCosts()
     {
         WasteTreatmentPlant plant = new WasteTreatmentPlant();
 
         assertTrue(plant.requiresPower());
         assertEquals(400, plant.getPowerConsumption());
         assertEquals(160, plant.getMaintenanceCost());
-        assertEquals(-1600, plant.getPlacementPrice());
+        assertEquals(-1700, plant.getPlacementPrice());
         assertEquals(70, plant.getUnlockTick());
     }
 
@@ -30,14 +30,14 @@ class WasteTreatmentPlantTest
         assertEquals(0, plant.getPollutionImpact());
 
         plant.connectToPowerPlant(powerPlant);
-        assertEquals(-1200, plant.getPollutionImpact());
+        assertEquals(-1500, plant.getPollutionImpact());
 
         powerPlant.suspend();
         assertEquals(0, plant.getPollutionImpact());
         assertEquals(160, plant.getMaintenanceCost());
 
         powerPlant.resume();
-        assertEquals(-1200, plant.getPollutionImpact());
+        assertEquals(-1500, plant.getPollutionImpact());
 
         plant.disconnectFromPowerPlant();
         assertEquals(0, plant.getPollutionImpact());

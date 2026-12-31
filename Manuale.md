@@ -28,7 +28,7 @@ Costi base principali:
 | Impresa edile | 1000 € |
 | Stazione di polizia | 1200 € |
 | Base militare | 2250 € |
-| Impianto di trattamento rifiuti | 1600 € |
+| Impianto di trattamento rifiuti | 1700 € |
 | Centrale nucleare | 3000 € |
 
 Le politiche cittadine possono modificare alcuni prezzi.
@@ -92,9 +92,9 @@ Se la città rimane per molti turni in una situazione economica critica, può an
 
 Le costruzioni influenzano in modo diverso la città.
 
-I parchi aumentano la felicità e riducono l'inquinamento. Le zone commerciali aumentano moderatamente entrambi, mentre le industrie producono molto inquinamento e riducono la felicità.
+Ogni parco aumenta la felicità di 400 punti e riduce l'inquinamento di 250 punti. Le zone commerciali aumentano moderatamente entrambi, mentre le industrie producono molto inquinamento e riducono la felicità.
 
-L'**impianto di trattamento rifiuti** è una struttura costosa da mantenere, ma permette di ridurre in modo significativo l'inquinamento della città.
+L'**impianto di trattamento rifiuti** è una struttura costosa da mantenere, ma riduce l'inquinamento della città di 1500 punti quando è alimentato.
 
 La generazione automatica dell'erba è attualmente disabilitata.
 

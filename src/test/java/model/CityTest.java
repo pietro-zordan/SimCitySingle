@@ -120,16 +120,16 @@ class CityTest {
         grid.restoreConstruction(new Park(), 2, 1);
         grid.rebuildConnectionsAfterLoad();
         city.refreshStatistics();
-        assertEquals(350, city.getGlobalHappiness()); // Parco +200, negozio alimentato +150.
+        assertEquals(550, city.getGlobalHappiness()); // Parco +400, negozio alimentato +150.
 
         city.decreaseGlobalHappiness(500);
         EconomicBoom boom = new EconomicBoom(city, grid);
         boom.start();
         city.refreshStatistics();
-        assertEquals(-150, city.getGlobalHappiness());
+        assertEquals(50, city.getGlobalHappiness());
         boom.end();
         city.refreshStatistics();
-        assertEquals(-150, city.getGlobalHappiness());
+        assertEquals(50, city.getGlobalHappiness());
     }
 
     @Test

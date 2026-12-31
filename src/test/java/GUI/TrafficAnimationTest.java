@@ -3,6 +3,9 @@ package GUI;
 import GUI.StreetTraffic.Cell;
 import GUI.StreetTraffic.Direction;
 import GUI.StreetTraffic.Vehicle;
+import GUI.StreetTraffic.Kind;
+import model.Product;
+import java.util.Set;
 import controller.Controller;
 import model.ConstructionType;
 import model.FireStation;
@@ -203,6 +206,110 @@ class TrafficAnimationTest
         assertTrue(cars.stream().anyMatch(v -> v.lane.cell.row() != 19));
         for (int i = 1; i <= 30; i++) traffic.advance(0.05, 45.05 + i * 0.05, 0, 1, 0);
         assertTrue(cars.isEmpty());
+    }
+
+    @Test
+    void mixedQueuesRespectVehicleLengthsAndWeather()
+    {
+        for (int load : new int[]{140, 300})
+        {
+            var traffic = new StreetTraffic(new Random(25));
+            traffic.reset(31, 20, 20);
+            avenue(traffic, 8, load, Road.Kind.CLASSIC);
+            var vehicles = traffic.advance(0.05, 45, 1600, 0, 0);
+            var seen = java.util.EnumSet.noneOf(Kind.class);
+            for (int i = 0; i < 600; i++)
+            {
+                traffic.advance(0.05, 45 + i * 0.05, 1600, 0, 0);
+                for (Kind kind : new Kind[]{Kind.BUS, Kind.POLICE, Kind.BIKE})
+                    assertTrue(vehicles.stream().filter(v -> v.kind == kind).count() <= 1);
+                for (Vehicle v : vehicles)
+                {
+                    if (v.beyond != 0) continue;
+                    if (v.id > StreetTraffic.MAX_CARS || v.bike) seen.add(v.kind);
+                    for (Vehicle other : vehicles)
+                    {
+                        if (other == v || other.beyond != 0 || other.lane.out != v.lane.out) continue;
+                        assertTrue(v.position.distance(other.position) >= v.kind.halfLength + other.kind.halfLength + 2);
+                    }
+                }
+            }
+            assertTrue(seen.containsAll(Set.of(Kind.CAR, Kind.SPORT, Kind.BUS, Kind.POLICE)), seen.toString());
+            if (load == 300) assertTrue(seen.contains(Kind.BIKE));
+            assertFalse(seen.contains(Kind.FREIGHT));
+            traffic.reset(31, 20, 20);
+            avenue(traffic, 8, load, Road.Kind.CLASSIC);
+            assertFalse(traffic.advance(0.05, 45, 1600, 0, 1).stream().anyMatch(v -> v.bike));
+        }
+    }
+
+    @Test
+    void freightCanJoinAFullQueueFromEitherSideAndReachThePort()
+    {
+        for (int row : new int[]{7, 9})
+        {
+            var traffic = new StreetTraffic(new Random(5));
+            traffic.reset(31, 20, 20);
+            avenue(traffic, 8, 300, Road.Kind.CLASSIC);
+            var port = new Cell(9, 12);
+            traffic.updateBuilding(port, ConstructionType.PORT);
+            traffic.updateBuilding(new Cell(row, 6), ConstructionType.COMMERCIAL, Product.GROCERIES);
+            var vehicles = traffic.advance(0.05, 0, 1000, 1, 0);
+            assertFalse(traffic.availableForTruck(new Cell(8, 6)));
+            traffic.dispatchFreight(port, Set.of(Product.GROCERIES));
+            traffic.dispatchFreight(port, Set.of(Product.GROCERIES));
+            var trucks = vehicles.stream().filter(v -> v.kind == Kind.FREIGHT).toList();
+            assertEquals(1, trucks.size());
+            var truck = trucks.get(0);
+            assertEquals(Product.GROCERIES, truck.cargo);
+            for (int i = 1; i < 4000 && !truck.arrived; i++)
+                traffic.advance(0.05, i * 0.05, 1000, 1, 0);
+            assertTrue(truck.arrived);
+            assertEquals(port, truck.destination.building());
+        }
+    }
+
+    @Test
+    void crowdedCasinoKeepsBothLanesOpenDuringVipNight()
+    {
+        var traffic = new StreetTraffic(new Random(2));
+        traffic.reset(31, 20, 20);
+        avenue(traffic, 8, 300, Road.Kind.CLASSIC);
+        var vip = new VipNight(traffic);
+        vip.update(new Cell(7, 6), true);
+        traffic.advance(0.05, 45, 1600, 1, 0);
+        assertTrue(vip.launch(45));
+        assertEquals(Set.of(new Cell(8, 6)), traffic.curbs);
+        assertTrue(traffic.deliveries.isEmpty());
+        vip.advance(45 + VipNight.DURATION);
+        assertTrue(traffic.curbs.isEmpty());
+    }
+
+    @Test
+    void shuttleWaitsInLineAndUnloadsAfterTheShipLeaves()
+    {
+        var traffic = new StreetTraffic(new Random(2));
+        traffic.reset(31, 20, 20);
+        avenue(traffic, 8, 300, Road.Kind.CLASSIC);
+        var port = new Cell(9, 6);
+        var casino = new Cell(9, 11);
+        var shuttle = new CruiseShuttle(traffic, casino::equals);
+        var vehicles = traffic.advance(0.05, 0, 1600, 1, 0);
+        boolean reached = false;
+        for (int i = 0; i < 4800; i++)
+        {
+            double now = i * 0.05;
+            boolean docked = now < CruiseShip.AFTER_DOCKING;
+            shuttle.update(now, docked ? port : null, docked ? 0 : Double.NaN);
+            traffic.advance(0.05, now, 1600, 1, 0);
+            if (i == 600) assertTrue(shuttle.onRoad());
+            if (vehicles.stream().anyMatch(v -> shuttle.driving(v) && v.arrived))
+                reached = shuttle.arrivingAt(9, 11);
+            if (!shuttle.active()) break;
+        }
+        assertTrue(reached);
+        assertFalse(shuttle.active());
+        assertTrue(traffic.deliveries.isEmpty());
     }
 
     private Controller response()

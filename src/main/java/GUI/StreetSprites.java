@@ -44,35 +44,43 @@ final class StreetSprites
             new Stop(0.46, Color.web("#068aff", 0.68)), new Stop(1, Color.TRANSPARENT));
 
     private static final Image[] CARS = new Image[PAINT.length];
+    private static final Image[] SPORTS = new Image[SPORT.length];
 
     private StreetSprites() { }
 
     // Con molte auto in colonna disegna la carrozzeria una sola volta per colore.
     // I fari, le frenate e le ombre restano indipendenti per ogni mezzo.
-    private static Image carSprite(int id)
+    private static Image carSprite(StreetTraffic.Vehicle v)
     {
-        int color = id % PAINT.length;
-        if (CARS[color] == null)
+        Image[] cache = v.kind == StreetTraffic.Kind.SPORT ? SPORTS : CARS;
+        int color = v.id % cache.length;
+        if (cache[color] == null)
         {
-            Canvas texture = new Canvas(48, 30);
+            Canvas texture = new Canvas(60, 36);
             GraphicsContext paint = texture.getGraphicsContext2D();
-            paint.translate(24, 15);
+            paint.translate(30, 18);
             paint.scale(3, 3);
             paint.setFill(INK);
-            car(paint, PAINT[color]);
+            body(paint, v.kind, v.id, 0, false, false, null);
             SnapshotParameters params = new SnapshotParameters();
             params.setFill(Color.TRANSPARENT);
-            CARS[color] = texture.snapshot(params, null);
+            cache[color] = texture.snapshot(params, null);
         }
-        return CARS[color];
+        return cache[color];
     }
 
     static void draw(GraphicsContext g, StreetTraffic.Vehicle v, double time, double lights, double wet, double fog)
     {
+        draw(g, v, time, lights, wet, fog, true);
+    }
+
+    static void draw(GraphicsContext g, StreetTraffic.Vehicle v, double time, double lights, double wet, double fog,
+                     boolean clipEntrance)
+    {
         Point2D point = v.position;
         Point2D direction = v.lane.tangent(v.progress);
         g.save();
-        if (v.starting || v.lastBlock && v.destination != null)
+        if (clipEntrance && (v.starting || v.lastBlock && v.destination != null))
         {
             // Limita il disegno al lato stradale dell'ingresso, compresi fari e riflessi.
             Point2D edge = v.starting ? v.lane.a : v.lane.d;
@@ -103,8 +111,9 @@ final class StreetSprites
                 intensity *= Math.max(0, 1 - Math.abs(v.beyond) / v.kind.halfLength);
             lighting(g, intensity, lights * 0.66, wet, fog, v.kind.halfLength - 7.5);
         }
-        if (v.kind == StreetTraffic.Kind.CAR && javafx.application.Platform.isFxApplicationThread())
-            g.drawImage(carSprite(v.id), -8, -5, 16, 10);
+        if ((v.kind == StreetTraffic.Kind.CAR || v.kind == StreetTraffic.Kind.SPORT)
+                && javafx.application.Platform.isFxApplicationThread())
+            g.drawImage(carSprite(v), -10, -6, 20, 12);
         else body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing, v.cargo);
         if (!v.bike && v.brakes > 0)
         {

@@ -117,6 +117,25 @@ class RebuildSiteTest
     }
 
     @Test
+    void dumperUnloadsAtTheCurbWhenBothLanesAreFull()
+    {
+        hitPort(true, true);
+        site.clear();
+        for (int col = 0; col < 20; col++)
+        {
+            var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                    ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, 300);
+            traffic.updateRoad(new Cell(1, col), true, state);
+        }
+        traffic.advance(0.05, 45, 1600, 1, 0);
+        sync(1);
+        assertFalse(traffic.curbs.isEmpty());
+        assertTrue(traffic.deliveries.isEmpty());
+        site.clear();
+        assertTrue(traffic.curbs.isEmpty());
+    }
+
+    @Test
     void restoredSiteWorksOnLotsWithoutRoads()
     {
         hitPort(false, true);

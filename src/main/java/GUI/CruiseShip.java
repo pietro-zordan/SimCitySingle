@@ -127,7 +127,12 @@ final class CruiseShip extends javafx.scene.layout.Pane
         }
         if (Double.isNaN(docking) && now >= start + ARRIVAL && harbor.berthFree(now))
             docking = now + FINAL_APPROACH;
-        if (now >= docking + AFTER_DOCKING) cancel();
+        if (now >= docking + AFTER_DOCKING)
+        {
+            // Una navetta in colonna termina la corsa anche dopo la partenza della nave.
+            if (shuttle != null && shuttle.onRoad()) shuttle = null;
+            cancel();
+        }
         else if (!announced && now >= docking)
         {
             announced = true;

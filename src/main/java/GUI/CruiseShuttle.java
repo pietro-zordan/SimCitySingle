@@ -30,6 +30,11 @@ final class CruiseShuttle
     private double voyage = Double.NaN, start, travel, retry;
     private int released;
     private boolean dispatched;
+    private StreetTrips.Trip sharedTrip;
+    private boolean driving;
+
+    boolean driving(Vehicle vehicle) { return driving && bus == vehicle; }
+    boolean onRoad() { return driving; }
 
     CruiseShuttle(StreetTraffic traffic, Predicate<Cell> casino)
     {
@@ -49,7 +54,10 @@ final class CruiseShuttle
 
     void clear()
     {
-        release(route.size());
+        if (driving) traffic.endShuttle();
+        if (sharedTrip == null) release(route.size());
+        sharedTrip = null;
+        driving = false;
         route.clear();
         released = 0;
         bus = null;
@@ -62,7 +70,7 @@ final class CruiseShuttle
 
     // Parte dalla strada più vicina al pontile. Cerca la prima entrata raggiungibile
     // con una visita in ampiezza, evitando camion, pattuglie e auto in transito.
-    private boolean plan(Cell port)
+    private boolean plan(Cell port, boolean shared)
     {
         var queue = new ArrayDeque<Cell>();
         var incoming = new HashMap<Cell, Direction>();
@@ -85,6 +93,14 @@ final class CruiseShuttle
                         here = here.next(incoming.get(here).opposite());
                     }
                     Collections.reverse(path);
+                    if (shared || path.stream().anyMatch(traffic::closed))
+                    {
+                        var steps = path.stream().skip(1).map(incoming::get).toList();
+                        var from = new StreetTrips.Entrance(path.get(0), incoming.get(path.get(0)).opposite());
+                        var to = new StreetTrips.Entrance(path.get(path.size() - 1), side);
+                        sharedTrip = new StreetTrips.Trip(from, to, steps);
+                        return true;
+                    }
                     Direction in = path.size() > 1 ? incoming.get(path.get(1))
                             : DIRECTIONS[(side.ordinal() + 3) % 4];
                     for (int i = 0; i < path.size(); i++)
@@ -97,7 +113,8 @@ final class CruiseShuttle
                     }
                     return true;
                 }
-                if (!incoming.containsKey(next) && traffic.availableForTruck(next))
+                if (!incoming.containsKey(next) && (here.equals(port) || traffic.connectedTo(here, next))
+                        && (shared ? traffic.serviceAccess(next) : traffic.availableForTruck(next)))
                 {
                     incoming.put(next, side);
                     queue.addLast(next);
@@ -109,6 +126,11 @@ final class CruiseShuttle
 
     void update(double now, Cell port, double docking)
     {
+        if (sharedTrip != null)
+        {
+            updateShared(now, port);
+            return;
+        }
         if (port == null || Double.isNaN(docking) || now < docking || now >= docking + CruiseShip.AFTER_DOCKING)
         {
             if (active()) clear();
@@ -124,9 +146,20 @@ final class CruiseShuttle
         if (!dispatched && now >= retry && now < voyage + CruiseShip.STAY - BOARD)
         {
             retry = now + 0.5;
-            if (!plan(port)) return;
+            if (!plan(port, false) && !plan(port, true)) return;
             dispatched = true;
             start = now;
+            if (sharedTrip != null)
+            {
+                // Imbarco sul piazzale del porto, senza occupare la coda.
+                var from = sharedTrip.from();
+                Direction in = from.side().opposite();
+                bus = new Vehicle(0, traffic.lane(from.street(), in, in), Kind.BUS);
+                bus.position = bus.lane.a.subtract(in.forward.multiply(14));
+                bus.waiting = 1;
+                travel = Double.POSITIVE_INFINITY;
+                return;
+            }
             double remaining = voyage + CruiseShip.AFTER_DOCKING - now - BOARD - UNLOAD - 0.5;
             travel = Math.min(remaining, 1 + (route.size() - 1) * 0.83);
             bus = new Vehicle(0, route.get(0), Kind.BUS);
@@ -157,16 +190,55 @@ final class CruiseShuttle
         bus.opacity = Math.min(1, Math.min(age, BOARD + travel + UNLOAD - age) * 2);
     }
 
+    private void updateShared(double now, Cell port)
+    {
+        double age = now - start;
+        if (!casino.test(destination) || !driving && !pier.equals(port))
+        {
+            clear();
+            return;
+        }
+        if (!driving)
+        {
+            bus.opacity = Math.min(1, age * 2);
+            if (age < BOARD) return;
+            var cell = sharedTrip.from().street();
+            if (!traffic.serviceAccess(cell)) { clear(); return; }
+            for (Direction step : sharedTrip.steps())
+            {
+                Cell next = cell.next(step);
+                if (!traffic.connectedTo(cell, next)) { clear(); return; }
+                cell = next;
+            }
+            if (sharedTrip.steps().isEmpty())
+            {
+                // Il porto e il casinò si affacciano sulla stessa fermata.
+                travel = 0;
+                if (age >= BOARD + UNLOAD) clear();
+                return;
+            }
+            bus = traffic.startShuttle(sharedTrip);
+            driving = true;
+        }
+        if (!traffic.drivingShuttle(bus)) { clear(); return; }
+        if (!bus.arrived) return;
+        if (Double.isInfinite(travel)) travel = age - BOARD;
+        bus.waiting = 1;
+        bus.opacity = Math.min(1, (BOARD + travel + UNLOAD - age) * 2);
+        if (bus.opacity <= 0) clear();
+    }
+
     void draw(GraphicsContext g, double now, double lights, double wet, double fog)
     {
         if (!active()) return;
         double age = now - start;
-        StreetSprites.draw(g, bus, now, lights, wet, fog);
+        StreetSprites.draw(g, bus, now, lights, wet, fog, false);
         Point2D tangent = bus.lane.tangent(bus.progress).normalize();
         g.save();
         g.setGlobalAlpha(bus.opacity);
         g.translate(bus.position.getX(), bus.position.getY());
         g.rotate(Math.toDegrees(Math.atan2(tangent.getY(), tangent.getX())));
+        g.scale(0.7, 0.7);
         // Livrea viola e oro, luci di sosta e lucernario panoramico.
         g.setFill(PURPLE);
         g.fillRoundRect(-11, -3, 18, 6, 2, 2);

@@ -22,6 +22,9 @@ final class VipNight
     private Direction side;
     private double start;
     private int approach, departure;
+    private boolean curb;
+
+    private Set<Cell> reservations() { return curb ? traffic.curbs : traffic.deliveries; }
 
     VipNight(StreetTraffic traffic) { this.traffic = traffic; }
 
@@ -44,7 +47,7 @@ final class VipNight
 
     void finish()
     {
-        traffic.deliveries.removeAll(lane);
+        reservations().removeAll(lane);
         lane.clear();
         host = null;
     }
@@ -56,15 +59,16 @@ final class VipNight
             for (Direction d : Direction.values())
             {
                 Cell door = venue.next(d);
-                if (!traffic.availableForTruck(door)) continue;
+                curb = traffic.canPullIn(door, d);
+                if (!curb && !traffic.availableForTruck(door)) continue;
                 host = venue;
                 side = d;
                 start = now;
                 lane.add(door);
                 Direction ahead = Direction.values()[(d.ordinal() + 3) % 4];
-                approach = reserve(door, ahead.opposite());
-                departure = reserve(door, ahead);
-                traffic.deliveries.addAll(lane);
+                approach = curb ? 0 : reserve(door, ahead.opposite());
+                departure = curb ? 0 : reserve(door, ahead);
+                reservations().addAll(lane);
                 return true;
             }
         return false;
@@ -90,7 +94,7 @@ final class VipNight
 
     void advance(double now)
     {
-        if (host != null && (now-start >= DURATION || !traffic.deliveries.containsAll(lane))) finish();
+        if (host != null && (now-start >= DURATION || !reservations().containsAll(lane))) finish();
     }
 
     void draw(GraphicsContext g, double now)
@@ -114,7 +118,7 @@ final class VipNight
         g.rotate(side.ordinal() * 90 - 90);
         double carpet = ease((t - 1) / 2) * ease((17 - t) / 2);
         g.setGlobalAlpha(fade);
-        double length = 11 * carpet;
+        double length = (curb ? 4 : 11) * carpet;
         g.setFill(GOLD);
         g.fillRect(-6, 12, 12, length);
         g.setFill(RUBY);
@@ -139,7 +143,12 @@ final class VipNight
             }
         double x = -31 * approach * (1 - ease(t / 4)) + 31 * departure * ease((t - 15) / 4);
         g.save();
-        g.translate(x, 29);
+        if (curb)
+        {
+            g.translate(5 * (1 - ease(t / 4) - ease((t - 15) / 4)), 18.5);
+            g.scale(-0.67, 0.67);
+        }
+        else g.translate(x, 29);
         g.setFill(GOLD);
         g.fillRoundRect(-14, -5, 28, 10, 5, 5);
         g.setFill(BLACK);
@@ -162,7 +171,7 @@ final class VipNight
         {
             double u = (t - 4.1 - i * 2.6) / 3.4;
             if (u <= 0 || u >= 1) continue;
-            double y = 23 - u * 13;
+            double y = 10 + (1 - u) * (curb ? 6 : 13);
             double px = 0.65 * Math.sin(u * 23);
             g.setFill(i == 1 ? GOLD : BLACK);
             g.fillOval(px - 2, y - 2, 4, 5);

@@ -26,6 +26,13 @@ final class RebuildSite
     private record Lift(Cell cell, CellState building, double start) { }
     private record Truck(Cell lot, List<Cell> road, Direction direction, double start) { }
 
+    // Un'unica casella indica la piazzola laterale. Il percorso normale
+    // del camion riserva invece almeno due caselle di strada libera.
+    private Set<Cell> reservations(Truck truck)
+    {
+        return truck.road.size() == 1 ? traffic.curbs : traffic.deliveries;
+    }
+
     private final StreetTraffic traffic;
     private final List<Edge> fence = new ArrayList<>();
     private final Set<Cell> area = new HashSet<>();
@@ -50,7 +57,7 @@ final class RebuildSite
         area.clear();
         cranes.clear();
         lifts.clear();
-        for (Truck truck : trucks) traffic.deliveries.removeAll(truck.road);
+        for (Truck truck : trucks) reservations(truck).removeAll(truck.road);
         trucks.clear();
         lastFrame = Double.NEGATIVE_INFINITY;
         setupStart = Double.NEGATIVE_INFINITY;
@@ -160,8 +167,8 @@ final class RebuildSite
         lifts.removeIf(lift -> now - lift.start >= LIFT_SECONDS);
         if (!active()) { clear(); return; }
         trucks.removeIf(truck -> {
-            if (now - truck.start < TRIP_SECONDS && traffic.deliveries.containsAll(truck.road)) return false;
-            traffic.deliveries.removeAll(truck.road);
+            if (now - truck.start < TRIP_SECONDS && reservations(truck).containsAll(truck.road)) return false;
+            reservations(truck).removeAll(truck.road);
             return true;
         });
         if (now >= nextDelivery)
@@ -176,6 +183,15 @@ final class RebuildSite
     {
         nextDelivery = now + 3.8;
         if (trucks.size() >= 2 || trucks.stream().anyMatch(t -> t.lot.equals(lot))) return;
+        for (Direction side : Direction.values())
+        {
+            Cell stop = lot.next(side);
+            if (!traffic.canPullIn(stop, side)) continue;
+            Direction heading = Direction.values()[(side.ordinal() + 1) % 4];
+            traffic.curbs.add(stop);
+            trucks.add(new Truck(lot, List.of(stop), heading, now));
+            return;
+        }
         List<Cell> road = List.of();
         Direction heading = Direction.EAST;
         int best = 0;
@@ -340,6 +356,9 @@ final class RebuildSite
             return new Pose(x(truck.lot) + 6 - remaining * 12, y(truck.lot) + 8, 0, 0.78, opacity);
         Cell stop = truck.road.get(0);
         Direction d = truck.direction;
+        if (truck.road.size() == 1)
+            return new Pose(x(stop) - d.dx * remaining * 6 - d.dy * 12.5,
+                    y(stop) - d.dy * remaining * 6 + d.dx * 12.5, 90 * d.ordinal(), 0.66, opacity);
         double distance = remaining * (truck.road.size() - 1) * STEP;
         return new Pose(x(stop) - d.dx * distance - d.dy * 5, y(stop) - d.dy * distance + d.dx * 5,
                 90 * d.ordinal(), 1, opacity);
@@ -356,7 +375,7 @@ final class RebuildSite
                 g.scale(p.scale, p.scale);
                 RebuildArt.truck(g, 0, age);
             });
-            traffic.deliveries.removeAll(truck.road);
+            reservations(truck).removeAll(truck.road);
             return true;
         });
     }

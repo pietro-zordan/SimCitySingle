@@ -204,6 +204,7 @@ final class CityLife extends Canvas
         g.setGlobalAlpha(1);
         for (StreetTraffic.Vehicle v : vehicles)
         {
+            if (shuttle.driving(v)) continue; // Livrea e passeggeri sono disegnati insieme.
             if (zoom && (v.position.getX() < left-55 || v.position.getX() > left+155
                     || v.position.getY() < top-55 || v.position.getY() > top+155)) continue;
             StreetSprites.draw(g, v, time, lights, rain.wet(), fog);

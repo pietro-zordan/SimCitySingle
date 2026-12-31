@@ -17,14 +17,14 @@ import java.util.Set;
 // rappresenta più viaggi, indipendentemente dal numero di abitanti.
 final class StreetFlow
 {
-    record Slot(int index, double progress, int segmentLength) { }
+    record Segment(int index, int length) { }
 
     static final class Stream
     {
         final Direction direction;
         final List<Cell> path;
         final Trip trip;
-        final List<Slot> slots = new ArrayList<>();
+        final List<Segment> segments = new ArrayList<>();
         double demand;
         int cars;
 
@@ -175,15 +175,7 @@ final class StreetFlow
 
     private void queue(Stream route, int first, int length)
     {
-        if (route.slots.isEmpty()) queues.add(route);
-        // Un'auto ogni 18 pixel circa. Un piccolo sfalsamento evita file speculari.
-        int count = Math.max(1, (int) Math.round(length * 31 / 18.5));
-        double gap = (double) length / count;
-        double phase = route.direction.ordinal() < 2 ? 0.37 : 0.45;
-        for (int i = 0; i < count; i++)
-        {
-            double position = (i + phase) * gap;
-            route.slots.add(new Slot(first + (int) position, position % 1, i == 0 ? length : 0));
-        }
+        if (route.segments.isEmpty()) queues.add(route);
+        route.segments.add(new Segment(first, length));
     }
 }

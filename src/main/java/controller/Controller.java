@@ -223,6 +223,15 @@ public final class Controller
 
     public boolean trafficEnabled() { return grid.trafficEnabled(); }
 
+    // Chiamato dal menu prima di aprire la vista della partita.
+    public void setTrafficEnabled(boolean enabled)
+    {
+        if (!grid.setTrafficEnabled(enabled)) return;
+        grid.setMatchTraffic(calendar.matchTime() >= 0 && hasOpenStadium());
+        city.refreshStatistics();
+        notifyObservers();
+    }
+
     public CellState placeRoad(Road.Kind kind, int row, int column)
     {
         return placeRoad(kind, row, column, Road.Axis.HORIZONTAL);

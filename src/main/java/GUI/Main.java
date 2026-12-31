@@ -61,6 +61,15 @@ public class Main
     private Image homeBackground;
     private Stage stage;
     private Controller controller;
+    private static final String TRAFFIC_SETTING = "roadCongestionEnabled";
+    private boolean congestionEnabled = readTrafficPreference();
+
+    private boolean readTrafficPreference()
+    {
+        try { return java.util.prefs.Preferences.userNodeForPackage(Main.class).getBoolean(TRAFFIC_SETTING, true); }
+        catch (RuntimeException error) { return true; }
+    }
+
     private GameView gameView;
 
     // Avvia l'applicazione JavaFX.
@@ -112,6 +121,7 @@ public class Main
 
         Button achievementsButton = new Button("Achievements");
         Button shortcutsButton = new Button("Scorciatoie");
+        Button settingsButton = new Button("Impostazioni");
 
         Label labelInfo = new Label(
                 "Created by: Borsetto Daniele, "
@@ -126,6 +136,7 @@ public class Main
         tsunamiButton.setPrefWidth(200);
         achievementsButton.setPrefWidth(200);
         shortcutsButton.setPrefWidth(200);
+        settingsButton.setPrefWidth(200);
         String menuButtonStyle = "-fx-background-color: #fff7e8; -fx-text-fill: #7d561f;"
                         + "-fx-border-color: #e5c995; -fx-border-radius: 7;"
                         + "-fx-background-radius: 7; -fx-cursor: hand;"
@@ -137,6 +148,7 @@ public class Main
         tsunamiButton.setStyle(menuButtonStyle);
         achievementsButton.setStyle(menuButtonStyle);
         shortcutsButton.setStyle(menuButtonStyle);
+        settingsButton.setStyle(menuButtonStyle);
 
         // Avvia una nuova partita.
         startButton.setOnAction(
@@ -195,8 +207,9 @@ public class Main
         );
 
         shortcutsButton.setOnAction(event -> showShortcuts());
+        settingsButton.setOnAction(event -> showSettings());
 
-        VBox layout = new VBox(15, startButton, loadButton, demoButton, tsunamiButton, achievementsButton, shortcutsButton);
+        VBox layout = new VBox(12, startButton, loadButton, demoButton, tsunamiButton, achievementsButton, shortcutsButton, settingsButton);
 
         // Aggiunge il pulsante per riprendere una partita già iniziata.
         if (controller != null)
@@ -279,6 +292,43 @@ public class Main
         );
 
         stage.setScene(scene);
+    }
+
+    private void showSettings()
+    {
+        Alert dialog = new Alert(Alert.AlertType.NONE, "", ButtonType.OK, ButtonType.CANCEL);
+        dialog.initOwner(stage);
+        dialog.setTitle("Impostazioni");
+        dialog.setHeaderText("Impostazioni di gioco");
+        var traffic = new javafx.scene.control.CheckBox("Congestione stradale e strade avanzate");
+        traffic.setSelected(congestionEnabled);
+        Label description = new Label("Disattivando l'opzione rimane solo la strada classica. "
+                + "Non ci saranno code da congestione, penalità economiche, inquinamento da traffico "
+                + "o ritardi dovuti alla congestione. Le auto decorative restano visibili.");
+        description.setWrapText(true);
+        Label warning = new Label("Vale per nuove partite, partite caricate e riprese. Le strade avanzate "
+                + "già costruite verranno convertite gratuitamente, una strada classica per casella. "
+                + "La riattivazione non ripristina automaticamente le vecchie carreggiate.");
+        warning.setWrapText(true);
+        VBox content = new VBox(12, traffic, description, warning);
+        content.setPrefWidth(425);
+        dialog.getDialogPane().setContent(content);
+        ((Button) dialog.getDialogPane().lookupButton(ButtonType.OK)).setText("Applica");
+        ((Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Annulla");
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        congestionEnabled = traffic.isSelected();
+        try
+        {
+            var prefs = java.util.prefs.Preferences.userNodeForPackage(Main.class);
+            prefs.putBoolean(TRAFFIC_SETTING, congestionEnabled);
+            prefs.flush();
+        }
+        catch (java.util.prefs.BackingStoreException | RuntimeException error)
+        {
+            Alert message = new Alert(Alert.AlertType.WARNING, "Impostazione applicata per questa sessione, ma non salvata.");
+            message.initOwner(stage);
+            message.showAndWait();
+        }
     }
 
     // Mostra le combinazioni Mac già disponibili, senza eseguire alcuna azione.
@@ -422,6 +472,7 @@ public class Main
     private void showGameScreen()
     {
         closeGameView();
+        controller.setTrafficEnabled(congestionEnabled);
 
         gameView = new GameView(controller, this, progressManager, activeSavePath, soundManager,
                 new Runnable()

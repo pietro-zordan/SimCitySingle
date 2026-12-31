@@ -16,6 +16,66 @@ import static org.junit.jupiter.api.Assertions.*;
 class TrafficTest
 {
     @Test
+    void classicModeDisablesCongestionAndPreservesRoadFootprintsAndSave()
+    {
+        Grid grid = new Grid();
+        Controller game = new Controller(grid, new StandardPolicy(), 10000, 0, 0);
+        game.placeRoad(FOUR_LANES, 4, 3);
+        game.placeRoad(SIX_LANES, 4, 4, Road.Axis.HORIZONTAL);
+        game.placeRoad(EXPRESSWAY, 4, 5, Road.Axis.HORIZONTAL);
+        game.placeRoad(MOTORWAY, 4, 6, Road.Axis.HORIZONTAL);
+        int budget = game.getBudget();
+        int occupied = grid.getOccupiedCellCount();
+        game.setTrafficEnabled(false);
+        assertFalse(game.trafficEnabled());
+        assertEquals(budget, game.getBudget());
+        assertEquals(occupied, grid.getOccupiedCellCount());
+        assertEquals(occupied * CLASSIC.maintenance, game.getMaintenance());
+        assertEquals(occupied, grid.getConstructions().size());
+        for (int row = 0; row < 20; row++)
+            for (int col = 0; col < 20; col++)
+                if (grid.getCell(row, col).getConstruction() instanceof Road road)
+                {
+                    assertEquals(CLASSIC, road.kind());
+                    assertEquals(0, grid.trafficAt(row, col));
+                }
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(FOUR_LANES, 10, 10));
+        assertThrows(IllegalStateException.class, () -> game.placeRoad(FOUR_LANES, 4, 3));
+        assertEquals(budget, game.getBudget());
+        assertEquals(0, grid.trafficForStatistics().pollution());
+        assertFalse(grid.setMatchTraffic(true));
+        assertEquals(Traffic.Level.FREE, grid.routeTraffic(java.util.List.of(new EnergyManager.Position(4, 3))));
+        Controller restored = game.createProgress().restoreController();
+        assertFalse(restored.trafficEnabled());
+        assertEquals(CLASSIC, restored.getCellState(6, 6).roadKind());
+        restored.placeRoad(CLASSIC, 10, 10);
+        restored.setTrafficEnabled(true);
+        assertTrue(restored.trafficEnabled());
+        restored.placeRoad(FOUR_LANES, 10, 10);
+        assertEquals(FOUR_LANES, restored.getCellState(10, 10).roadKind());
+    }
+
+    @Test
+    void classicModeClearsExistingTrafficAndPortDelay()
+    {
+        Grid grid = new Grid();
+        for (int col = 1; col <= 5; col++) grid.restoreConstruction(new Road(), 1, col);
+        grid.restoreConstruction(fullHome(), 0, 1);
+        grid.restoreConstruction(poweredIndustry(), 0, 5);
+        Port port = new Port();
+        grid.restoreConstruction(port, 0, 3);
+        var order = new PortTrade.Order(java.util.Map.of(Product.CLOTHING, 30));
+        port.enqueue(order);
+        assertFalse(port.readyForDelivery(order, 10, 2));
+        assertTrue(grid.trafficAt(1, 3) > 0);
+        grid.setTrafficEnabled(false);
+        assertEquals(0, grid.trafficAt(1, 3));
+        assertEquals(Traffic.Impact.NONE, grid.trafficImpact(port));
+        assertEquals(0, grid.trafficForStatistics().pollution());
+        assertTrue(port.readyForDelivery(order, 10, 0));
+    }
+
+    @Test
     void allRoadTypesAndTrafficAreAvailableFromTwenty()
     {
         for (Grid grid : new Grid[]{new Grid(), new Grid(20, 30), new Grid(30, 20)})

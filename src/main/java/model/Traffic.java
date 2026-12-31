@@ -111,6 +111,7 @@ public final class Traffic
         queue = new int[size];
         distance = new int[size];
         flow = new double[size];
+        if (!grid.trafficEnabled()) return; // Nessuna domanda, penalità o inquinamento da congestione.
 
         // Ogni fascia larga ha un unico nodo, capacità e carico, anche se occupa più celle.
         Map<Construction, Set<Integer>> entrances = new LinkedHashMap<>();

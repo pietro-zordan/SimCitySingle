@@ -25,6 +25,11 @@ public final class Port extends Construction
             cargo = new Cargo(order, cargo.waiting, false, tick + delay);
         return tick >= cargo.readyTick;
     }
+    void clearTrafficDelay()
+    {
+        if (cargo.readyTick != 0) cargo = new Cargo(cargo.first, cargo.waiting, cargo.paid);
+    }
+
     private Cargo cargo = new Cargo(null, null, false);
     private final List<Integer> arrivals = new ArrayList<>();
 

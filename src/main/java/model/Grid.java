@@ -14,6 +14,7 @@ public class Grid
     private static final double EXPANSION_THRESHOLD = 0.99;
 
     private Traffic traffic;
+    private boolean congestionEnabled = true;
 
     void invalidateTraffic()
     {
@@ -22,7 +23,39 @@ public class Grid
 
     public boolean trafficEnabled()
     {
-        return numberOfRows >= 20 && numberOfColumns >= 20;
+        return congestionEnabled && numberOfRows >= 20 && numberOfColumns >= 20;
+    }
+
+    // La modalità classica conserva ogni casella stradale ma non le categorie avanzate.
+    // La conversione non è una costruzione o demolizione a pagamento.
+    public boolean setTrafficEnabled(boolean enabled)
+    {
+        if (congestionEnabled == enabled) return false;
+        congestionEnabled = enabled;
+        traffic = null;
+        matchActive = false;
+        if (!enabled)
+        {
+            boolean converted = false;
+            for (Cell cell : new ArrayList<>(occupiedCells.values()))
+            {
+                if (cell.getConstruction() instanceof Port port) port.clearTrafficDelay();
+                if (!(cell.getConstruction() instanceof Road road) || road.kind() == Road.Kind.CLASSIC) continue;
+                cell.removeConstruction();
+                Road classic = new Road();
+                classic.locate(cell.getRow(), cell.getColumn());
+                cell.placeConstruction(classic);
+                classic.initializeAfterPlacement(this, cell.getRow(), cell.getColumn());
+                energyManager.registerConstruction(classic, cell.getRow(), cell.getColumn());
+                converted = true;
+            }
+            if (converted)
+            {
+                updateRoadConnections();
+                energyManager.updatePowerConnections();
+            }
+        }
+        return true;
     }
 
     // Il primo accesso dopo una modifica calcola i flussi di tutte le strade.
@@ -36,7 +69,7 @@ public class Grid
 
     public boolean setMatchTraffic(boolean active)
     {
-        if (matchActive == active) return false;
+        if (!trafficEnabled() || matchActive == active) return false;
         matchActive = active;
         traffic = null;
         return true;
@@ -75,7 +108,7 @@ public class Grid
     private void checkRoad(Construction building)
     {
         if (building instanceof Road road && road.requiresExpandedMap() && !trafficEnabled())
-            throw new IllegalStateException("Le strade avanzate richiedono almeno la mappa 20×20.");
+            throw new IllegalStateException("Le strade avanzate sono disattivate nelle impostazioni.");
     }
 
     void upgradeRoad(Road road, Road target, int row, int column)

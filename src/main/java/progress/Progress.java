@@ -39,6 +39,8 @@ public class Progress
     // Dimensioni della griglia salvata. Nei vecchi salvataggi Gson usa zero.
     private int gridRows;
     private int gridColumns;
+    // I vecchi salvataggi senza questo campo mantengono le strade avanzate.
+    private boolean congestionDisabled;
     // Nei vecchi salvataggi il campo manca e Gson usa zero.
     private int criticalTicks;
     private Events.EventState eventState;
@@ -159,6 +161,7 @@ public class Progress
 
         progress.gridRows = grid.getNumberOfRows();
         progress.gridColumns = grid.getNumberOfColumns();
+        progress.congestionDisabled = !grid.trafficEnabled();
 
         progress.bankStatePresent = true;
         progress.lastLoanTick = simulation.getLastLoanTick();
@@ -314,6 +317,7 @@ public class Progress
         restoredGrid.rebuildConnectionsAfterLoad();
         restoredGrid.restoreEnergyState(energyState);
         restoredGrid.restoreExpansionRequest(expansionRequest);
+        if (congestionDisabled) restoredGrid.setTrafficEnabled(false);
 
         return restoredGrid;
     }

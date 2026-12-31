@@ -734,7 +734,9 @@ public final class GridView
             {
                 placementSound.run();
             }
-            infoLabel.setText(selectedRoad.label + " · Tratti costruiti o ampliati: " + placed);
+            infoLabel.setText(controller.trafficEnabled()
+                    ? selectedRoad.label + " · Tratti costruiti o ampliati: " + placed
+                    : "Strade costruite: " + placed);
         }
     }
 
@@ -1501,10 +1503,12 @@ public final class GridView
         pressedCell = null;
         if (selectedType == ConstructionType.STADIUM)
             infoLabel.setText("Stadio · Scegli il centro di 3 × 3 caselle libere lungo una strada");
-        else if (selectedType == ConstructionType.ROAD && controller.trafficEnabled())
-            infoLabel.setText("Classica · " + Road.Kind.CLASSIC.capacity + " veicoli/tick · Trascina per costruire");
+        else if (selectedType == ConstructionType.ROAD)
+            infoLabel.setText(controller.trafficEnabled()
+                    ? "Classica · " + Road.Kind.CLASSIC.capacity + " veicoli/tick · Trascina per costruire"
+                    : "Strada · Trascina per costruire");
         else if (this.selectedType == ConstructionType.STADIUM
-                || (this.selectedType == ConstructionType.ROAD && controller.trafficEnabled()))
+                || this.selectedType == ConstructionType.ROAD)
             infoLabel.setText("Clicca su una casella per costruire");
         if (selectedType == ConstructionType.ROAD) selectedRoad = Road.Kind.CLASSIC;
         this.selectedType = selectedType;

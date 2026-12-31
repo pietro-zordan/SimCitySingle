@@ -878,6 +878,14 @@ final class StreetTraffic
         return v.destination == null || v.destination.side() == v.lane.out;
     }
 
+    // Una svolta a destra non incrocia chi procede nella corsia opposta.
+    private boolean keepsRight(Vehicle v)
+    {
+        if (continuesStraight(v)) return true;
+        Direction next = v.remaining.isEmpty() ? v.destination.side() : v.remaining.peekFirst();
+        return next == DIRECTIONS[(v.lane.out.ordinal() + 1) % 4];
+    }
+
     // Alterna i due assi solo negli incroci saturi. Una vettura che ha superato
     // la linea di arresto finisce di attraversare anche se cambia la precedenza.
     private boolean waitAtJunction(Vehicle v)
@@ -956,13 +964,13 @@ final class StreetTraffic
                     {
                         // Una svolta attende il passaggio di chi viene incontro. I due
                         // mezzi possono avvicinarsi alla linea senza occupare l'incrocio.
-                        if (remaining < 4 && (!straight || peer.in != peer.out)
+                        if (remaining < 4 && (!keepsRight(vehicle) || peer.in != peer.out)
                                 && other.position.distance(peer.d) > 5) return true;
                     }
                     else if (!straight || lane.out != peer.in || peer.in != peer.out) return true;
                 }
                 if (!other.lastBlock && target.equals(peer.target) && !waitAtJunction(other) && arrivesFirst(vehicle, other)
-                        && !(straight && lane.out == peer.out.opposite() && continuesStraight(other)))
+                        && !(lane.out == peer.out.opposite() && keepsRight(vehicle) && keepsRight(other)))
                     giveWay = true;
             }
             Point2D there = other.position;
@@ -1011,33 +1019,6 @@ final class StreetTraffic
         if (remaining >= 15 && theirs >= 15 && Math.abs(v.waiting - other.waiting) > 1)
             return other.waiting > v.waiting;
         return theirs < remaining || theirs == remaining && other.id < v.id;
-    }
-
-    // Non far sparire un'auto in attesa di una svolta, di una consegna o della volante.
-    private boolean waitingForClearance(Vehicle vehicle)
-    {
-        Cell next = vehicle.lane.target;
-        for (Vehicle other : neighbors(next))
-            if (other != vehicle && other.lane.cell.equals(next) && other.speed > 0.5) return true;
-        if (closed(vehicle.lane.cell) || closed(next)) return true;
-        if (chase == null && deliveries.isEmpty() && flow.queues.isEmpty()) return false;
-        // Limite al numero di mezzi per non seguire all'infinito una coda circolare.
-        for (int i = 0; i < vehicles.size(); i++)
-        {
-            if (closed(next) || deliveries.contains(next) || chase != null && chase.uses(next)) return true;
-            Vehicle ahead = null;
-            for (Vehicle other : neighbors(next))
-            {
-                if (other.speed < 0.5 && other.lane.cell.equals(next))
-                {
-                    ahead = other;
-                    break;
-                }
-            }
-            if (ahead == null) return false;
-            next = ahead.lane.target;
-        }
-        return false;
     }
 
     // Adegua la velocità al veicolo davanti prima di raggiungere la distanza minima.
@@ -1114,7 +1095,7 @@ final class StreetTraffic
         if (v.speed < 0.01 && targetSpeed < 0.01)
         {
             v.speed = 0;
-            v.waiting = 0;
+            v.waiting += dt;
             return;
         }
         double distance = v.speed * dt;
@@ -1140,8 +1121,7 @@ final class StreetTraffic
         {
             v.brakes = 0.32;
             v.speed = 0;
-            if (v.pullOver > 0 || waitingForClearance(v)) v.waiting = Math.max(v.waiting, dt);
-            else v.waiting += dt;
+            v.waiting += dt;
             return;
         }
         v.waiting = 0;
@@ -1281,10 +1261,9 @@ final class StreetTraffic
             if (current == shuttle && current.arrived) continue;
             boolean finishTrip = current == shuttle || current.kind == Kind.FREIGHT || population > 0 && (flowCar || roadCount == 0
                     || current.destination != null || !current.bike && streetStates.containsKey(current.lane.cell));
-            // Una coda può richiedere più cicli di arresto e ripartenza per liberare una svolta.
-            var traffic = level(streetStates.get(current.lane.cell));
-            double timeout = traffic == Traffic.Level.JAM || traffic == Traffic.Level.BLOCKED ? 20 : 8;
-            if (current.arrived || (!wanted && !finishTrip) || current.waiting > timeout)
+            // L'attesa regola le precedenze, mai la durata del viaggio. Anche chi
+            // si ferma prima del tratto congestionato conserva il posto in fila.
+            if (current.arrived || (!wanted && !finishTrip))
             {
                 current.opacity -= dt * 1.5;
                 if (current.opacity <= 0)

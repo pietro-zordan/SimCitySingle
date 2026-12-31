@@ -312,6 +312,45 @@ class TrafficAnimationTest
         assertTrue(traffic.deliveries.isEmpty());
     }
 
+    @Test
+    void sameVehicleWaitsAtAnOccupiedJunctionUntilTheQueueMoves()
+    {
+        for (int load : new int[]{140, 300, 60})
+        {
+            var traffic = new StreetTraffic(new Random(5));
+            traffic.reset(31, 20, 20);
+            var crossing = new Cell(8, 8);
+            var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                    ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, load);
+            traffic.updateRoad(crossing, true, state);
+            for (Direction side : Direction.values()) traffic.updateRoad(crossing.next(side), true, state);
+            var vehicles = traffic.advance(0, 0, 1200, 1, 0);
+            // Una consegna occupa l'uscita a sud. Il primo mezzo ha già impegnato
+            // il centro dell'incrocio e impedisce al secondo di attraversarlo.
+            var south = new Vehicle(0, traffic.lane(crossing, Direction.SOUTH, Direction.SOUTH));
+            south.progress = 0.53;
+            south.position = south.lane.point(south.progress);
+            south.opacity = 1;
+            var west = new Vehicle(1, traffic.lane(crossing, Direction.WEST, Direction.WEST));
+            west.opacity = 1;
+            vehicles.add(south);
+            vehicles.add(west);
+            traffic.deliveries.add(crossing.next(Direction.SOUTH));
+            for (int frame = 1; frame <= 700; frame++)
+            {
+                traffic.advance(0.05, frame * 0.05, 1200, 1, 0);
+                assertTrue(vehicles.contains(west));
+                assertEquals(1, west.opacity, "Scomparsa in coda al frame " + frame + " con carico " + load);
+            }
+            assertEquals(crossing, west.lane.cell);
+            traffic.deliveries.clear();
+            for (int frame = 1; frame <= 500 && !west.arrived; frame++)
+                traffic.advance(0.05, 35 + frame * 0.05, 1200, 1, 0);
+            assertTrue(west.arrived);
+            assertEquals(crossing.next(Direction.WEST), west.lane.cell);
+        }
+    }
+
     private Controller response()
     {
         Grid grid = new Grid();

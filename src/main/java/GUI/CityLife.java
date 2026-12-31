@@ -177,7 +177,7 @@ final class CityLife extends Canvas
             {
                 Point2D point = v.position;
                 balance = (point.getX() / getWidth() - 0.5) * 1.2;
-                nextSplash = time + 11 + v.id * 2;
+                nextSplash = time + 11 + (v.id % 11) * 2;
             }
         }
         return balance;

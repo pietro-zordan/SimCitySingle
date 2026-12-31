@@ -81,7 +81,7 @@ class TrafficAnimationTest
     }
 
     @Test
-    void blockedCarsStayPutWhileOtherStreetsKeepFlowing()
+    void saturatedCarsCreepInBothDirectionsAndSpeedUpAfterTheQueueClears()
     {
         var traffic = new StreetTraffic(new Random(5));
         traffic.reset(31, 20, 20);
@@ -89,10 +89,8 @@ class TrafficAnimationTest
         avenue(traffic, 5, 150, Road.Kind.CLASSIC);
         avenue(traffic, 8, 151, Road.Kind.FOUR_LANES);
         var cars = traffic.advance(0.05, 40, 350, 1, 0);
-        var stopped = new java.util.HashMap<Vehicle, javafx.geometry.Point2D>();
-        for (Vehicle car : cars)
-            if (car.lane.cell.row() == 2) stopped.put(car, car.position);
-        assertTrue(stopped.size() > 5);
+        int dense = 0;
+        double denseDistance = 0;
         int slow = 0, fast = 0;
         double slowDistance = 0, fastDistance = 0;
         for (int i = 1; i <= 800; i++)
@@ -102,15 +100,19 @@ class TrafficAnimationTest
             traffic.advance(0.05, 40 + i * 0.05, 350, 1, 0);
             for (Vehicle car : cars)
             {
-                if (car.lane.cell.row() == 2)
-                {
-                    assertEquals(stopped.get(car), car.position);
-                    assertTrue(car.brakes > 0);
-                    continue;
-                }
                 if (!previous.containsKey(car) || car.beyond != 0) continue;
                 double step = previous.get(car).distance(car.position);
                 assertTrue(step < 2);
+                if (car.lane.cell.row() == 2)
+                {
+                    if (car.lane.cell.column() > 0 && car.lane.cell.column() < 19)
+                    {
+                        dense++;
+                        denseDistance += step;
+                        assertTrue((car.position.getX() - previous.get(car).getX()) * car.lane.out.dx >= 0);
+                    }
+                    continue;
+                }
                 if (car.lane.cell.row() == 5)
                 {
                     slow++;
@@ -123,13 +125,62 @@ class TrafficAnimationTest
                 }
             }
         }
-        assertTrue(cars.containsAll(stopped.keySet()));
-        assertTrue(fast > 0 && slow > fast);
-        assertTrue(slowDistance > 0 && slowDistance / slow < fastDistance / fast);
+        assertTrue(fast > 0 && slow > fast && dense > slow);
+        assertTrue(denseDistance > 0 && denseDistance / dense < slowDistance / slow);
+        assertTrue(slowDistance / slow < fastDistance / fast);
+        var before = new java.util.HashMap<Vehicle, javafx.geometry.Point2D>();
+        for (Vehicle car : cars)
+            if (car.lane.cell.row() == 2 && car.lane.cell.column() >= 3 && car.lane.cell.column() <= 16)
+                before.put(car, car.position);
         avenue(traffic, 2, 25, Road.Kind.CLASSIC);
-        for (int i = 1; i <= 20; i++) traffic.advance(0.05, 80 + i * 0.05, 350, 1, 0);
-        assertTrue(cars.containsAll(stopped.keySet()));
-        assertTrue(stopped.entrySet().stream().anyMatch(e -> e.getValue().distance(e.getKey().position) > 2));
+        for (int i = 1; i <= 40; i++) traffic.advance(0.05, 80 + i * 0.05, 350, 1, 0);
+        assertTrue(cars.containsAll(before.keySet()));
+        assertTrue(before.entrySet().stream().anyMatch(e -> e.getValue().distance(e.getKey().position) > 8));
+    }
+
+    @Test
+    void sixBusyTilesBetweenJunctionsKeepTwoContinuousQueues()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        for (int row = 3; row < 20; row += 4) avenue(traffic, row, 300, Road.Kind.CLASSIC);
+        for (int row = 0; row < 20; row++)
+        {
+            for (int col : new int[]{2, 9})
+            {
+                var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                        ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, 300);
+                traffic.updateRoad(new Cell(row, col), true, state);
+            }
+        }
+        // Segui la sezione interna anche dopo il passaggio delle auto iniziali.
+        var east = new java.util.HashSet<Vehicle>();
+        var west = new java.util.HashSet<Vehicle>();
+        for (int frame = 0; frame < 2400; frame++)
+        {
+            var cars = traffic.advance(0.05, 45 + frame * 0.05, 1600, 1, 0);
+            if (frame % 20 != 0) continue;
+            for (Direction dir : new Direction[]{Direction.EAST, Direction.WEST})
+            {
+                var lane = cars.stream().filter(v -> v.lane.cell.row() == 7 && v.lane.out == dir
+                        && v.lane.cell.column() >= 3 && v.lane.cell.column() <= 8).toList();
+                assertTrue(lane.size() >= 7, "Fila incompleta " + dir + " al frame " + frame);
+                var positions = lane.stream().mapToDouble(v -> v.position.getX()).sorted().toArray();
+                for (int i = 1; i < positions.length; i++)
+                {
+                    double distance = positions[i] - positions[i-1];
+                    assertTrue(distance >= 17 && distance < 55, "Distanza in fila " + distance);
+                }
+                if (frame == 0) continue;
+                for (Vehicle car : lane)
+                {
+                    if (car.lane.cell.column() != 6) continue;
+                    if (dir == Direction.EAST) east.add(car);
+                    else west.add(car);
+                }
+            }
+        }
+        assertTrue(east.size() >= 4 && west.size() >= 4);
     }
 
     @Test
@@ -141,7 +192,13 @@ class TrafficAnimationTest
         avenue(traffic, 19, 95, Road.Kind.CLASSIC);
         assertTrue(traffic.advance(0.05, 45, 0, 1, 0).isEmpty());
         var cars = traffic.advance(0.05, 45.05, 1600, 1, 0);
-        assertTrue(cars.size() < 1600 / 10);
+        // Il campione dipende dalla lunghezza delle code e non da un limite globale.
+        for (int row = 1; row < 17; row += 2)
+        {
+            int r = row;
+            assertTrue(cars.stream().filter(v -> v.lane.cell.row() == r).count() >= 50);
+        }
+        assertTrue(cars.size() < 1600);
         assertTrue(cars.stream().anyMatch(v -> v.lane.cell.row() == 19));
         assertTrue(cars.stream().anyMatch(v -> v.lane.cell.row() != 19));
         for (int i = 1; i <= 30; i++) traffic.advance(0.05, 45.05 + i * 0.05, 0, 1, 0);

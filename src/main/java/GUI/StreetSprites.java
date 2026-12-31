@@ -2,6 +2,9 @@ package GUI;
 
 import model.Product;
 import javafx.geometry.Point2D;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.image.Image;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
@@ -40,7 +43,29 @@ final class StreetSprites
             CycleMethod.NO_CYCLE, new Stop(0, Color.WHITE), new Stop(0.21, Color.CYAN),
             new Stop(0.46, Color.web("#068aff", 0.68)), new Stop(1, Color.TRANSPARENT));
 
+    private static final Image[] CARS = new Image[PAINT.length];
+
     private StreetSprites() { }
+
+    // Con molte auto in colonna disegna la carrozzeria una sola volta per colore.
+    // I fari, le frenate e le ombre restano indipendenti per ogni mezzo.
+    private static Image carSprite(int id)
+    {
+        int color = id % PAINT.length;
+        if (CARS[color] == null)
+        {
+            Canvas texture = new Canvas(48, 30);
+            GraphicsContext paint = texture.getGraphicsContext2D();
+            paint.translate(24, 15);
+            paint.scale(3, 3);
+            paint.setFill(INK);
+            car(paint, PAINT[color]);
+            SnapshotParameters params = new SnapshotParameters();
+            params.setFill(Color.TRANSPARENT);
+            CARS[color] = texture.snapshot(params, null);
+        }
+        return CARS[color];
+    }
 
     static void draw(GraphicsContext g, StreetTraffic.Vehicle v, double time, double lights, double wet, double fog)
     {
@@ -78,7 +103,9 @@ final class StreetSprites
                 intensity *= Math.max(0, 1 - Math.abs(v.beyond) / v.kind.halfLength);
             lighting(g, intensity, lights * 0.66, wet, fog, v.kind.halfLength - 7.5);
         }
-        body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing, v.cargo);
+        if (v.kind == StreetTraffic.Kind.CAR && javafx.application.Platform.isFxApplicationThread())
+            g.drawImage(carSprite(v.id), -8, -5, 16, 10);
+        else body(g, v.kind, v.id, time, v.waiting > 0, v.pursuing, v.cargo);
         if (!v.bike && v.brakes > 0)
         {
             double rear = -v.kind.halfLength;
@@ -90,7 +117,6 @@ final class StreetSprites
                 g.fillOval(rear - 2.5, y - 2, 5, 4);
                 g.setFill(TAIL);
                 g.fillRoundRect(rear - 0.6, y - 1.2, 2.8, 2.4, 1, 1);
-
             }
         }
         g.restore();

@@ -17,14 +17,14 @@ import java.util.Set;
 // rappresenta più viaggi, indipendentemente dal numero di abitanti.
 final class StreetFlow
 {
-    record Stop(int index, double progress) { }
+    record Slot(int index, double progress, int segmentLength) { }
 
     static final class Stream
     {
         final Direction direction;
         final List<Cell> path;
         final Trip trip;
-        final List<Stop> stops = new ArrayList<>();
+        final List<Slot> slots = new ArrayList<>();
         double demand;
         int cars;
 
@@ -36,7 +36,7 @@ final class StreetFlow
         }
     }
 
-    // Le file ferme non devono esaurire i veicoli disponibili sulle strade ancora libere.
+    // Le strade scorrevoli condividono un campione di auto in viaggio.
     static final class Sample
     {
         private final List<Stream> streams = new ArrayList<>();
@@ -55,19 +55,8 @@ final class StreetFlow
             if (stream.demand == 0) return;
             total += stream.demand;
             streams.add(stream);
-            if (stream.stops.isEmpty())
-            {
-                for (Cell cell : stream.path) index(cell, stream);
-            }
-            else
-            {
-                for (Stop stop : stream.stops) index(stream.path.get(stop.index), stream);
-            }
-        }
-
-        private void index(Cell cell, Stream stream)
-        {
-            lanes.computeIfAbsent(cell, key -> new Stream[4])[stream.direction.ordinal()] = stream;
+            for (Cell cell : stream.path)
+                lanes.computeIfAbsent(cell, key -> new Stream[4])[stream.direction.ordinal()] = stream;
         }
 
         int size(int limit) { return Math.min(limit, (int) total); }
@@ -90,12 +79,12 @@ final class StreetFlow
     }
 
     final Sample moving = new Sample();
-    final Sample stopped = new Sample();
+    final List<Stream> queues = new ArrayList<>();
 
     void clear()
     {
         moving.clear();
-        stopped.clear();
+        queues.clear();
     }
 
     // Mantiene lo stesso percorso attraverso più incroci finché le strade sono collegate.
@@ -171,34 +160,30 @@ final class StreetFlow
             return;
         }
 
-        // Dalla testa della coda si risale lungo la corsia. Dentro l'incrocio non si sosta.
-        Stream line = null;
-        double offset = 0;
-        for (int i = stream.path.size() - 2; i >= 1; i--)
+        // Distribuisce la fila su tutta la distanza fra i due incroci. Le due
+        // direzioni hanno lo stesso spazio disponibile, indipendentemente dal resto della città.
+        int first = 1;
+        for (int i = first; i < stream.path.size(); i++)
         {
             Cell cell = stream.path.get(i);
-            Cell next = stream.path.get(i + 1);
-            if (network.junction(cell) || network.load(cell) == 0 ||
-                    !network.closed(cell) && !(network.junction(next) && network.closed(next)))
-            {
-                if (line != null) stopped.add(line);
-                line = null;
-                continue;
-            }
-            if (line == null)
-            {
-                line = new Stream(stream.direction, stream.path, stream.trip.from(), stream.trip.to());
-                offset = 0.27 + stream.direction.ordinal() * 0.035;
-            }
-            while (offset < 1)
-            {
-                line.stops.add(new Stop(i, 1 - offset));
-                // Se la mappa è satura, concentra il campione nei tratti più sovraccarichi.
-                line.demand += Math.min(1.7, Math.sqrt(network.load(cell) / 1.5));
-                offset += 0.59 + Math.floorMod(cell.hashCode() + line.stops.size(), 7) * 0.009;
-            }
-            offset -= 1;
+            if (i < stream.path.size() - 1 && !network.junction(cell)
+                    && network.closed(cell) && network.load(cell) > 0) continue;
+            if (i > first) queue(stream, first, i - first);
+            first = i + 1;
         }
-        if (line != null) stopped.add(line);
+    }
+
+    private void queue(Stream route, int first, int length)
+    {
+        if (route.slots.isEmpty()) queues.add(route);
+        // Un'auto ogni 18 pixel circa. Un piccolo sfalsamento evita file speculari.
+        int count = Math.max(1, (int) Math.round(length * 31 / 18.5));
+        double gap = (double) length / count;
+        double phase = route.direction.ordinal() < 2 ? 0.37 : 0.45;
+        for (int i = 0; i < count; i++)
+        {
+            double position = (i + phase) * gap;
+            route.slots.add(new Slot(first + (int) position, position % 1, i == 0 ? length : 0));
+        }
     }
 }

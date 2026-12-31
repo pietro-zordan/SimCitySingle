@@ -88,6 +88,8 @@ class WorkforceTest
             int staffed = shop.getWorkers() + factory.getWorkers();
             assertEquals(Math.min(population, 130), staffed);
             assertEquals(population, staffed + city.getGlobalUnemployed());
+            assertEquals(130 - staffed, city.getGlobalVacantJobs());
+            assertEquals(Math.max(0, population - 130), city.getGlobalUnemployed());
             assertEquals(Math.round(staffed * 30f / 130), shop.getWorkers());
             grid.removeResidents(1);
         }
@@ -102,18 +104,22 @@ class WorkforceTest
         city.refreshStatistics();
         assertEquals(6, shop.getWorkers());
         assertEquals(20, factory.getWorkers());
+        assertEquals(104, city.getGlobalVacantJobs());
         assertEquals(0, shop.getMoneyProduction());
         shop.setOnStrike(false);
         factory.disconnectFromPowerPlant();
         city.refreshStatistics();
         assertEquals(0, factory.getWorkers());
         assertEquals(26, shop.getWorkers());
+        assertEquals(4, city.getGlobalVacantJobs());
+        assertEquals(0, city.getGlobalUnemployed());
         factory.connectToPowerPlant(plant);
         city.refreshStatistics();
         assertEquals(20, factory.getWorkers());
         assertEquals(24, factory.getMoneyProduction());
         assertEquals(1, factory.getEconomyGrowthRate());
         assertEquals(6, shop.getWorkers());
+        assertEquals(104, city.getGlobalVacantJobs());
     }
 
     @Test
@@ -164,6 +170,8 @@ class WorkforceTest
         var save = gson.fromJson(gson.toJson(game.createProgress()), Progress.class);
         var restored = save.restoreController();
         assertEquals(85, restored.getEconomy());
+        assertEquals(0, restored.getUnemployed());
+        assertEquals(65, restored.getVacantJobs());
         var industry = restored.getCellState(2, 1);
         assertEquals(50, industry.workers());
         assertEquals(100, industry.jobs());

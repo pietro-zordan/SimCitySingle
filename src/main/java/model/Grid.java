@@ -839,7 +839,7 @@ public class Grid
         }
     }
 
-    record Workforce(int population, int unemployed, List<Construction> buildings) { }
+    record Workforce(int population, int unemployed, int vacantJobs, List<Construction> buildings) { }
 
     // Ordine stabile per posizione. Arrotondando il totale progressivo, ogni abitante
     // viene assegnato una sola volta e non si perdono addetti fra un edificio e il successivo.
@@ -867,7 +867,7 @@ public class Grid
             business.assignWorkers(target - assigned);
             assigned = target;
         }
-        return new Workforce(population, population - employed, buildings);
+        return new Workforce(population, population - employed, jobs - employed, buildings);
     }
 
     // La produzione usa gli abitanti rimasti dopo la crescita e le rimozioni del tick.

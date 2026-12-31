@@ -16,6 +16,7 @@ public class City
     private int budget;
     private long baseHappiness;
     private int unemployed;
+    private int vacantJobs;
     private int maintenance;
     private int temporaryHappinessPenalty;
     private boolean happinessPenaltyAppliedSinceLastTick;
@@ -69,6 +70,7 @@ public class City
     {
         population = workforce.population();
         unemployed = workforce.unemployed();
+        vacantJobs = workforce.vacantJobs();
         Traffic traffic = grid.trafficForStatistics();
         pollution = traffic.pollution();
         economy = 0;
@@ -101,6 +103,12 @@ public class City
     public int getGlobalUnemployed()
     {
         return unemployed;
+    }
+
+    // Posti ancora liberi negli edifici economici alimentati.
+    public int getGlobalVacantJobs()
+    {
+        return vacantJobs;
     }
 
     // Calcola il costo di una costruzione usando la policy attiva.

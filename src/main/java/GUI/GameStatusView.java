@@ -93,8 +93,8 @@ public final class GameStatusView
     public void updateStatistics()
     {
         int unemployed = controller.getUnemployed();
-        String employmentLine = unemployed < 0 ? "Available jobs: " + Math.abs(unemployed)
-                : "Unemployed: " + unemployed;
+        int vacantJobs = controller.getVacantJobs();
+        String employmentLine = "Unemployed: " + unemployed + "\nVacant jobs: " + vacantJobs;
 
         statsLabel.setText(
                 "Population: " + controller.getPopulation() + "\n"

@@ -771,6 +771,8 @@ public final class Controller
     // Restituisce il numero di cittadini disoccupati.
     public int getUnemployed(){return city.getGlobalUnemployed(); }
 
+    public int getVacantJobs() { return city.getGlobalVacantJobs(); }
+
     // Restituisce l'energia elettrica realmente consumata dalla città.
     public int getEnergyConsumed()
     {

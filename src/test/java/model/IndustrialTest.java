@@ -42,7 +42,7 @@ class IndustrialTest {
 
         industrial.updateOfOneTick();
 
-        assertEquals(120, industrial.getMoneyProduction());
+        assertEquals(170, industrial.getMoneyProduction());
         assertEquals(1.03, industrial.getEconomyGrowthRate(), 0.0001);
 
         assertEquals(600, industrial.getPollutionImpact());
@@ -73,7 +73,7 @@ class IndustrialTest {
 
         assertEquals(3.5, industrial.getEconomyGrowthRate(), 0.0001);
 
-        assertEquals(420, industrial.getMoneyProduction());
+        assertEquals(595, industrial.getMoneyProduction());
     }
 
     // Verifica il tipo della costruzione industriale.

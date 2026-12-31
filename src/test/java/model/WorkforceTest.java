@@ -65,9 +65,9 @@ class WorkforceTest
         city.refreshStatistics();
         assertEquals(80, factory.getWorkers());
         assertEquals(24, shop.getWorkers());
-        assertEquals(96, factory.getMoneyProduction());
+        assertEquals(136, factory.getMoneyProduction());
         assertEquals(40, shop.getMoneyProduction());
-        assertEquals(136, city.getGlobalEconomy());
+        assertEquals(176, city.getGlobalEconomy());
         assertEquals(480, factory.getPollutionImpact());
         assertEquals(120, shop.getPollutionImpact());
         var trade = new PortTrade();
@@ -116,7 +116,7 @@ class WorkforceTest
         factory.connectToPowerPlant(plant);
         city.refreshStatistics();
         assertEquals(20, factory.getWorkers());
-        assertEquals(24, factory.getMoneyProduction());
+        assertEquals(34, factory.getMoneyProduction());
         assertEquals(1, factory.getEconomyGrowthRate());
         assertEquals(6, shop.getWorkers());
         assertEquals(104, city.getGlobalVacantJobs());
@@ -131,7 +131,7 @@ class WorkforceTest
         assertEquals(13, city.getGlobalPopulation());
         assertEquals(3, shop.getWorkers());
         assertEquals(10, factory.getWorkers());
-        assertEquals(17, city.getGlobalEconomy());
+        assertEquals(22, city.getGlobalEconomy());
         grid.removeResidents(13);
         city.refreshStatistics();
         assertEquals(0, city.getGlobalEconomy());
@@ -169,7 +169,7 @@ class WorkforceTest
         var gson = new Gson();
         var save = gson.fromJson(gson.toJson(game.createProgress()), Progress.class);
         var restored = save.restoreController();
-        assertEquals(85, restored.getEconomy());
+        assertEquals(110, restored.getEconomy());
         assertEquals(0, restored.getUnemployed());
         assertEquals(65, restored.getVacantJobs());
         var industry = restored.getCellState(2, 1);

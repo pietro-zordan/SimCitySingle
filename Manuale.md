@@ -47,7 +47,7 @@ Le zone commerciali e industriali offrono posti di lavoro e producono denaro. Pe
 
 Il valore **Economy** indica quanto la città sta producendo economicamente in quel momento. Non rappresenta il denaro già disponibile: quello è il **Budget**. L'economia deriva soprattutto dalla produzione delle zone commerciali e industriali alimentate, può essere modificata dalla policy attiva e può essere ridotta da effetti negativi come le attività criminali.
 
-La produzione dei singoli edifici economici cresce gradualmente nel tempo finché rimangono alimentati. Le industrie possono produrre molto più dei commerciali, ma richiedono più lavoratori, consumano più energia, generano più inquinamento e hanno costi di manutenzione maggiori.
+La produzione dei singoli edifici economici cresce gradualmente nel tempo finché rimangono alimentati. Con organico completo, senza congestione né modificatori, le industrie producono inizialmente 170 € e fino a 595 € per turno. Le industrie possono produrre molto più dei commerciali, ma richiedono più lavoratori, consumano più energia, generano più inquinamento e hanno costi di manutenzione maggiori.
 
 A ogni turno il gioco usa quindi, in modo semplificato, questa relazione:
 
@@ -65,7 +65,7 @@ La rete cittadina ha inoltre una capacità massima complessiva di **10000**. Se 
 
 Quando la rete si avvicina al limite compare la **centrale nucleare** tra le costruzioni disponibili. Una centrale nucleare costa **3000 €** e aumenta la capacità massima della rete di **10000**. La centrale nucleare può essere costruita anche quando la rete è già al limite, proprio perché serve a estenderla.
 
-La centrale nucleare ha però effetti negativi su felicità e inquinamento. Se viene rimossa o distrutta, provoca un'esplosione che può danneggiare le costruzioni vicine; le strade non vengono distrutte dall'esplosione.
+La centrale nucleare ha però effetti negativi su felicità (−800) e inquinamento (+300). Se viene rimossa o distrutta, provoca un'esplosione che può danneggiare le costruzioni vicine; le strade non vengono distrutte dall'esplosione.
 
 Gli edifici senza energia sono indicati nella griglia con il simbolo del fulmine.
 
@@ -81,6 +81,9 @@ Per esempio:
 - banca: 60 €;
 - impresa edile: 40 €;
 - zona industriale: 200 €;
+- centrale elettrica: 40 €;
+- centrale nucleare: 250 €;
+- porto: 250 €;
 - stazione di polizia: 120 €;
 - impianto di trattamento rifiuti: 160 €.
 

@@ -2,10 +2,21 @@ package model;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NuclearPlantTest {
+
+    @Test
+    void operatingImpactsMatchBalance()
+    {
+        NuclearPlant plant = new NuclearPlant();
+        assertEquals(300, plant.getPollutionImpact());
+        assertEquals(-800, plant.getHappinessImpact());
+        assertEquals(250, plant.getMaintenanceCost());
+        assertEquals(200, plant.getMoneyProduction());
+    }
 
     // Verifica che la rimozione nucleare distrugga le costruzioni nell'area di nove celle per lato.
     @Test

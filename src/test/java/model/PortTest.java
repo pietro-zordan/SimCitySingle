@@ -54,7 +54,7 @@ class PortTest
             assertSame(port, grid.getCell(row, col).getConstruction());
             port.updateOfOneTick();
             assertEquals(0, port.getMoneyProduction());
-            assertEquals(50, port.getMaintenanceCost());
+            assertEquals(250, port.getMaintenanceCost());
         }
     }
 

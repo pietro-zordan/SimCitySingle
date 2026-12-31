@@ -27,11 +27,11 @@ class OperatingCostTest
         grid.restoreConstruction(new Port(), 0, 5);
         City city = new City(grid, new StandardPolicy(), 2000);
         city.refreshStatistics();
-        assertEquals(500, city.getMaintenance());
+        assertEquals(700, city.getMaintenance());
         city.updateOfOneTick();
-        assertEquals(1500, city.getBudget());
+        assertEquals(1300, city.getBudget());
         grid.removeConstruction(0, 5);
         city.updateOfOneTick();
-        assertEquals(1050, city.getBudget());
+        assertEquals(850, city.getBudget());
     }
 }

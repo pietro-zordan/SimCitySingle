@@ -8,7 +8,7 @@ public class Industrial extends EconomicBuilding{
     private static final int POWER_CONSUMPTION=1000;
     private static final int PLACEMENT_PRICE = -600;
     private static final int MAX_MONEY_PRODUCTION=1500;
-    private static final double BASE_MONEY_PRODUCTION = 120;
+    private static final double BASE_MONEY_PRODUCTION = 170;
     private static final int NUM_EMPLOYEE = 100;
     private static final int MAX_POLLUTION = 3500;
 

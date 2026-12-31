@@ -66,7 +66,7 @@ public class PowerPlant extends Construction {
     @Override
     public int getMaintenanceCost()
     {
-        return 10;
+        return 40;
     }
 
     // Identifica la costruzione come centrale elettrica.

@@ -6,7 +6,7 @@ import java.util.List;
 // Il porto incassa solo dalle consegne alle portacontainer.
 public final class Port extends Construction
 {
-    public static final int MAINTENANCE_COST = 50;
+    public static final int MAINTENANCE_COST = 250;
 
     // I due posti seguono il molo anche quando la griglia si espande.
     // Zero nei vecchi salvataggi e prima che il camion parta per la nave in testa.

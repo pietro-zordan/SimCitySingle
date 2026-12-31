@@ -53,13 +53,13 @@ class CongestionTest
         assertEquals(50, grid.trafficImpact(house).unhappiness());
         assertEquals(-500, city.getGlobalHappiness());
         assertEquals(1250, city.getGlobalPollution());
-        assertEquals(210, city.getGlobalEconomy());
+        assertEquals(298, city.getGlobalEconomy());
         int before = city.getBudget();
         city.updateOfOneTick();
-        assertEquals(before + 210 - city.getMaintenance(), city.getBudget());
-        assertEquals(120, industrial.getMoneyProduction());
+        assertEquals(before + 298 - city.getMaintenance(), city.getBudget());
+        assertEquals(170, industrial.getMoneyProduction());
         for (int col = 1; col <= 5; col++) city.placeConstruction(new Road(Road.Kind.FOUR_LANES), 2, col);
-        assertEquals(240, city.getGlobalEconomy());
+        assertEquals(340, city.getGlobalEconomy());
         assertEquals(-400, city.getGlobalHappiness());
         assertEquals(1200, city.getGlobalPollution());
     }

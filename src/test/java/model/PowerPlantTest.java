@@ -30,6 +30,7 @@ class PowerPlantTest
         assertEquals(200, powerPlant.getPollutionImpact());
 
         assertEquals(-800, powerPlant.getPlacementPrice());
+        assertEquals(40, powerPlant.getMaintenanceCost());
 
         assertEquals(0, powerPlant.getPowerConsumption());
 

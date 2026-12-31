@@ -977,14 +977,20 @@ public class Simulation{
         strikeTicksPassed = 0;
     }
 
-    public void onConstructionRemoved(int row, int column)
+    // Una perdita di abitanti può lasciare i negozi senza scioperanti tra due tick.
+    public void refreshAfterPopulationChange()
     {
+        city.refreshStatistics();
         if (activeStrike != null)
         {
-            city.refreshStatistics();
             activeStrike.updateOfOneTick();
             finishStrikeIfEmpty();
         }
+    }
+
+    public void onConstructionRemoved(int row, int column)
+    {
+        if (activeStrike != null) refreshAfterPopulationChange();
         if (activeEvent instanceof Fire fire)
         {
             fire.forget(grid.getCell(row, column));

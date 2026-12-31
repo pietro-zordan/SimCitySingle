@@ -552,9 +552,18 @@ public final class GridView
                 String status = ShopTiles.PRODUCTION;
                 if (state.strikeTicks() != 0) status = "Strike · riapertura quando migliora la felicità";
                 else if (!state.powered()) status = "Produzione sospesa · manca corrente";
+                else if (state.unstaffed()) status = "Produzione sospesa · manca personale";
                 else if (stock >= PortTrade.CAPACITY_PER_PRODUCT) status = "Magazzino pieno";
+                else if (state.workers() < state.jobs())
+                    status = ShopTiles.productionRate(state);
                 message = ShopTiles.name(state.product()) + "  ·  " + status
                         + "\nIn magazzino  " + stock + "  ·  limite " + PortTrade.CAPACITY_PER_PRODUCT;
+            }
+            else if (state.type() == ConstructionType.INDUSTRIAL)
+            {
+                message = "Fabbrica";
+                if (!state.powered()) message += "  ·  manca corrente";
+                else if (state.unstaffed()) message += "  ·  manca personale";
             }
             else if (state.type() == ConstructionType.RESIDENTIAL)
             {
@@ -582,7 +591,13 @@ public final class GridView
                 message = "Energy: " + controller.getPowerPlantEnergyConsumed(row, column)
                         + " / " + controller.getPowerPlantEnergyCapacity(row, column);
             }
-            if (state.powered() && (state.product() != null || state.type() == ConstructionType.INDUSTRIAL))
+            if (state.jobs() > 0)
+            {
+                int productivity = state.powered() && state.strikeTicks() == 0 ? state.staffingPercent() : 0;
+                message += "\nLavoratori " + state.workers() + "/" + state.jobs()
+                        + "  ·  Produttività " + productivity + "%";
+            }
+            if (state.workers() > 0 && state.powered() && state.strikeTicks() == 0)
             {
                 int loss = controller.trafficImpact(row, column).loss();
                 if (loss > 0) message += (message.isEmpty() ? "" : "\n") + "Traffico · ricavi −" + loss + "%";
@@ -1277,10 +1292,10 @@ public final class GridView
         }
         else if (!empty)
         {
-            // Il simbolo di stato lascia visibili sia il prodotto sia l'occhio della loggia.
-            boolean cornerBadge = state.product() != null || state.type() == ConstructionType.MASONIC_LODGE;
-            if (state.strikeTicks() != 0) ShopTiles.drawStrike(gc);
-            if (cornerBadge && (!state.powered() || state.boosted()))
+            // Il personale sta a sinistra, il fulmine o il bonus a destra.
+            boolean cornerBadge = state.jobs() > 0 || state.type() == ConstructionType.MASONIC_LODGE;
+            if (state.jobs() > 0) ShopTiles.drawStatus(gc, state);
+            else if (cornerBadge && (!state.powered() || state.boosted()))
             {
                 gc.setFill(Color.web("#14334e"));
                 gc.fillOval(20, 0, 10, 10);

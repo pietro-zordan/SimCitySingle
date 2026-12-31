@@ -15,7 +15,9 @@ public class Commercial extends EconomicBuilding
     private static final int MAINTENANCE_COST = 30;
 
     public static final int TICKS_PER_UNIT = 2;
-    private int productionTicks;
+    // A organico pieno serve il lavoro di 30 addetti per due tick.
+    private static final int WORK_PER_UNIT = NUM_EMPLOYEE * TICKS_PER_UNIT;
+    private int productionWork;
     private boolean onStrike;
     private final Product product;
 
@@ -27,7 +29,7 @@ public class Commercial extends EconomicBuilding
 
     public Commercial(Product product)
     {
-        super(POWER_CONSUMPTION, PLACEMENT_PRICE);
+        super(POWER_CONSUMPTION, PLACEMENT_PRICE, NUM_EMPLOYEE);
         this.product = java.util.Objects.requireNonNull(product);
     }
 
@@ -46,24 +48,31 @@ public class Commercial extends EconomicBuilding
     @Override
     protected boolean canProduce()
     {
-        return !onStrike && isPowered();
+        return !onStrike && super.canProduce();
     }
 
     // Lo sciopero e il blackout conservano il lavoro già svolto.
     boolean produceUnit()
     {
         if (!canProduce()) return false;
-        productionTicks++;
-        if (productionTicks < TICKS_PER_UNIT) return false;
-        productionTicks = 0;
+        productionWork += getWorkers();
+        if (productionWork < WORK_PER_UNIT) return false;
+        productionWork -= WORK_PER_UNIT;
         return true;
     }
 
-    public int getProductionTicks() { return productionTicks; }
+    public int getProductionTicks() { return productionWork / NUM_EMPLOYEE; }
+    public int getPartialWork() { return productionWork % NUM_EMPLOYEE; }
 
     public void restoreProductionTicks(int ticks)
     {
-        productionTicks = Math.max(0, Math.min(ticks, TICKS_PER_UNIT - 1));
+        restoreProductionWork(ticks, 0);
+    }
+
+    public void restoreProductionWork(int ticks, int partialWork)
+    {
+        productionWork = Math.max(0, Math.min(ticks, TICKS_PER_UNIT - 1)) * NUM_EMPLOYEE
+                + Math.max(0, Math.min(partialWork, NUM_EMPLOYEE - 1));
     }
 
     // Restituisce l'inquinamento prodotto se l'edificio è alimentato.
@@ -72,17 +81,10 @@ public class Commercial extends EconomicBuilding
     {
         if (canProduce())
         {
-            return POLLUTION_GENERATED;
+            return withStaff(POLLUTION_GENERATED);
         }
 
         return 0;
-    }
-
-    // Restituisce il numero di posti di lavoro offerti.
-    @Override
-    public int getNumberOfEmployee()
-    {
-        return NUM_EMPLOYEE;
     }
 
     // Restituisce l'aumento della felicità se l'edificio è alimentato.
@@ -91,7 +93,7 @@ public class Commercial extends EconomicBuilding
     {
         if (isPowered())
         {
-            return HAPPINESS_INCREASE;
+            return withStaff(HAPPINESS_INCREASE);
         }
 
         return 0;

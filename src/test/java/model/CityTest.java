@@ -111,7 +111,9 @@ class CityTest {
     void happinessCountsBuildingsAndPenaltiesWithoutNeighborhoodBonuses() {
         for (int col = 0; col < 4; col++) grid.restoreConstruction(new Road(), 1, col);
         grid.restoreConstruction(new PowerPlant(), 2, 0);
-        grid.restoreConstruction(new Residential(), 0, 0);
+        var home = new Residential();
+        home.restoreState(30, 1, 1, 1, 0);
+        grid.restoreConstruction(home, 0, 0);
         grid.restoreConstruction(new Commercial(), 0, 1);
         grid.restoreConstruction(new PoliceStation(), 0, 2);
         grid.restoreConstruction(new FireStation(), 0, 3);
@@ -226,6 +228,7 @@ class CityTest {
         var factory = new Industrial();
         factory.connectToPowerPlant(new PowerPlant());
         grid.restoreConstruction(factory, 1, 5);
+        grid.restoreConstruction(new Residential(), 1, 6);
         city.refreshStatistics();
         city.decreaseGlobalHappiness(Integer.MAX_VALUE);
         assertEquals(Integer.MIN_VALUE, city.getGlobalHappiness());

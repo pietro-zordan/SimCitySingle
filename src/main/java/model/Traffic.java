@@ -70,6 +70,8 @@ public final class Traffic
             if (match) return MATCH_TRIPS;
         }
         int base = DEMAND.getOrDefault(building.getType(), 0);
+        if (building instanceof EconomicBuilding business && business.isPowered())
+            return business.withStaff(base);
         if (building instanceof Residential home)
             base = Math.round(base * home.getPopulation() / (float) Residential.MAX_POPULATION);
         return building.isPowered() ? base : Math.round(base * 0.25f);

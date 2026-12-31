@@ -52,9 +52,9 @@ public class City
        e aggiunge al budget la produzione economica del tick. */
     public void updateOfOneTick()
     {
-        grid.updateOfOneTick();
+        Grid.Workforce workforce = grid.updateAndAssignWorkforce();
         recoverTemporaryHappiness();
-        recalculateStatistics();
+        recalculateStatistics(workforce);
         adjustBudget((long) economy - maintenance);
     }
 
@@ -62,18 +62,21 @@ public class City
        Applica poi gli effetti della policy e calcola i disoccupati. */
     private void recalculateStatistics()
     {
-        population = 0;
+        recalculateStatistics(grid.assignWorkforce());
+    }
+
+    private void recalculateStatistics(Grid.Workforce workforce)
+    {
+        population = workforce.population();
+        unemployed = workforce.unemployed();
         Traffic traffic = grid.trafficForStatistics();
         pollution = traffic.pollution();
         economy = 0;
         baseHappiness = 0;
         maintenance = 0;
 
-        int totalEmployeeSlots = 0;
-
-        for (Construction construction : grid.getConstructions())
+        for (Construction construction : workforce.buildings())
         {
-            population += construction.getPopulation();
             pollution += construction.getPollutionImpact();
             // Una centrale sospesa non deve lasciare entrate commerciali fantasma.
             if (!(construction instanceof EconomicBuilding) || construction.isPowered())
@@ -87,19 +90,11 @@ public class City
             if (construction instanceof Residential home)
                 baseHappiness -= traffic.impact(home).unhappiness();
             maintenance += construction.getMaintenanceCost();
-
-            // Un edificio senza energia non offre posti di lavoro effettivi.
-            if (construction.isPowered())
-            {
-                totalEmployeeSlots += construction.getNumberOfEmployee();
-            }
         }
 
         maintenance += administrativeCost(population);
         pollution = currentPolicy.modifyPollution(pollution);
         economy = currentPolicy.modifyEconomy(economy);
-
-        unemployed = Math.max(0, population - totalEmployeeSlots);
     }
 
     // Restituisce il numero di cittadini senza un posto di lavoro.

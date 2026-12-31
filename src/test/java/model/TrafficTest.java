@@ -108,6 +108,7 @@ class TrafficTest
         for (int i = 0; i < 4; i++) grid.restoreConstruction(new Road(), 1 + i / 2, 1 + i % 2);
         grid.restoreConstruction(fullHome(), 0, 1);
         grid.restoreConstruction(poweredIndustry(), 3, 2);
+        grid.restoreConstruction(fullHome(), 12, 12); // Completa il personale senza caricare la strada.
         assertEquals(40, grid.trafficAt(1, 2));
         Controller game = new Controller(grid, new StandardPolicy());
         game.placeRoad(FOUR_LANES, 1, 2);
@@ -126,6 +127,7 @@ class TrafficTest
         game.placeRoad(FOUR_LANES, 3, 4);
         grid.restoreConstruction(fullHome(), 2, 4);
         grid.restoreConstruction(poweredIndustry(), 4, 2);
+        grid.restoreConstruction(fullHome(), 12, 12); // Completa il personale senza caricare la strada.
         int budget = game.getBudget();
         assertEquals(80, grid.trafficAt(4, 4));
         assertThrows(IllegalStateException.class, () -> game.placeRoad(SIX_LANES, 4, 4, Road.Axis.HORIZONTAL));

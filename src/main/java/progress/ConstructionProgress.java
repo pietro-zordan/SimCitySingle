@@ -1,6 +1,7 @@
 package progress;
 
 import model.Commercial;
+import model.EconomicBuilding;
 import model.Product;
 import model.Port;
 import model.Construction;
@@ -33,6 +34,7 @@ public class ConstructionProgress {
     private ConstructionType disguise;
     private Product product;
     private int productionTicks;
+    private int partialWork;
     private Port.Cargo cargo;
     private java.util.List<Integer> portArrivalTicks;
     private int stadiumWork;
@@ -105,7 +107,8 @@ public class ConstructionProgress {
         ConstructionProgress progress = new ConstructionProgress(construction.getType(),
                 row, column, construction.getPopulation(),
                 construction.getPopulationGrowthRate(), construction.getPopulationDecreaseRate(),
-                construction.getEconomyGrowthRate(), construction.getMoneyProduction(),
+                construction.getEconomyGrowthRate(), construction instanceof EconomicBuilding business
+                        ? business.getFullStaffIncome() : construction.getMoneyProduction(),
                 construction.isTsunamiInsured(), fireProtected, terroristicGroupLifetimeTicks);
 
         if (construction instanceof model.Road road)
@@ -123,6 +126,7 @@ public class ConstructionProgress {
         {
             progress.product = shop.getProduct();
             progress.productionTicks = shop.getProductionTicks();
+            progress.partialWork = shop.getPartialWork();
         }
 
         if (construction instanceof PoliceStation)
@@ -237,7 +241,7 @@ public class ConstructionProgress {
             port.restoreCargo(cargo);
             port.restoreArrivalTicks(portArrivalTicks);
         }
-        if (construction instanceof Commercial shop) shop.restoreProductionTicks(productionTicks);
+        if (construction instanceof Commercial shop) shop.restoreProductionWork(productionTicks, partialWork);
 
         if (construction instanceof NuclearPlant)
         {

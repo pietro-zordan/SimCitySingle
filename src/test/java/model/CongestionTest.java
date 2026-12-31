@@ -43,6 +43,9 @@ class CongestionTest
         var industrial = factory(1, 5);
         grid.restoreConstruction(new Road(), 9, 9);
         var other = factory(9, 10);
+        // Il secondo quartiere ha abbastanza residenti per la sua fabbrica.
+        home(8, 8);
+        home(10, 10);
         City city = new City(grid, new StandardPolicy());
         assertEquals(110, grid.trafficAt(2, 3));
         assertEquals(25, grid.trafficImpact(industrial).loss());
@@ -103,7 +106,8 @@ class CongestionTest
         assertEquals(7, grid.trafficAt(2, 2));
         plant.resume();
         city.refreshStatistics();
-        assertEquals(26, grid.trafficAt(2, 2));
+        assertEquals(10, shop.getWorkers());
+        assertEquals(13, grid.trafficAt(2, 2)); // 6 dai residenti e 7 dal negozio a un terzo.
     }
 
     @Test

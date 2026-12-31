@@ -13,7 +13,7 @@ class EconomicBuildingTest {
 
         // Crea un edificio economico di prova con parametri controllabili.
         public TestEconomicBuilding() {
-            super(10, 100);
+            super(10, 100, 1);
         }
 
         // Imposta lo stato di alimentazione simulato dell'edificio di prova.

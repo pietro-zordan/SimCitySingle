@@ -11,7 +11,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
-// Lo sciopero continua finché la felicità è negativa e ci sono negozi alimentati.
+// Lo sciopero richiede felicità negativa e negozi alimentati con personale.
 public final class Strike extends Event
 {
     private final Grid grid;
@@ -24,6 +24,11 @@ public final class Strike extends Event
         launchNumber = 100_000;
     }
 
+    private static boolean canStrike(Commercial shop)
+    {
+        return shop.isPowered() && shop.getWorkers() > 0;
+    }
+
     // Un punto percentuale ogni 1.000 punti negativi, con un tetto del 25%.
     @Override
     public boolean canStart()
@@ -31,7 +36,7 @@ public final class Strike extends Event
         int severity = -Math.max(-25_000, city.getGlobalHappiness());
         if (probability >= severity) return false;
         for (Construction building : grid.getConstructions())
-            if (building instanceof Commercial shop && shop.isPowered()) return true;
+            if (building instanceof Commercial shop && canStrike(shop)) return true;
         return false;
     }
 
@@ -55,7 +60,7 @@ public final class Strike extends Event
     {
         List<Commercial> available = new ArrayList<>();
         for (Construction building : grid.getConstructions())
-            if (building instanceof Commercial shop && shop.isPowered()) available.add(shop);
+            if (building instanceof Commercial shop && canStrike(shop)) available.add(shop);
 
         var powered = new HashSet<>(available);
         shops.removeIf(shop -> {
@@ -101,7 +106,7 @@ public final class Strike extends Event
     void restoreShops(List<Cell> cells)
     {
         for (Cell cell : cells)
-            if (cell.getConstruction() instanceof Commercial shop) close(shop);
+            if (cell.getConstruction() instanceof Commercial shop && canStrike(shop)) close(shop);
     }
 
     @Override

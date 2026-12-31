@@ -14,30 +14,24 @@ public class Industrial extends EconomicBuilding{
 
     // Crea un edificio industriale con consumi e costo di piazzamento prestabiliti.
     public Industrial (){
-        super(POWER_CONSUMPTION, PLACEMENT_PRICE);
+        super(POWER_CONSUMPTION, PLACEMENT_PRICE, NUM_EMPLOYEE);
     }
 
     // Restituisce l'inquinamento prodotto, purché l'edificio sia alimentato.
     @Override
     public int getPollutionImpact(){
         if (isPowered()){
-            return POLLUTION_GENERATED;
+            return withStaff(POLLUTION_GENERATED);
         }
         return 0;
     }
 
 
-    // Restituisce il numero di lavoratori richiesti dall'industria.
-    @Override
-    public int getNumberOfEmployee(){
-        return NUM_EMPLOYEE;
-    }
-
     // Restituisce la diminuzione di felicità causata, purché l'edificio sia alimentato.
     @Override
     public int getHappinessImpact(){
         if (isPowered()){
-            return HAPPINESS_DECREASE;
+            return withStaff(HAPPINESS_DECREASE);
         }
         return 0;
     }

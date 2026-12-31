@@ -839,9 +839,44 @@ public class Grid
         }
     }
 
-    /* Aggiorna prima le centrali e poi le altre costruzioni.
-       Rimuove quelle che non possono più rimanere nella griglia. */
+    record Workforce(int population, int unemployed, List<Construction> buildings) { }
+
+    // Ordine stabile per posizione. Arrotondando il totale progressivo, ogni abitante
+    // viene assegnato una sola volta e non si perdono addetti fra un edificio e il successivo.
+    Workforce assignWorkforce()
+    {
+        List<Construction> buildings = getConstructions();
+        int population = 0;
+        int jobs = 0;
+        for (Construction building : buildings)
+        {
+            population += building.getPopulation();
+            if (building instanceof EconomicBuilding business && business.isPowered())
+                jobs += business.getNumberOfEmployee();
+        }
+
+        int employed = Math.min(population, jobs);
+        int slots = 0;
+        int assigned = 0;
+        for (Construction building : buildings)
+        {
+            if (!(building instanceof EconomicBuilding business)) continue;
+            // Durante lo sciopero il posto resta occupato. Un blackout libera gli addetti.
+            if (business.isPowered()) slots += business.getNumberOfEmployee();
+            int target = jobs == 0 ? 0 : (int) Math.round((double) employed * slots / jobs);
+            business.assignWorkers(target - assigned);
+            assigned = target;
+        }
+        return new Workforce(population, population - employed, buildings);
+    }
+
+    // La produzione usa gli abitanti rimasti dopo la crescita e le rimozioni del tick.
     public void updateOfOneTick()
+    {
+        updateAndAssignWorkforce();
+    }
+
+    Workforce updateAndAssignWorkforce()
     {
         long started = PerformanceMonitor.start();
         energyManager.updatePowerConnections();
@@ -867,7 +902,7 @@ public class Grid
             }
         }
 
-        // Seconda fase: aggiorna tutte le altre costruzioni.
+        // Seconda fase: aggiorna residenze e servizi prima di assegnare i lavoratori.
         for (int row = 0; row < numberOfRows; row++)
         {
             for (int column = 0; column < numberOfColumns; column++)
@@ -876,7 +911,8 @@ public class Grid
 
                 if (cell.getConstruction() instanceof Stadium stadium && !stadium.isCenter(row, column)) continue;
                 if (cell.getConstruction() instanceof Road road && !road.isAnchor(row, column)) continue;
-                if (!cell.isEmpty() && !(cell.getConstruction() instanceof PowerPlant))
+                if (!cell.isEmpty() && !(cell.getConstruction() instanceof PowerPlant)
+                        && !(cell.getConstruction() instanceof EconomicBuilding))
                 {
                     boolean mustRemove = cell.updateOfOneTick();
 
@@ -889,9 +925,14 @@ public class Grid
         }
 
         fillTrappedCellsWithGrass();
+        Workforce workforce = assignWorkforce();
+        for (Construction building : workforce.buildings())
+            if (building instanceof EconomicBuilding) building.updateOfOneTick();
+
         // Se domanda e rete sono stabili, conserva i percorsi anche nella città 40×40.
         if (traffic != null && !traffic.current(matchActive)) traffic = null;
         PerformanceMonitor.end("Griglia: aggiornamento costruzioni", started);
+        return workforce;
     }
 
     // Restituisce tutte le centrali presenti nella griglia.

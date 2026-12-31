@@ -37,13 +37,21 @@ public final class Controller
 
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                             boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
-                            Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks)
+                            Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks,
+                            int workers, int jobs)
     {
+        public boolean unstaffed() { return jobs > 0 && workers == 0; }
+
+        public int staffingPercent()
+        {
+            return jobs == 0 ? 0 : Math.round(100f * workers / jobs);
+        }
+
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                          boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
                          Road.Kind roadKind, int traffic)
         {
-            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic, null, 0);
+            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic, null, 0, 0, 0);
         }
 
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
@@ -451,7 +459,9 @@ public final class Controller
         int traffic = roadKind == null ? 0 : grid.trafficAt(row, column);
         return new CellState(false, construction.getType(), onFire, powered, boosted, displayType, product, section,
                 roadKind, traffic, construction instanceof Road road ? road.section(row, column) : null,
-                construction instanceof Commercial shop && shop.isOnStrike() ? simulation.strikeTicksRemaining() : 0);
+                construction instanceof Commercial shop && shop.isOnStrike() ? simulation.strikeTicksRemaining() : 0,
+                construction instanceof EconomicBuilding business ? business.getWorkers() : 0,
+                construction.getNumberOfEmployee());
     }
 
     public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }
@@ -986,7 +996,7 @@ public final class Controller
         int lost = grid.removeResidents(57);
         if (lost > 0)
         {
-            city.refreshStatistics();
+            simulation.refreshAfterPopulationChange();
             notifyObservers();
         }
         return lost;

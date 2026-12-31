@@ -27,12 +27,20 @@ class PortTradeTest
         return shop;
     }
 
+    private void addWorkers(Grid grid, int column)
+    {
+        var home = new Residential();
+        home.restoreState(50, 1, 1, 1, 0);
+        grid.restoreConstruction(home, 1, column);
+    }
+
     @Test
     void shopsPauseProductionDuringBlackoutsAndResumeWithoutBacklog()
     {
         var grid = new Grid();
         var plant = new PowerPlant();
         grid.restoreConstruction(plant, 2, 2);
+        addWorkers(grid, 2);
         grid.restoreConstruction(new Commercial(GROCERIES), 2, 3);
         grid.restoreConstruction(new Commercial(CLOTHING), 9, 9);
         var game = new Controller(grid, new StandardPolicy(), 100000, 0, 0);
@@ -52,6 +60,8 @@ class PortTradeTest
     {
         var grid = new Grid();
         grid.restoreConstruction(new PowerPlant(), 2, 2);
+        addWorkers(grid, 1);
+        addWorkers(grid, 2);
         grid.restoreConstruction(new Commercial(CLOTHING), 4, 1);
         grid.restoreConstruction(new Commercial(CLOTHING), 4, 2);
         grid.restoreConstruction(new Commercial(FURNITURE), 4, 3);

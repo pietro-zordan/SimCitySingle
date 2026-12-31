@@ -8,22 +8,50 @@ public abstract class EconomicBuilding extends Construction
 
     private double economyGrowthRate;
     private double economicBoost;
+    private final int jobs;
+    private int workers;
 
     /* Inizializza l'edificio con il tasso di crescita economica di base
        e senza alcun bonus economico temporaneo. */
 
-    protected EconomicBuilding(int powerConsumption, int placementPrice)
+    protected EconomicBuilding(int powerConsumption, int placementPrice, int jobs)
     {
         super(0, powerConsumption, placementPrice);
+        if (jobs <= 0) throw new IllegalArgumentException("Jobs must be positive");
+        this.jobs = jobs;
+        workers = jobs; // Il piazzamento richiede organico pieno. La città lo ridistribuisce a ogni variazione.
 
         economyGrowthRate = INITIAL_ECONOMY_GROWTH_RATE;
         economicBoost=0;
     }
 
+    @Override public int getNumberOfEmployee() { return jobs; }
+    public int getWorkers() { return workers; }
+
+    void assignWorkers(int count)
+    {
+        if (count < 0 || count > jobs) throw new IllegalArgumentException("Invalid worker count");
+        if (workers == count) return;
+        boolean reopening = workers == 0;
+        workers = count;
+        if (reopening || workers == 0) refreshProduction();
+        invalidateTraffic();
+    }
+
     protected boolean canProduce()
     {
-        return isPowered();
+        return workers > 0 && isPowered();
     }
+
+    int withStaff(int amount)
+    {
+        return Math.round(amount * workers / (float) jobs);
+    }
+
+    // Il valore di base resta intatto anche dopo più ricalcoli o salvataggi nello stesso tick.
+    public int getFullStaffIncome() { return moneyProduction; }
+
+    @Override public int getMoneyProduction() { return withStaff(moneyProduction); }
 
     // Restituisce il tasso attuale di crescita economica.
     @Override
@@ -55,7 +83,7 @@ public abstract class EconomicBuilding extends Construction
         }
         else
         {
-            // Azzera la produzione durante un blackout o uno sciopero.
+            // Senza personale, durante un blackout o uno sciopero la crescita si ferma.
             moneyProduction = 0;
         }
     }

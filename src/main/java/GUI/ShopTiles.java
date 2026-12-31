@@ -1,5 +1,6 @@
 package GUI;
 
+import controller.Controller;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import model.Product;
@@ -10,11 +11,22 @@ final class ShopTiles
 {
     private static final Color INK = Color.web("#14334e");
     private static final Color WHITE = Color.web("#fff9e6");
+    private static final Color FULL = Color.web("#218755");
+    private static final Color SHORT = Color.web("#dc800c");
+    private static final Color CLOSED = Color.web("#c73b3b");
     private static final Color GOLD = Color.web("#ffcd68");
 
     private ShopTiles() { }
 
-    static final String PRODUCTION = "1 pezzo ogni " + Commercial.TICKS_PER_UNIT + " tick con corrente";
+    static final String PRODUCTION = "1 pezzo ogni " + Commercial.TICKS_PER_UNIT + " tick con corrente e organico completo";
+
+    // La frazione di pezzo rimane nel negozio per il tick successivo.
+    static String productionRate(Controller.CellState state)
+    {
+        int work = state.jobs() * Commercial.TICKS_PER_UNIT;
+        if (work % state.workers() == 0) return "1 pezzo ogni " + work / state.workers() + " tick";
+        return String.format(java.util.Locale.ITALY, "1 pezzo ogni %.2f tick in media", (double) work / state.workers());
+    }
 
     static String name(Product product)
     {
@@ -41,13 +53,60 @@ final class ShopTiles
         g.restore();
     }
 
+    // Su una casella 30×30 i due indicatori superiori restano separati anche con lo zoom.
+    static void drawStatus(GraphicsContext g, Controller.CellState state)
+    {
+        g.save();
+        if (state.unstaffed())
+        {
+            g.setFill(Color.rgb(17, 35, 54, 0.38));
+            g.fillRect(1, 1, 28, 28);
+            // Serranda sulla base, lasciando riconoscibile la merce.
+            g.setFill(INK);
+            g.fillRoundRect(5, 19, 20, 8, 2, 2);
+            g.setFill(Color.web("#99aabb"));
+            for (int y = 20; y < 26; y += 2) g.fillRect(6, y, 18, 1.3);
+        }
+        if (state.strikeTicks() != 0) drawStrike(g);
+
+        Color badge = state.workers() == state.jobs() ? FULL : SHORT;
+        if (state.unstaffed()) badge = CLOSED;
+        g.setFill(Color.WHITE);
+        g.fillOval(0, 0, 12, 12);
+        g.setFill(badge);
+        g.fillOval(1, 1, 10, 10);
+        g.setFill(Color.WHITE);
+        g.fillOval(4.4, 2.5, 3.2, 3.2);
+        g.fillRoundRect(3, 6.2, 6, 3, 3, 3);
+
+        if (!state.powered() || state.boosted())
+        {
+            g.setFill(INK);
+            g.fillOval(19, 0, 11, 11);
+            if (!state.powered())
+            {
+                g.setFill(GOLD);
+                g.fillPolygon(new double[]{24, 28, 25, 28, 22, 24, 21},
+                        new double[]{1, 1, 4.5, 4.5, 10, 6, 6}, 7);
+            }
+            else
+            {
+                g.setFill(Color.LIGHTGREEN);
+                g.fillPolygon(new double[]{20.5, 24.5, 28.5}, new double[]{6, 1.5, 6}, 3);
+                g.fillRect(23, 5, 3, 4);
+            }
+        }
+        g.restore();
+    }
+
     // Cronometro fermo in basso a destra. La riapertura dipende dalla felicità.
-    static void drawStrike(GraphicsContext g)
+    private static void drawStrike(GraphicsContext g)
     {
         g.save();
         g.setFill(Color.rgb(20, 38, 61, 0.36));
         g.fillRect(1, 1, 28, 28);
-        g.translate(19, 20);
+        g.translate(22, 22);
+        g.scale(0.75, 0.75);
         g.setStroke(INK);
         g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
         g.setLineWidth(3);

@@ -31,6 +31,13 @@ class StrikeTest
             grid.restoreConstruction(new Road(), 1, i);
             grid.restoreConstruction(new Commercial(Product.CLOTHING), 0, i);
         }
+        // Anche per scioperare serve personale.
+        for (int i = 0; i < shops; i++)
+        {
+            var home = new Residential();
+            home.restoreState(40, 1, 1, 1, 0);
+            grid.restoreConstruction(home, 3, i);
+        }
         grid.rebuildConnectionsAfterLoad();
         for (int i = 0; i < shops; i++) assertTrue(grid.getCell(0,i).getConstruction().isPowered());
         City city = new City(grid, new StandardPolicy());

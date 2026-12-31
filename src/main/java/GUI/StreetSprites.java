@@ -80,6 +80,17 @@ final class StreetSprites
         Point2D point = v.position;
         Point2D direction = v.lane.tangent(v.progress);
         g.save();
+        // Solo passando sulla nave si evidenzia il suo mezzo, anche se sta uscendo dal negozio.
+        if (v.highlighted)
+        {
+            double radius = 14 + 1.5 * Math.sin(time * 5);
+            g.setStroke(INK);
+            g.setLineWidth(3.2);
+            g.strokeOval(point.getX() - radius, point.getY() - radius, radius * 2, radius * 2);
+            g.setStroke(GOLD);
+            g.setLineWidth(1.8);
+            g.strokeOval(point.getX() - radius, point.getY() - radius, radius * 2, radius * 2);
+        }
         if (clipEntrance && (v.starting || v.lastBlock && v.destination != null))
         {
             // Limita il disegno al lato stradale dell'ingresso, compresi fari e riflessi.
@@ -101,7 +112,7 @@ final class StreetSprites
             g.rotate(v.steering * 4 * shift * (1 - shift));
         }
         // Il disegno resta più stretto della corsia, inclusi fari e luci di arresto.
-        double scale = v.bike ? 0.85 : 0.70;
+        double scale = v.lane.compact ? 0.46 : v.kind == StreetTraffic.Kind.FREIGHT ? 0.86 : v.bike ? 0.85 : 0.70;
         g.scale(scale, scale);
         g.setGlobalAlpha(v.opacity);
         if (!v.bike)
@@ -138,7 +149,7 @@ final class StreetSprites
         {
             case BIKE -> bicycle(g, time, stopped);
             case BUS -> bus(g);
-            case FREIGHT -> freight(g, cargo);
+            case FREIGHT -> freight(g, cargo, time);
             case SPORT -> sport(g, SPORT[id % SPORT.length]);
             case POLICE -> patrol(g, time, pursuing);
             default -> car(g, PAINT[id % PAINT.length]);
@@ -228,7 +239,7 @@ final class StreetSprites
 
     // Autobus urbano con fiancate vetrate, porte doppie e climatizzatore sul tetto.
     // Cabina blu e cassone con il simbolo del negozio di origine.
-    private static void freight(GraphicsContext g, Product cargo)
+    private static void freight(GraphicsContext g, Product cargo, double time)
     {
         g.setFill(INK);
         g.fillRoundRect(-12, -5.5, 16, 11, 2, 2);
@@ -241,6 +252,10 @@ final class StreetSprites
         g.fillRect(8.5, -3, 1, 4.5);
         g.setFill(IVORY);
         g.fillRect(-11, -4.6, 14, 9.2);
+        g.setFill(INK);
+        g.fillRoundRect(4.5, -3.2, 2.8, 6.4, 1.2, 1.2);
+        g.setFill(Math.sin(time * 6) > 0.3 ? LAMP : GOLD);
+        g.fillRoundRect(5, -2.7, 1.8, 5.4, 1, 1);
         g.setFill(switch (cargo)
         {
             case CLOTHING -> TAIL;

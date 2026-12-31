@@ -38,8 +38,23 @@ public final class Controller
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                             boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
                             Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks,
-                            int workers, int jobs)
+                            int workers, int jobs, int residents)
     {
+        public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
+                         boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
+                         Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks, int workers, int jobs)
+        {
+            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic,
+                    roadSection, strikeTicks, workers, jobs, type == ConstructionType.RESIDENTIAL ? model.Residential.MAX_POPULATION : 0);
+        }
+
+        public double activity()
+        {
+            if (!powered || onFire || strikeTicks != 0) return 0;
+            if (type == ConstructionType.RESIDENTIAL) return (double) residents / model.Residential.MAX_POPULATION;
+            return jobs == 0 ? 1 : (double) workers / jobs;
+        }
+
         public boolean unstaffed() { return jobs > 0 && workers == 0; }
 
         public int staffingPercent()
@@ -470,7 +485,7 @@ public final class Controller
                 roadKind, traffic, construction instanceof Road road ? road.section(row, column) : null,
                 construction instanceof Commercial shop && shop.isOnStrike() ? simulation.strikeTicksRemaining() : 0,
                 construction instanceof EconomicBuilding business ? business.getWorkers() : 0,
-                construction.getNumberOfEmployee());
+                construction.getNumberOfEmployee(), construction.getPopulation());
     }
 
     public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }
@@ -871,6 +886,11 @@ public final class Controller
     public java.util.Set<Product> freightProducts(int row, int column)
     {
         return simulation.freightProducts(row, column);
+    }
+
+    public void startCargoTrip(int row, int column, PortTrade.Order order)
+    {
+        simulation.startCargoTrip(row, column, order);
     }
 
     public boolean deliverCargo(int row, int column, PortTrade.Order order)

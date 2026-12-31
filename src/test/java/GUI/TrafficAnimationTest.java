@@ -426,6 +426,115 @@ class TrafficAnimationTest
         }
     }
 
+    @Test
+    void fourLaneRoadUsesTwoSeparateLanesInEachDirection()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        avenue(traffic, 5, 500, Road.Kind.FOUR_LANES);
+        var cars = traffic.advance(0.05, 45, 1600, 1, 0);
+        for (Direction side : new Direction[]{Direction.EAST, Direction.WEST})
+        {
+            assertEquals(2, cars.stream().filter(v -> v.lane.out == side).map(v -> v.lane.track).distinct().count());
+            for (Vehicle car : cars)
+            {
+                assertTrue(car.lane.compact);
+                for (Vehicle other : cars)
+                    if (other != car) assertTrue(other.position.distance(car.position) >= 5.4);
+            }
+        }
+    }
+
+    @Test
+    void fullQueueFollowsConsecutiveBendsAndLetsFreightReachTheDock()
+    {
+        var traffic = new StreetTraffic(new Random(1));
+        traffic.reset(31, 20, 20);
+        var port = new Cell(0, 5);
+        var shop = new Cell(5, 7);
+        traffic.updateBuilding(port, ConstructionType.PORT);
+        traffic.updateBuilding(shop, ConstructionType.COMMERCIAL, Product.CLOTHING);
+        var route = java.util.List.of(new Cell(1, 5), new Cell(2, 5), new Cell(2, 6),
+                new Cell(3, 6), new Cell(3, 7), new Cell(4, 7));
+        for (Cell road : route)
+            traffic.updateRoad(road, true, new Controller.CellState(false, ConstructionType.ROAD, false, true,
+                    false, ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, 170));
+        var cars = traffic.advance(0.05, 45, 50, 1, 0);
+        assertTrue(cars.size() >= 4);
+        assertTrue(cars.stream().anyMatch(v -> v.lane.out == Direction.WEST));
+        assertTrue(cars.stream().anyMatch(v -> v.lane.out == Direction.EAST));
+        var truck = traffic.dispatchFreight(port, Set.of(Product.CLOTHING));
+        assertNotNull(truck);
+        var visited = new java.util.HashSet<Cell>();
+        for (int i = 0; i < 4000 && !truck.arrived; i++)
+        {
+            visited.add(truck.lane.cell);
+            traffic.advance(0.05, 45 + i * 0.05, 50, 1, 0);
+            for (Vehicle car : cars)
+                if (car != truck && car.beyond == 0 && truck.beyond == 0)
+                    assertTrue(truck.position.distance(car.position) >= 9);
+        }
+        assertTrue(truck.arrived);
+        assertTrue(visited.containsAll(route));
+        assertEquals(port, truck.destination.building());
+    }
+
+    @Test
+    void localCommutesFollowOccupancyAtBothEndsOfTheTrip()
+    {
+        var trips = new StreetTrips(Set.of());
+        var home = new StreetTrips.Entrance(new Cell(5, 1), Direction.NORTH);
+        var empty = new StreetTrips.Entrance(new Cell(5, 2), Direction.NORTH);
+        var factory = new StreetTrips.Entrance(new Cell(5, 6), Direction.SOUTH);
+        var small = new StreetTrips.Entrance(new Cell(5, 7), Direction.SOUTH);
+        trips.setPeople(home.building(), 50);
+        trips.setPeople(empty.building(), 5);
+        trips.setPeople(factory.building(), 100);
+        trips.setPeople(small.building(), 10);
+        var paths = new java.util.ArrayList<StreetTrips.Trip>();
+        for (var start : java.util.List.of(home, empty))
+            for (var end : java.util.List.of(factory, small))
+                paths.add(new StreetTrips.Trip(start, end, java.util.List.of(Direction.EAST)));
+        var random = new Random(11);
+        int busy = 0;
+        for (int i = 0; i < 1000; i++)
+            if (trips.commute(paths, random) == paths.get(0)) busy++;
+        assertTrue(busy > 750 && busy < 900);
+    }
+
+    @Test
+    void blackoutRemovesDestinationsAndLowOccupancyDimsTheWindows()
+    {
+        var life = new CityLife();
+        life.reset(619, 619, 31);
+        for (int i = 1; i <= 6; i++) life.traffic.updateRoad(new Cell(3, i), true);
+        life.traffic.updateBuilding(new Cell(2, 6), ConstructionType.INDUSTRIAL);
+        for (boolean powered : new boolean[]{false, true})
+        {
+            var state = new Controller.CellState(false, ConstructionType.RESIDENTIAL, false, powered, false,
+                    ConstructionType.RESIDENTIAL, null, null, null, 0, null, 0, 0, 0, 5);
+            life.updateCell(31, 62, 2, 1, state);
+            var cars = life.traffic.advance(0.05, 45, 50, 1, 0);
+            assertEquals(powered, !cars.isEmpty());
+            assertEquals(powered ? 0.1 : 0, state.activity());
+        }
+        assertEquals(0, CityLife.windowLight(2, 1, 10, 0.1));
+        assertTrue(CityLife.windowLight(0, 0, 5, 1) > CityLife.windowLight(0, 0, 5, 0.1));
+    }
+
+    @Test
+    void firefightersCannotCrossTheMedianToReachAnOppositeBuilding()
+    {
+        var grid = new Grid();
+        for (int col = 1; col < 15; col++)
+            grid.restoreConstruction(new Road(Road.Kind.MOTORWAY, Road.Axis.HORIZONTAL), 6, col);
+        grid.restoreConstruction(new FireStation(), 5, 4);
+        grid.restoreConstruction(new Residential(), 9, 10);
+        grid.restoreConstruction(new Residential(), 5, 10);
+        assertTrue(FireStation.route(grid, grid.getCell(9, 10), Set.of()).isEmpty());
+        assertFalse(FireStation.route(grid, grid.getCell(5, 10), Set.of()).isEmpty());
+    }
+
     private Controller response()
     {
         Grid grid = new Grid();

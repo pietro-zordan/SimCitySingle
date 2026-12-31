@@ -86,7 +86,7 @@ public final class GameStatusView
                 + "\nSaldo  " + balance + " €");
 
         budgetLabel.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("crisis"),
-                balance < 0 || controller.getActiveEventType() == EventType.ENERGY_CRISIS);
+                controller.getBudget() < 0 || balance < 0 || controller.getActiveEventType() == EventType.ENERGY_CRISIS);
     }
 
     // Aggiorna le statistiche della città (popolazione, inquinamento, economia, felicita, occupazione e politica attiva).

@@ -812,7 +812,7 @@ public final class GameView implements GameObserver
         Scene gameScene = new Scene(new StackPane(rootWithToast, sea), 1400, 900);
         dayNight.cruise().setOnDock(soundManager::playCruiseHorn);
         dayNight.cruise().setOnPlunge(() -> soundManager.playSeaPlunge(true));
-        dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract, soundManager::playCargoPaid));
+        dayNight.harbor().connect(new CargoView(gameScene, controller, this::canInteract, soundManager::playCargoPaid, dayNight.getCityLife().traffic));
         gameScene.addEventFilter(KeyEvent.ANY, event ->
         {
             // Una pressione prolungata deve cambiare lo stato una volta sola.

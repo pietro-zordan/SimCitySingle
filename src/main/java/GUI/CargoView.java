@@ -22,6 +22,7 @@ import java.util.function.BooleanSupplier;
 final class CargoView
 {
     private final Controller controller;
+    private final StreetTraffic traffic;
     private final BooleanSupplier canTrade;
     private final Runnable onDelivery;
     private final StackPane root;
@@ -32,11 +33,13 @@ final class CargoView
     private final EnumMap<Product, Label> lines = new EnumMap<>(Product.class);
     private Point2D cursor;
     private HarborView.Ship selected;
+    private StreetTraffic.Vehicle highlighted;
     private int shownTick = -1;
     private String phase;
 
-    CargoView(Scene scene, Controller controller, BooleanSupplier canTrade, Runnable onDelivery)
+    CargoView(Scene scene, Controller controller, BooleanSupplier canTrade, Runnable onDelivery, StreetTraffic traffic)
     {
+        this.traffic = traffic;
         this.controller = controller;
         this.canTrade = canTrade;
         this.onDelivery = onDelivery;
@@ -86,6 +89,19 @@ final class CargoView
     Port.Cargo cargoAt(int row, int column) { return controller.cargoAt(row, column); }
     PortTrade.Order approach(int row, int column) { return controller.approachPort(row, column); }
 
+    // Gli ordini in viaggio impegnano le scorte senza prelevarle fino allo scarico.
+    StreetTraffic.Vehicle dispatch(int row, int column, PortTrade.Order order, java.util.Map<Product, Integer> reserved)
+    {
+        for (var item : order.items().entrySet())
+            if (controller.stockOf(item.getKey()) < item.getValue() + reserved.getOrDefault(item.getKey(), 0)) return null;
+        var truck = traffic.dispatchFreight(new StreetTraffic.Cell(row, column), order.items().keySet());
+        if (truck != null) controller.startCargoTrip(row, column, order);
+        return truck;
+    }
+
+    boolean driving(StreetTraffic.Vehicle truck) { return traffic.driving(truck); }
+    void cancelFreight(StreetTraffic.Vehicle truck) { traffic.cancelFreight(truck); }
+
     boolean deliver(int row, int column, PortTrade.Order order)
     {
         if (!controller.deliverCargo(row, column, order)) return false;
@@ -111,8 +127,17 @@ final class CargoView
         controller.leavePort(row, column, order);
     }
 
+    private void highlight(StreetTraffic.Vehicle truck)
+    {
+        if (truck == highlighted) return;
+        if (highlighted != null) highlighted.highlighted = false;
+        highlighted = truck;
+        if (truck != null) truck.highlighted = true;
+    }
+
     void hide()
     {
+        highlight(null);
         selected = null;
         card.setVisible(false);
         reward.setVisible(false);
@@ -154,6 +179,7 @@ final class CargoView
 
     private void showOrder(HarborView.Ship ship)
     {
+        highlight(ship.inTransit() ? ship.truck : null);
         String status = ship.status();
         if (selected != ship || shownTick != controller.getCurrentTick() || !status.equals(phase))
         {
@@ -182,6 +208,7 @@ final class CargoView
             if (ship.paid) result.setText("Consegnato   +" + price);
             else if (ship.departed) result.setText("Ordine non completato");
             else if (!connected) result.setText("Consegna bloccata   ·   " + price);
+            else if (ship.inTransit()) result.setText("Camion evidenziato sulla mappa");
             else if (ship.delay(this) > 0) result.setText("Traffico · attesa " + ship.delay(this) + " tick");
             else result.setText((complete ? "Carico disponibile" : "Scorte insufficienti") + "   ·   " + price);
             result.setText(ship.order.total() + " pezzi   ·   " + result.getText());

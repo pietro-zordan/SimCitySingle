@@ -32,7 +32,10 @@ final class StreetFlow
         {
             this.direction = direction;
             this.path = path;
-            this.trip = new Trip(from, to, Collections.nCopies(path.size() - 1, direction));
+            var steps = new ArrayList<Direction>();
+            for (int i = 1; i < path.size(); i++)
+                steps.add(StreetTrips.direction(path.get(i - 1), path.get(i)));
+            this.trip = new Trip(from, to, List.copyOf(steps));
         }
     }
 
@@ -91,6 +94,7 @@ final class StreetFlow
     void rebuild(StreetTraffic network, StreetTrips trips, Set<Cell> roads)
     {
         clear();
+        curvedQueues(network, trips, roads);
         for (Cell first : roads)
         {
             for (Direction axis : List.of(Direction.EAST, Direction.SOUTH))
@@ -115,6 +119,51 @@ final class StreetFlow
                 register(network, trips, line.subList(start, line.size()), axis, false);
                 if (start > 0) register(network, trips, line, axis, true);
             }
+        }
+    }
+
+    // Segue le due uscite di un tornante fino al primo incrocio o al capolinea.
+    // Una strada a zig-zag rimane un solo viaggio, anche con rettilinei di due celle.
+    private void curvedQueues(StreetTraffic network, StreetTrips trips, Set<Cell> roads)
+    {
+        var visited = new java.util.HashSet<Cell>();
+        for (Cell origin : roads)
+        {
+            if (visited.contains(origin) || network.junction(origin)) continue;
+            var sides = network.exits(origin);
+            if (sides.size() != 2 || sides.get(0) == sides.get(1).opposite()) continue;
+            var path = new ArrayList<Cell>();
+            path.add(origin);
+            visited.add(origin);
+            for (Direction side : sides)
+            {
+                Collections.reverse(path);
+                Cell current = origin;
+                Direction heading = side;
+                while (true)
+                {
+                    current = current.next(heading);
+                    if (network.junction(current)) break;
+                    if (!visited.add(current)) break;
+                    path.add(current);
+                    var exits = network.exits(current);
+                    if (exits.size() != 2) break;
+                    heading = exits.get(0) == heading.opposite() ? exits.get(1) : exits.get(0);
+                }
+            }
+            if (path.size() < 3 || path.stream().noneMatch(network::closed)) continue;
+            Direction first = StreetTrips.direction(path.get(0), path.get(1));
+            Direction last = StreetTrips.direction(path.get(path.size() - 1), path.get(path.size() - 2));
+            Entrance from = access(network, trips, path, first.opposite());
+            Collections.reverse(path);
+            Entrance to = access(network, trips, path, last.opposite());
+            if (from == null || to == null) continue;
+            int lo = path.indexOf(to.street()), hi = path.indexOf(from.street());
+            if (hi - lo < 2) continue;
+            path = new ArrayList<>(path.subList(lo, hi + 1));
+            collect(network, new Stream(last, List.copyOf(path), to, from), true);
+            Collections.reverse(path);
+            collect(network, new Stream(first, List.copyOf(path), from, to), true);
         }
     }
 

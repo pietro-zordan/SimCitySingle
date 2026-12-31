@@ -134,6 +134,13 @@ public class Simulation{
         return grid.freightProducts(row, column, cell -> isCellOnFire(cell.getRow(), cell.getColumn()));
     }
 
+    // La penalità in tick decorre dalla partenza. Lo scarico può avvenire solo dopo l'arrivo.
+    public void startCargoTrip(int row, int column, PortTrade.Order order)
+    {
+        Port port = availablePort(row, column);
+        if (port != null) port.readyForDelivery(order, currentTick, grid.trafficImpact(port).delay());
+    }
+
     public boolean deliverCargo(int row, int column, PortTrade.Order order)
     {
         Port port = availablePort(row, column);

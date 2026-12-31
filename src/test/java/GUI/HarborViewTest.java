@@ -16,6 +16,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HarborViewTest
 {
+    // I test di navigazione simulano una consegna con il camion già al molo.
+    private StreetTraffic.Vehicle arrivedTruck()
+    {
+        var east = StreetTraffic.Direction.EAST;
+        var lane = new StreetTraffic.Lane(new StreetTraffic.Cell(1, 7), east, east, 31, false);
+        var truck = new StreetTraffic.Vehicle(10, lane, StreetTraffic.Kind.FREIGHT);
+        truck.arrived = true;
+        return truck;
+    }
+
+    private CargoView marketWithTruck()
+    {
+        var market = mock(CargoView.class);
+        when(market.dispatch(anyInt(), anyInt(), any(), anyMap())).thenReturn(arrivedTruck());
+        return market;
+    }
+
     private final BoundingBox grid = new BoundingBox(430, 60, 619, 619);
 
     @Test
@@ -48,7 +65,7 @@ class HarborViewTest
     void tsunamiShortcutPrefersThePierWithTwoStationaryShips()
     {
         var harbor = new HarborView();
-        var market = mock(CargoView.class);
+        var market = marketWithTruck();
         when(market.ready()).thenReturn(true);
         var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
         var second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
@@ -69,7 +86,7 @@ class HarborViewTest
     void tsunamiHitsBothStationaryShipsOnlyOnceOnTheAffectedLine()
     {
         var harbor = new HarborView();
-        var market = mock(CargoView.class);
+        var market = marketWithTruck();
         var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
         var second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
         when(market.ready()).thenReturn(true);
@@ -137,7 +154,7 @@ class HarborViewTest
     void exhaustedQuotaDoesNotSpawnExtraLeisureBoatsAtThePier()
     {
         var harbor = new HarborView();
-        var market = mock(CargoView.class);
+        var market = marketWithTruck();
         when(market.ready()).thenReturn(true);
         when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));
         harbor.connect(market);
@@ -152,7 +169,7 @@ class HarborViewTest
     void onlyTheDockedShipCanSellAndItRetriesOncePerTick()
     {
         var harbor = new HarborView();
-        var market = mock(CargoView.class);
+        var market = marketWithTruck();
         var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
         var waiting = new PortTrade.Order(Map.of(Product.FURNITURE, 30));
         when(market.ready()).thenReturn(true);
@@ -185,34 +202,66 @@ class HarborViewTest
     }
 
     @Test
-    void streetRepairAllowsOneMoreDeliveryAttemptDuringTheSameStop()
+    void orderWaitsForItsOwnTruckAndPaysOnceEvenWithoutAnotherTick()
     {
         var harbor = new HarborView();
         var market = mock(CargoView.class);
         var order = new PortTrade.Order(Map.of(Product.CLOTHING, 30));
+        var truck = arrivedTruck();
+        truck.arrived = false;
+        when(market.ready()).thenReturn(true);
+        when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));
+        when(market.approach(0, 7)).thenReturn(order).thenReturn(null);
+        when(market.dispatch(eq(0), eq(7), same(order), anyMap())).thenReturn(truck);
+        when(market.driving(truck)).thenReturn(true);
+        when(market.deliver(0, 7, order)).thenReturn(true);
+        harbor.connect(market);
+        harbor.reset(619, 619, 31);
+        harbor.updateCell(0, 7, true);
+        harbor.advanceTrade(0);
+        harbor.advanceTrade(9);
+        verify(market, never()).dispatch(anyInt(), anyInt(), any(), anyMap());
+        harbor.advanceTrade(10);
+        harbor.advanceTrade(80);
+        verify(market).dispatch(eq(0), eq(7), same(order), anyMap());
+        verify(market, never()).deliver(anyInt(), anyInt(), any());
+        verify(market, never()).depart(anyInt(), anyInt(), any());
+        truck.arrived = true;
+        harbor.advanceTrade(81);
+        harbor.advanceTrade(82);
+        verify(market).deliver(0, 7, order);
+        harbor.advanceTrade(90);
+        verify(market).depart(0, 7, order);
+    }
+
+    @Test
+    void streetRepairAllowsOneMoreDeliveryAttemptDuringTheSameStop()
+    {
+        var harbor = new HarborView();
+        var market = marketWithTruck();
+        var order = new PortTrade.Order(Map.of(Product.CLOTHING, 30));
         when(market.ready()).thenReturn(true);
         when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(order, null, false));
-        when(market.deliver(0, 7, order)).thenReturn(false, true);
-        var attempts = new java.util.concurrent.atomic.AtomicInteger();
-        harbor.setOnShipment((port, products) -> attempts.incrementAndGet() == 2);
+        when(market.deliver(0, 7, order)).thenReturn(true);
+        when(market.dispatch(eq(0), eq(7), same(order), anyMap())).thenReturn(null, arrivedTruck());
         harbor.connect(market);
         harbor.reset(619, 619, 31);
         harbor.updateCell(0, 7, true);
         harbor.advanceTrade(0);
         harbor.advanceTrade(1);
-        verify(market).deliver(0, 7, order);
+        verify(market, never()).deliver(0, 7, order);
         harbor.updateCell(1, 7, false);
         harbor.advanceTrade(2);
         harbor.advanceTrade(3);
-        verify(market, times(2)).deliver(0, 7, order);
-        assertEquals(2, attempts.get());
+        verify(market).deliver(0, 7, order);
+        verify(market, times(2)).dispatch(eq(0), eq(7), same(order), anyMap());
     }
 
     @Test
     void monsterRemovesOnlyThePassingShipAndPromotesItsSuccessor()
     {
         var harbor = new HarborView();
-        var market = mock(CargoView.class);
+        var market = marketWithTruck();
         var first = new PortTrade.Order(Map.of(Product.CLOTHING, 50));
         var second = new PortTrade.Order(Map.of(Product.GROCERIES, 30));
         when(market.ready()).thenReturn(true);
@@ -242,7 +291,7 @@ class HarborViewTest
     void blockedTradesDoNotStopApproachingOrDepartingShips()
     {
         var harbor = new HarborView();
-        var market = mock(CargoView.class);
+        var market = marketWithTruck();
         var order = new PortTrade.Order(Map.of(Product.CLOTHING, 30));
         when(market.ready()).thenReturn(true);
         when(market.cargoAt(0, 7)).thenReturn(new Port.Cargo(null, null, false));
@@ -304,7 +353,7 @@ class HarborViewTest
     void trafficWaitUsesTicksEvenIfRealTimePassesOrAnEventBlocksTrade()
     {
         var harbor = new HarborView();
-        var market = mock(CargoView.class);
+        var market = marketWithTruck();
         var order = new PortTrade.Order(Map.of(Product.CLOTHING, 30));
         var waiting = new PortTrade.Order(Map.of(Product.FURNITURE, 50));
         when(market.ready()).thenReturn(true);

@@ -21,6 +21,7 @@ import java.util.function.BiPredicate;
 final class StreetTrips
 {
     private final Map<Cell, ConstructionType> buildings = new HashMap<>();
+    private final Map<Cell, Integer> people = new HashMap<>();
     private final Map<Cell, Product> shops = new HashMap<>();
     private final Set<Cell> roads;
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -48,7 +49,33 @@ final class StreetTrips
     void reset()
     {
         buildings.clear();
+        people.clear();
         shops.clear();
+    }
+
+    void setPeople(Cell cell, int count)
+    {
+        if (count <= 0) people.remove(cell);
+        else people.put(cell, count);
+    }
+
+    // Le frequenze cambiano con gli abitanti e gli addetti, anche a parità di rete.
+    Trip commute(List<Trip> routes, Random random)
+    {
+        int total = 0;
+        for (Trip trip : routes) total += weight(trip);
+        int draw = random.nextInt(total);
+        for (Trip trip : routes)
+        {
+            draw -= weight(trip);
+            if (draw < 0) return trip;
+        }
+        throw new IllegalStateException("Percorso assente");
+    }
+
+    private int weight(Trip trip)
+    {
+        return people.getOrDefault(trip.from.building(), 1) * people.getOrDefault(trip.to.building(), 1);
     }
 
     void updateShop(Cell cell, Product product)
@@ -153,7 +180,7 @@ final class StreetTrips
         return neighbors;
     }
 
-    private static Direction direction(Cell from, Cell to)
+    static Direction direction(Cell from, Cell to)
     {
         for (Direction side : DIRECTIONS)
             if (from.next(side).equals(to)) return side;
@@ -231,7 +258,18 @@ final class StreetTrips
         Cell destination = farthest;
         boolean leaving = !exits.isEmpty() && (addresses.isEmpty() || random.nextInt(3) == 0);
         if (leaving) destination = choose(exits, random);
-        else if (!addresses.isEmpty()) destination = choose(addresses, random);
+        else if (!addresses.isEmpty())
+        {
+            int total = 0;
+            for (Cell street : addresses)
+            {
+                int weight = 0;
+                for (Direction side : DIRECTIONS) weight += people.getOrDefault(street.next(side), 0);
+                weight = Math.max(1, weight);
+                total += weight;
+                if (random.nextInt(total) < weight) destination = street;
+            }
+        }
         else if (!ends.isEmpty()) destination = choose(ends, random);
 
         var path = path(start, destination, incoming);

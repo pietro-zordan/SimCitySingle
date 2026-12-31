@@ -7,7 +7,7 @@ public class Residential extends Construction
 
     private static final int MAX_POPULATION_GROWTH_RATE = 5;
     private static final int MAX_POPULATION_DECREASE_RATE = 5;
-    static final int MAX_POPULATION = 50;
+    public static final int MAX_POPULATION = 50;
     private static final int MAINTENANCE_COST = 5;
 
     private int population = 10;

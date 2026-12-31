@@ -30,7 +30,7 @@ final class CityLife extends Canvas
     final VipNight vip = new VipNight(traffic);
     final CruiseShuttle shuttle = new CruiseShuttle(traffic, vip::hosts);
     final RebuildSite site = new RebuildSite(traffic);
-    private record Building(double x, double y, ConstructionType type, int seed) { }
+    private record Building(double x, double y, ConstructionType type, int seed, double activity) { }
     private final Map<StreetTraffic.Cell, Building> buildings = new HashMap<>();
     private record Works(double x, double y, int stage) { }
     private final Map<StreetTraffic.Cell, Works> stadiums = new HashMap<>();
@@ -80,8 +80,9 @@ final class CityLife extends Canvas
         boolean road = usable && state.displayType() == ConstructionType.ROAD;
         if (!road) tracks.erase(cell);
         traffic.updateRoad(cell, road, road ? state : null);
-        traffic.updateBuilding(cell, usable && !road ? state.displayType() : null,
-                usable && state.powered() ? state.product() : null);
+        boolean active = usable && !road && state.activity() > 0;
+        traffic.updateBuilding(cell, active ? state.displayType() : null, active ? state.product() : null,
+                active ? Math.max(1, Math.max(state.residents(), state.workers())) : 0);
         buildings.remove(cell);
         vip.update(cell, usable && state.displayType() == ConstructionType.CASINO && state.powered());
         match.updateCell(cell, x, y, usable ? state.stadium() : null);
@@ -89,12 +90,12 @@ final class CityLife extends Canvas
         if (usable && state.stadium() != null && state.stadium().row() == 1 && state.stadium().column() == 1
                 && state.stadium().work() < model.Stadium.BUILD_TICKS)
             stadiums.put(cell, new Works(x - 31, y - 31, state.stadium().work()));
-        if (usable && state.powered())
+        if (active)
         {
             switch (state.displayType())
             {
                 case RESIDENTIAL, COMMERCIAL, INDUSTRIAL, NUCLEAR_PLANT, CASINO ->
-                        buildings.put(cell, new Building(x, y, state.displayType(), row * 127 + column * 53));
+                        buildings.put(cell, new Building(x, y, state.displayType(), row * 127 + column * 53, state.activity()));
                 default -> { }
             }
         }
@@ -235,13 +236,21 @@ final class CityLife extends Canvas
         return Math.max(0, Math.min(1, Math.min(phase, on - phase) * 1.7));
     }
 
+    // A occupazione ridotta si accendono meno finestre con intensità inferiore.
+    static double windowLight(int seed, int pane, double time, double activity)
+    {
+        double occupancy = Math.min(1, Math.max(0, 2 * activity - ((pane + seed) % 2)));
+        if (occupancy == 0) return 0;
+        return windowLight(seed, pane, time) * Math.sqrt(occupancy);
+    }
+
     private void windows(GraphicsContext g, Building b, double time, double lights)
     {
         if (lights <= 0) return;
         boolean shop = b.type == ConstructionType.COMMERCIAL;
         for (int i = 0; i < 2; i++)
         {
-            double glow = lights * windowLight(b.seed, i, time);
+            double glow = lights * windowLight(b.seed, i, time, b.activity);
             if (glow == 0) continue;
             g.setGlobalAlpha(glow);
             if (shop)
@@ -263,7 +272,7 @@ final class CityLife extends Canvas
     private void plume(GraphicsContext g, Building b, double time, double rain)
     {
         boolean steam = b.type == ConstructionType.NUCLEAR_PLANT;
-        int puffs = steam ? 5 : 4;
+        int puffs = steam ? 5 : (int) Math.ceil(4 * b.activity);
         double wind = 6 + rain * 6 + Math.sin(time * 0.65) * 2;
         for (int i = 0; i < puffs; i++)
         {
@@ -274,7 +283,7 @@ final class CityLife extends Canvas
             if (steam) x = Math.min(x, b.x + 16 - radius);
             double y = b.y + 5 - t * (steam ? 15 : 12);
             g.setFill(steam ? STEAM : SMOKE);
-            g.setGlobalAlpha((1 - t) * (steam ? 0.86 : 0.65));
+            g.setGlobalAlpha((1 - t) * (steam ? 0.86 : 0.65 * Math.sqrt(b.activity)));
             g.fillOval(x - radius, y - radius, 2 * radius, 1.6 * radius);
         }
     }

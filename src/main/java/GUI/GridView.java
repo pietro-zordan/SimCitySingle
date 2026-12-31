@@ -572,7 +572,8 @@ public final class GridView
             else if (state.type() == ConstructionType.RESIDENTIAL)
             {
                 int penalty = controller.trafficImpact(row, column).unhappiness();
-                if (penalty > 0) message = "Traffico · felicità −" + penalty;
+                message = "Abitanti " + state.residents() + "/" + model.Residential.MAX_POPULATION;
+                if (penalty > 0) message += "\nTraffico · felicità −" + penalty;
             }
             else if (state.type() == ConstructionType.GRASS)
             {
@@ -597,9 +598,11 @@ public final class GridView
             }
             if (state.jobs() > 0)
             {
-                int productivity = state.powered() && state.strikeTicks() == 0 ? state.staffingPercent() : 0;
+                boolean full = state.product() != null && controller.stockOf(state.product()) >= PortTrade.CAPACITY_PER_PRODUCT;
+                int productivity = !full && state.powered() && state.strikeTicks() == 0 ? state.staffingPercent() : 0;
+                String label = state.product() == null ? "Produttività " : "Produzione merci ";
                 message += "\nLavoratori " + state.workers() + "/" + state.jobs()
-                        + "  ·  Produttività " + productivity + "%";
+                        + "  ·  " + label + productivity + "%";
             }
             if (state.workers() > 0 && state.powered() && state.strikeTicks() == 0)
             {

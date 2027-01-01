@@ -918,8 +918,56 @@ final class StreetTraffic
             }
         }
         return roads.contains(lane.cell)
-                && (vehicle.starting || connectedTo(lane.cell, lane.cell.next(from)) || gateway(lane.cell, from))
+                && (vehicle.beyond >= 0 || vehicle.starting || connectedTo(lane.cell, lane.cell.next(from)) || gateway(lane.cell, from))
                 && (vehicle.lastBlock || connectedTo(lane.cell, lane.target) || gateway(lane.cell, lane.out));
+    }
+
+    // Conserva l'auto e la manovra già iniziata. Cambia solo i passi dopo
+    // la casella corrente, senza inversioni in corsia o salti di posizione.
+    private boolean keepTrip(Vehicle v)
+    {
+        if (valid(v)) return true;
+        if (blastCenter != null) return distanceFromBlast(v) <= blastRadius;
+        Lane lane = v.lane;
+        if (!roads.contains(lane.cell) || v.beyond <= -v.kind.halfLength || v == shuttle) return false;
+        boolean freight = v.kind == Kind.FREIGHT;
+        if (freight && !trips.isPort(v.destination)) return false;
+        if (!v.lastBlock && connectedTo(lane.cell, lane.target))
+        {
+            var original = new HashSet<Cell>();
+            Cell next = lane.target;
+            for (Direction side : v.remaining)
+            {
+                next = next.next(side);
+                original.add(next);
+            }
+            var route = trips.route(this, lane.target, lane.out, Set.of(lane.cell), v.destination, original);
+            if (route != null && (!freight || route.exit().equals(v.destination)))
+            {
+                v.remaining.clear();
+                var streets = route.streets();
+                for (int i = 1; i < streets.size(); i++)
+                    v.remaining.add(StreetTrips.direction(streets.get(i - 1), streets.get(i)));
+                v.destination = route.exit();
+                if (outside(v.destination.building()))
+                {
+                    v.remaining.add(v.destination.side());
+                    v.destination = null;
+                }
+                return true;
+            }
+        }
+        // Il porto riproverà la spedizione. Le auto senza alternative
+        // percorrono ancora la parte rimasta integra del vecchio tragitto.
+        if (freight) return false;
+        v.destination = null;
+        if (v.lastBlock || !connectedTo(lane.cell, lane.target))
+        {
+            v.lastBlock = true;
+            v.remaining.clear();
+            if (v.progress >= 0.5) v.arrived = true;
+        }
+        return true;
     }
 
     // Se una strada è stata demolita, il viaggio finisce nell'ultima casella ancora percorribile.
@@ -1185,11 +1233,28 @@ final class StreetTraffic
         return false;
     }
 
+    // Per svoltare a sinistra dal negozio serve spazio per completare la manovra.
+    // Finché manca, la fila opposta può continuare a scorrere davanti al camion.
+    private boolean waitingToCross(Vehicle truck)
+    {
+        Lane lane = truck.lane;
+        if (truck.kind != Kind.FREIGHT || !truck.starting || truck.beyond > -truck.kind.halfLength
+                || lane.out != DIRECTIONS[(lane.in.ordinal() + 3) % 4]) return false;
+        for (Vehicle other : neighbors(lane.cell))
+        {
+            if (other == truck || other.lane.in != lane.out || !other.lane.uses(lane.track)) continue;
+            if (other.lane.cell.equals(lane.cell) || other.lane.cell.equals(lane.target)
+                    && other.position.distance(lane.d) < clearance(truck.kind, other.kind)) return true;
+        }
+        return false;
+    }
+
     // Le corsie opposte possono incrociarsi. In caso di conflitto si aspetta prima di avanzare.
     private boolean blocked(Vehicle vehicle, Point2D next)
     {
         // Chi ha già superato l'uscita deve poter liberare la corsia per chi segue.
         if (vehicle.progress == 1) return false;
+        if (waitingToCross(vehicle)) return true;
         Lane lane = vehicle.lane;
         double remaining = next.distance(lane.d);
         Cell target = lane.target;
@@ -1225,6 +1290,7 @@ final class StreetTraffic
             }
             if (other.starting)
             {
+                if (lane.out == peer.out.opposite() && waitingToCross(other)) continue;
                 if (vehicle.starting && other.beyond < 0 && vehicle.id < other.id) continue;
                 if (!vehicle.lastBlock && target.equals(peer.cell) && remaining < 15
                         && (other.beyond >= 0 || !pastStopLine(vehicle))) return true;
@@ -1264,6 +1330,11 @@ final class StreetTraffic
                 // che sta già attraversando, nemmeno se è un autobus.
                 if (peer.target.equals(lane.cell) && peer.out.forward.dotProduct(lane.out.forward) == 0
                         && Math.abs(lateral) > 0.7 * other.kind.halfLength + 5) continue;
+                // Anche chi ha già liberato l'incrocio può essere fermo in coda.
+                // Sul fianco conta la larghezza del mezzo che attraversa, non la lunghezza.
+                if (peer.in == peer.out && peer.in.forward.dotProduct(lane.out.forward) == 0
+                        && Math.abs(lateral) >= other.kind.halfLength + 6
+                        && (peer.cell.equals(lane.cell.next(peer.in)) || peer.cell.equals(target.next(peer.in)))) continue;
             }
             // Anche all'ingresso e all'uscita di una curva le due corsie restano distinte.
             boolean opposite = lane.cell.equals(peer.cell)
@@ -1290,6 +1361,10 @@ final class StreetTraffic
 
     private boolean arrivesFirst(Vehicle v, Vehicle other)
     {
+        // Chi svolta a sinistra non può prenotare l'incrocio davanti
+        // a chi procede dritto o gira a destra nel senso opposto.
+        if (v.lane.out == other.lane.out.opposite() && keepsRight(v) != keepsRight(other))
+            return keepsRight(other);
         double remaining = v.position.distance(v.lane.d);
         double theirs = other.position.distance(other.lane.d);
         // Dopo il passaggio della volante, chi è già in attesa riparte prima dei nuovi arrivi.
@@ -1374,6 +1449,11 @@ final class StreetTraffic
                 targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - 22) * 2);
             if (waitAtJunction(v))
                 targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - v.kind.halfLength - 0.5) * 2);
+            // Con il via libera e spazio a valle, la testa della fila deve
+            // riuscire a superare la linea di arresto nella fase verde.
+            else if (!v.lastBlock && traffic == Traffic.Level.BLOCKED && junction(lane.target)
+                    && v.position.distance(lane.d) < 15)
+                targetSpeed = Math.max(targetSpeed, 8);
             else if (!v.lastBlock && closed(lane.target) && !junction(lane.target))
                 targetSpeed = Math.min(targetSpeed, crawl(lane.target) + v.position.distance(lane.d) * 0.75);
         }
@@ -1503,7 +1583,7 @@ final class StreetTraffic
         {
             // Una strada appena distrutta può interrompere la corsia nell'anello successivo.
             // In quel caso il veicolo si ferma fino al passaggio dell'onda.
-            vehicles.removeIf(v -> !valid(v) && (blastCenter == null || distanceFromBlast(v) > blastRadius));
+            vehicles.removeIf(v -> !keepTrip(v));
             rebuild();
             flowChanged = true;
             changed = false;

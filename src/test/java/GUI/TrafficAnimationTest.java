@@ -332,6 +332,111 @@ class TrafficAnimationTest
     }
 
     @Test
+    void freightCanCrossBothQueuesAndThreeBusyJunctionsWithoutGridlock()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        traffic.allowChase(false);
+        avenue(traffic, 18, 200, Road.Kind.CLASSIC);
+        var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, 200);
+        for (int col : new int[]{5, 9, 15})
+            for (int row = 0; row < 20; row++) traffic.updateRoad(new Cell(row, col), true, state);
+        Cell port = new Cell(19, 12);
+        traffic.updateBuilding(port, ConstructionType.PORT);
+        traffic.updateBuilding(new Cell(17, 3), ConstructionType.COMMERCIAL, Product.GROCERIES);
+        var cars = traffic.advance(0.05, 45, 1600, 1, 0);
+        var truck = traffic.dispatchFreight(port, Set.of(Product.GROCERIES));
+        assertNotNull(truck);
+        for (int frame = 1; frame <= 12000 && !truck.arrived; frame++)
+        {
+            traffic.advance(0.05, 45 + frame * 0.05, 1600, 1, 0);
+            assertTrue(cars.contains(truck));
+            if (truck.beyond == 0)
+                for (Vehicle car : cars)
+                    if (car != truck && car.beyond == 0) assertTrue(car.position.distance(truck.position) >= 9);
+        }
+        assertTrue(truck.arrived);
+        assertEquals(port, truck.destination.building());
+    }
+
+    @Test
+    void sideStreetOnABendKeepsBothTrafficDirectionsConnected()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        var busy = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, 210);
+        for (int col = 3; col <= 15; col++) traffic.updateRoad(new Cell(7, col), true, busy);
+        for (int row = 4; row < 7; row++) traffic.updateRoad(new Cell(row, 15), true, busy);
+        traffic.updateRoad(new Cell(8, 15), true);
+        Cell home = new Cell(7, 2);
+        Cell casino = new Cell(3, 15);
+        traffic.updateBuilding(home, ConstructionType.RESIDENTIAL);
+        traffic.updateBuilding(casino, ConstructionType.CASINO);
+        var turns = java.util.EnumSet.noneOf(Direction.class);
+        var seen = new java.util.HashSet<Vehicle>();
+        for (int frame = 0; frame < 2400; frame++)
+        {
+            for (Vehicle v : traffic.advance(0.05, 45 + frame * 0.05, 150, 1, 0))
+            {
+                if (seen.add(v) && frame > 0) assertTrue(v.starting && v.beyond < 0);
+                if (v.lane.cell.equals(new Cell(7, 15))) turns.add(v.lane.out);
+            }
+        }
+        assertEquals(Set.of(Direction.NORTH, Direction.WEST), turns);
+        assertTrue(seen.stream().anyMatch(v -> v.arrived && v.destination.building().equals(home)));
+        assertTrue(seen.stream().anyMatch(v -> v.arrived && v.destination.building().equals(casino)));
+    }
+
+    @Test
+    void closingADestinationOrBreakingARoadPreservesVisibleTripsOnIntactTiles()
+    {
+        for (boolean demolition : new boolean[]{false, true})
+        {
+            var traffic = new StreetTraffic(new Random(25));
+            traffic.reset(31, 20, 20);
+            street(traffic, 3, 180);
+            Cell factory = new Cell(3, 14);
+            Cell gap = new Cell(3, 9);
+            Cell shop = new Cell(4, 13);
+            traffic.updateBuilding(new Cell(3, 0), ConstructionType.RESIDENTIAL);
+            traffic.updateBuilding(factory, ConstructionType.INDUSTRIAL);
+            var cars = traffic.advance(0.05, 45, 350, 1, 0);
+            for (int i = 0; i < 200; i++) traffic.advance(0.05, 45 + i * 0.05, 350, 1, 0);
+            var before = cars.stream().filter(v -> v.beyond == 0 && !v.arrived
+                    && (!demolition || !v.lane.cell.equals(gap))).toList();
+            var approaching = before.stream().filter(v -> v.lane.cell.column() < 6
+                    && v.lane.out == Direction.EAST).toList();
+            assertFalse(approaching.isEmpty());
+            if (demolition)
+            {
+                traffic.updateRoad(gap, false);
+                for (int col = 7; col <= 11; col++) traffic.updateRoad(new Cell(4, col), true);
+            }
+            else
+            {
+                traffic.updateBuilding(factory, null);
+                traffic.updateBuilding(shop, ConstructionType.COMMERCIAL);
+            }
+            var positions = before.stream().map(v -> v.position).toList();
+            traffic.advance(0, 55, 350, 1, 0);
+            assertTrue(cars.containsAll(before));
+            assertEquals(positions, before.stream().map(v -> v.position).toList());
+            for (Vehicle car : approaching)
+                assertEquals(demolition ? factory : shop, car.destination.building());
+            for (int col = 1; col <= 13; col++)
+                if (!demolition || col != gap.column()) traffic.updateRoad(new Cell(3, col), true);
+            for (int i = 0; i < 4000 && before.stream().anyMatch(v -> !v.arrived); i++)
+            {
+                traffic.advance(0.05, 55 + i * 0.05, 350, 1, 0);
+                if (demolition) assertTrue(cars.stream().noneMatch(v -> v.lane.cell.equals(gap)));
+            }
+            assertTrue(before.stream().allMatch(v -> v.arrived));
+        }
+    }
+
+    @Test
     void crowdedCasinoKeepsBothLanesOpenDuringVipNight()
     {
         var traffic = new StreetTraffic(new Random(2));

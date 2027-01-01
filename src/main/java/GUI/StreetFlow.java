@@ -9,6 +9,7 @@ import GUI.StreetTrips.Trip;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -120,6 +121,49 @@ final class StreetFlow
                 if (start > 0) register(network, trips, line, axis, true);
             }
         }
+        connectQueues(network, trips, roads);
+    }
+
+    // Una svolta a un incrocio a T può collegare due tratti senza accessi
+    // intermedi. Cerca una porta reale per lato senza ripassare sulle stesse celle.
+    private void connectQueues(StreetTraffic network, StreetTrips trips, Set<Cell> roads)
+    {
+        var served = new HashSet<Cell>();
+        for (Stream stream : queues) served.addAll(stream.path);
+        for (Cell cell : roads)
+        {
+            if (served.contains(cell) || !network.closed(cell) || network.load(cell) == 0) continue;
+            var sides = network.exits(cell);
+            if (sides.size() < 2) continue;
+            var excluded = new HashSet<Cell>();
+            excluded.add(cell);
+            StreetTrips.Route first = null;
+            for (Direction side : sides)
+            {
+                Cell next = cell.next(side);
+                if (excluded.contains(next)) continue;
+                var route = trips.route(network, next, side, excluded, null, Set.of());
+                if (route == null) continue;
+                if (first == null)
+                {
+                    first = route;
+                    excluded.addAll(first.streets());
+                    continue;
+                }
+                if (route.exit().building().equals(first.exit().building())) continue;
+                var path = new ArrayList<>(first.streets());
+                Collections.reverse(path);
+                path.add(cell);
+                path.addAll(route.streets());
+                served.addAll(path);
+                collect(network, new Stream(StreetTrips.direction(path.get(0), path.get(1)),
+                        List.copyOf(path), first.exit(), route.exit()), true);
+                Collections.reverse(path);
+                collect(network, new Stream(StreetTrips.direction(path.get(0), path.get(1)),
+                        path, route.exit(), first.exit()), true);
+                break;
+            }
+        }
     }
 
     // Segue le due uscite di un tornante fino al primo incrocio o al capolinea.
@@ -223,6 +267,8 @@ final class StreetFlow
                 first = i + 1;
             }
         }
-        if (!stream.segments.isEmpty()) queues.add(stream);
+        // Sui soli incroci si entra dalle estremità, senza creare auto al centro.
+        if (!stream.segments.isEmpty() || stream.path.stream().anyMatch(c -> network.junction(c)
+                && network.closed(c) && network.load(c) > 0)) queues.add(stream);
     }
 }

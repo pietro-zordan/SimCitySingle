@@ -97,6 +97,47 @@ final class StreetTrips
 
     record Trip(Entrance from, Entrance to, List<Direction> steps) { }
 
+    record Route(List<Cell> streets, Entrance exit) { }
+
+    // Cerca un accesso percorribile in avanti, anche oltre curve e incroci.
+    // Se possibile conserva la destinazione del viaggio interrotto.
+    Route route(StreetTraffic network, Cell start, Direction heading, Set<Cell> excluded, Entrance preferred, Set<Cell> original)
+    {
+        boolean keepDestination = preferred != null && exists(preferred);
+        var incoming = search(start, null, excluded, original, (cell, in) -> {
+            if (keepDestination) return preferred.street.equals(cell);
+            return exitAt(network, cell, in == null ? heading : in) != null;
+        });
+        Entrance exit = null;
+        if (keepDestination && incoming.containsKey(preferred.street)) exit = preferred;
+        else
+        {
+            for (var entry : incoming.entrySet())
+            {
+                Direction in = entry.getValue() == null ? heading : entry.getValue();
+                exit = exitAt(network, entry.getKey(), in);
+                if (exit != null) break;
+            }
+        }
+        if (exit == null) return null;
+        var streets = new ArrayList<Cell>();
+        Cell cell = exit.street;
+        while (!cell.equals(start))
+        {
+            streets.add(cell);
+            cell = cell.next(incoming.get(cell).opposite());
+        }
+        streets.add(start);
+        java.util.Collections.reverse(streets);
+        return new Route(streets, exit);
+    }
+
+    private Entrance exitAt(StreetTraffic network, Cell cell, Direction in)
+    {
+        if (network.gateway(cell, in)) return new Entrance(cell, in);
+        return entrance(cell, in);
+    }
+
     // Preferisce gli accessi in asse e le svolte a destra, senza tagliare la corsia opposta.
     Entrance entrance(Cell street, Direction side)
     {
@@ -202,6 +243,12 @@ final class StreetTrips
     // L'ordine di visita conserva la distanza crescente anche nella scelta delle mete.
     private Map<Cell, Direction> search(Cell start, List<Cell> ends)
     {
+        return search(start, ends, Set.of(), Set.of(), null);
+    }
+
+    private Map<Cell, Direction> search(Cell start, List<Cell> ends, Set<Cell> excluded,
+                                        Set<Cell> original, BiPredicate<Cell, Direction> reached)
+    {
         var queue = new ArrayDeque<Cell>();
         var incoming = new LinkedHashMap<Cell, Direction>();
         queue.add(start);
@@ -210,21 +257,29 @@ final class StreetTrips
         {
             Cell cell = queue.removeFirst();
             Direction in = incoming.get(cell);
+            if (reached != null && reached.test(cell, in)) break;
             int connections = 0;
             // A parità di lunghezza prova prima il rettilineo.
             int first = in == null ? 0 : in.ordinal();
-            for (int i = 0; i < DIRECTIONS.length; i++)
+            // A parità di distanza limita la deviazione alla parte interrotta.
+            int passes = original.isEmpty() ? 1 : 2;
+            for (int pass = 0; pass < passes; pass++)
             {
-                Direction out = DIRECTIONS[(first + i) % DIRECTIONS.length];
-                Cell next = cell.next(out);
-                if (!roads.contains(next) || !connected.test(cell, next)) continue;
-                // Le nuove partenze ordinarie possono aggirare un blocco. Le consegne
-                // e i tragitti locali mantengono la loro destinazione originale.
-                if (ends != null && closed.test(next)) continue;
-                connections++;
-                if (incoming.containsKey(next)) continue;
-                incoming.put(next, out);
-                queue.addLast(next);
+                boolean preferOriginal = pass == 0;
+                for (int i = 0; i < DIRECTIONS.length; i++)
+                {
+                    Direction out = DIRECTIONS[(first + i) % DIRECTIONS.length];
+                    Cell next = cell.next(out);
+                    if (!original.isEmpty() && original.contains(next) != preferOriginal) continue;
+                    if (!roads.contains(next) || excluded.contains(next) || !connected.test(cell, next)) continue;
+                    // Le nuove partenze ordinarie possono aggirare un blocco. Le consegne
+                    // e i tragitti locali mantengono la loro destinazione originale.
+                    if (ends != null && closed.test(next)) continue;
+                    connections++;
+                    if (incoming.containsKey(next)) continue;
+                    incoming.put(next, out);
+                    queue.addLast(next);
+                }
             }
             if (ends != null && connections == 1 && !cell.equals(start)) ends.add(cell);
         }

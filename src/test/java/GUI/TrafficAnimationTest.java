@@ -84,6 +84,68 @@ class TrafficAnimationTest
     }
 
     @Test
+    void changingTrafficAndRebuildingRoutesNeverInsertCarsBetweenQueues()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        traffic.allowChase(false);
+        avenue(traffic, 7, 95, Road.Kind.CLASSIC);
+        var seen = new java.util.HashSet<>(traffic.advance(0.05, 45, 1600, 1, 0));
+        assertFalse(seen.isEmpty());
+        var entries = java.util.EnumSet.noneOf(Direction.class);
+        double time = 45;
+        for (int load : new int[]{230, 260, 235, 65})
+        {
+            avenue(traffic, 7, load, Road.Kind.CLASSIC);
+            for (int row = 0; row < 20; row++)
+            {
+                var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                        ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, load);
+                traffic.updateRoad(new Cell(row, 9), true, state);
+            }
+            for (int frame = 0; frame < 500; frame++)
+            {
+                time += 0.05;
+                for (Vehicle v : traffic.advance(0.05, time, 1600, 1, 0))
+                {
+                    if (!seen.add(v)) continue;
+                    assertTrue(v.beyond < 0, "Veicolo apparso in strada " + v.lane.cell);
+                    assertTrue(traffic.gateway(v.lane.cell, v.lane.in.opposite()));
+                    if (load > 150) entries.add(v.lane.in);
+                }
+            }
+        }
+        assertEquals(java.util.EnumSet.allOf(Direction.class), entries);
+    }
+
+    @Test
+    void blockedStreetFeedsBothQueuesOnlyFromTheTwoBuildings()
+    {
+        var traffic = new StreetTraffic(new Random(25));
+        traffic.reset(31, 10, 15);
+        street(traffic, 3, 170);
+        Cell home = new Cell(3, 0);
+        Cell factory = new Cell(3, 14);
+        traffic.updateBuilding(home, ConstructionType.RESIDENTIAL);
+        traffic.updateBuilding(factory, ConstructionType.INDUSTRIAL);
+        var seen = new java.util.HashSet<>(traffic.advance(0.05, 45, 350, 0, 0));
+        var origins = new java.util.HashSet<Cell>();
+        for (int frame = 1; frame <= 600; frame++)
+        {
+            if (frame == 300) street(traffic, 3, 250);
+            for (Vehicle v : traffic.advance(0.05, 45 + frame * 0.05, 350, 0, 0))
+            {
+                if (!seen.add(v)) continue;
+                assertTrue(v.starting && v.beyond < 0);
+                Cell origin = v.lane.cell.next(v.lane.in.opposite());
+                origins.add(origin);
+                assertEquals(origin.equals(home) ? factory : home, v.destination.building());
+            }
+        }
+        assertEquals(Set.of(home, factory), origins);
+    }
+
+    @Test
     void saturatedCarsCreepInBothDirectionsAndSpeedUpAfterTheQueueClears()
     {
         var traffic = new StreetTraffic(new Random(5));

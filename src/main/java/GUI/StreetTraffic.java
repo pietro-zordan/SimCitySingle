@@ -485,7 +485,7 @@ final class StreetTraffic
                 || a.in == a.out && a.out == b.out.opposite() && b.in == b.out;
     }
 
-    private boolean placeInLane(int id, StreetFlow.Stream stream, int index, double t, Kind kind, boolean queue, int track)
+    private boolean seedInLane(int id, StreetFlow.Stream stream, int index, double t, Kind kind, boolean queue, int track)
     {
         Cell cell = stream.path.get(index);
         if (junction(cell) || deliveries.contains(cell) || chase != null && chase.uses(cell)) return false;
@@ -497,8 +497,6 @@ final class StreetTraffic
         {
             if (lane.parallel(other.lane)) continue;
             if (other.starting && cell.equals(other.lane.cell)) return false;
-            if (!initialTraffic && other.lane.target.equals(cell) && other.lane.out == lane.in
-                    && other.lane.uses(track) && !other.lastBlock) return false;
             double gap = other.position.distance(point);
             if (opposing(lane, other.lane) && gap >= lateralGap(lane, other.lane)) continue;
             if (gap < clearance(kind, other.kind)) return false;
@@ -511,46 +509,21 @@ final class StreetTraffic
         v.progress = t;
         v.enteredAt = signalTime;
         v.position = point;
-        v.opacity = initialTraffic ? 1 : 0;
+        v.opacity = 1;
         v.speed = (queue ? crawl(cell) : lane.speed * level(streetStates.get(cell)).speed) * kind.speed;
         if (queue) v.brakes = 0.32;
         vehicles.add(v);
         return true;
     }
 
-    // Una corsia a valle viene alimentata prima di tutto dalle auto che attraversano.
-    // Per le immissioni locali riserva sempre posto a chi sta arrivando dall'incrocio.
-    private boolean needsCars(StreetFlow.Stream stream, StreetFlow.Segment segment)
-    {
-        int cars = 0;
-        int length = segment.length();
-        Cell start = stream.path.get(segment.index());
-        for (Vehicle other : vehicles)
-        {
-            if (other.lane.out != stream.direction || !other.lane.uses(segment.track())) continue;
-            int dx = other.lane.cell.column - start.column;
-            int dy = other.lane.cell.row - start.row;
-            Direction dir = stream.direction;
-            if (dx * dir.dy != dy * dir.dx) continue;
-            int along = dx * dir.dx + dy * dir.dy;
-            if (along >= 0 && along < length) cars++;
-            if (along == -1 || along == -2 && length <= 3) return false;
-        }
-        return cars < Math.floor(length * 1.4);
-    }
-
-    // Al caricamento e ai cambi di carico si riempiono entrambe le corsie.
-    // Poi si alimenta solo la coda, lasciando avanzare le stesse auto fino alla meta.
-    private void fillQueues(boolean initialize, boolean cycling)
+    // Solo al primo fotogramma la città può avere file già formate.
+    private void seedQueues(boolean cycling)
     {
         boolean addBike = cycling && byId[MAX_CARS] == null && rest[MAX_CARS] <= 0;
         for (var stream : flow.queues)
         {
             for (var segment : stream.segments)
             {
-                if (!initialize && segment != stream.segments.get(0) && !needsCars(stream, segment)) continue;
-                // Misura la fila da paraurti a paraurti. Un autobus richiede più
-                // spazio di una vettura, anche quando si ricrea la fila dopo un tick.
                 double rear = (stream.direction.ordinal() < 2 ? 0.5 : 2) + 3.5 * segment.track();
                 boolean bikeHere = addBike && tracks(stream.path.get(segment.index())) == 1;
                 double length = segment.length() * step;
@@ -561,28 +534,57 @@ final class StreetTraffic
                     if (center + kind.halfLength > length) break;
                     int offset = (int) (center / step);
                     int id = bikeHere ? MAX_CARS : nextQueueId;
-                    if (placeInLane(id, stream, segment.index() + offset, center / step - offset, kind, true, segment.track()))
+                    if (seedInLane(id, stream, segment.index() + offset, center / step - offset, kind, true, segment.track()))
                     {
-                        Vehicle added = vehicles.get(vehicles.size() - 1);
-                        index(added);
+                        registerArrival(vehicles.get(vehicles.size() - 1));
                         if (bikeHere)
                         {
                             bikeHere = false;
-                            byId[MAX_CARS] = added;
                             addBike = false;
                         }
-                        else
-                        {
-                            advanceFleet();
-                            nextQueueId++;
-                        }
                     }
-                    if (!initialize) break;
                     rear = center + Math.max(Kind.CAR.halfLength, kind.halfLength) + 2.5;
                 }
             }
         }
-        queueDelay = 0.45;
+    }
+
+    private void registerArrival(Vehicle vehicle)
+    {
+        index(vehicle);
+        if (vehicle.bike) byId[MAX_CARS] = vehicle;
+        else
+        {
+            advanceFleet();
+            nextQueueId++;
+        }
+    }
+
+    // Dopo l'avvio ogni mezzo percorre l'intero tragitto. Anche dopo un incrocio
+    // la fila è alimentata da chi lo attraversa, mai da un nuovo mezzo sul posto.
+    private void feedQueues(boolean cycling)
+    {
+        for (var stream : flow.queues)
+        {
+            Trip trip = stream.trip;
+            Entrance from = trip.from();
+            Cell start = from.street();
+            Direction out = trip.steps().get(0);
+            boolean straight = from.side().opposite() == out && exits(start).size() == 1;
+            int count = straight ? Math.min(tracks(start), tracks(stream.path.get(1))) : 1;
+            for (int track = 0; track < count; track++)
+            {
+                boolean bike = cycling && byId[MAX_CARS] == null && rest[MAX_CARS] <= 0 && tracks(start) == 1;
+                Kind kind = bike ? Kind.BIKE : fleetKind();
+                if (straight)
+                {
+                    if (!laneOpen(start, out, track, kind)) continue;
+                }
+                else if (!availableForTruck(start)) continue;
+                Vehicle v = depart(bike ? MAX_CARS : nextQueueId, kind, trip, track);
+                registerArrival(v);
+            }
+        }
     }
 
     private boolean joinFlow(int id)
@@ -598,7 +600,7 @@ final class StreetTraffic
                 for (int i = 0; i < count; i++)
                 {
                     int track = (stream.cars + i) % count;
-                    if (!placeInLane(id, stream, index, random.nextDouble(0.25, 0.75), fleetKind(), false, track))
+                    if (!seedInLane(id, stream, index, random.nextDouble(0.25, 0.75), fleetKind(), false, track))
                         continue;
                     advanceFleet();
                     return true;
@@ -608,7 +610,7 @@ final class StreetTraffic
             if (outside(stream.trip.from().building()))
             {
                 int track = 0;
-                while (track < tracks(start) && !laneOpen(start, stream.direction, track)) track++;
+                while (track < tracks(start) && !laneOpen(start, stream.direction, track, fleetKind())) track++;
                 if (track == tracks(start)) continue;
                 depart(id, nextKind(), stream.trip, track);
                 return true;
@@ -621,15 +623,18 @@ final class StreetTraffic
     }
 
     // Al confine un veicolo in uscita sulla corsia opposta non impedisce un nuovo ingresso.
-    private boolean laneOpen(Cell start, Direction direction, int track)
+    private boolean laneOpen(Cell start, Direction direction, int track, Kind kind)
     {
         // Un ingresso laterale alla prima casella è un incrocio anche nell'angolo della mappa.
         if (exits(start).size() > 1) return availableForTruck(start);
-        if (deliveries.contains(start) || chase != null && chase.uses(start)) return false;
-        for (Vehicle other : vehicles)
+        if (!serviceAccess(start) || curbs.contains(start)) return false;
+        for (Vehicle other : neighbors(start))
         {
-            if (!reference(start).equals(reference(other.lane.cell)) || !other.lane.uses(track)) continue;
-            if (other.lane.in != direction.opposite() || other.lane.out != direction.opposite()) return false;
+            Lane lane = other.lane;
+            if (!reference(start).equals(reference(lane.cell)) || !lane.uses(track)) continue;
+            if (lane.in == direction.opposite() && lane.out == direction.opposite()) continue;
+            if (lane.in != direction || lane.out != direction || other.beyond < 0
+                    || other.position.distance(lane.a) < clearance(kind, other.kind)) return false;
         }
         return true;
     }
@@ -1034,7 +1039,8 @@ final class StreetTraffic
         else v.destination = trip.to();
         if (outside(from.building()))
         {
-            v.beyond -= 12;
+            if (closed(from.street())) v.speed = 8;
+            else v.beyond -= 12;
         }
         else
         {
@@ -1057,15 +1063,17 @@ final class StreetTraffic
         for (int attempt = 0; attempt < 16; attempt++)
         {
             Entrance gate = null;
-            if (!bike && !gates.isEmpty() && attempt < 10 && (!localTrip || attempt >= 6))
+            if (!bike && !gates.isEmpty() && (!trips.hasBuildings() || attempt < 10 && (!localTrip || attempt >= 6)))
             {
                 gate = gates.get(random.nextInt(gates.size()));
             }
             Cell cell = gate == null ? connected.get(random.nextInt(connected.size())) : gate.street();
+            boolean seed = initialTraffic && gates.isEmpty() && !trips.hasBuildings();
+            if (gate == null && !bike && !seed && !trips.hasAddress(cell)) continue;
             if (gate == null && attempt < 10 && !trips.hasAddress(cell)
                     && (localTrip || exits(cell).size() != 1)) continue;
             if (bike && tracks(cell) > 1) continue;
-            if (closed(cell) || deliveries.contains(cell) || chase != null && chase.uses(cell)) continue;
+            if (closed(cell) || !serviceAccess(cell) || curbs.contains(cell)) continue;
             boolean free = true;
             for (Vehicle other : vehicles)
             {
@@ -1081,7 +1089,7 @@ final class StreetTraffic
                 var path = trips.plan(cell, bike, rows, columns, random);
                 if (path.isEmpty()) continue;
                 // Nei quartieri abitati usa gli ingressi reali anche per i viaggi di fondo.
-                if (!bike && streetStates.containsKey(cell))
+                if (trips.hasAddress(cell) || gate != null)
                 {
                     Cell end = cell;
                     for (Direction side : path) end = end.next(side);
@@ -1091,26 +1099,37 @@ final class StreetTraffic
                     if (from != null && to != null && !from.street().equals(to.street()))
                     {
                         if (outside(end)) path.removeLast();
-                        depart(id, nextKind(), new Trip(from, to, List.copyOf(path)));
+                        depart(id, bike ? Kind.BIKE : nextKind(), new Trip(from, to, List.copyOf(path)));
                         return;
                     }
                 }
+                // Senza una meta servita, si può entrare dal confine. Le bici
+                // partono anche dal marciapiede destro di un tratto libero.
+                if (gate == null && !bike && !seed) continue;
                 Direction out = path.removeFirst();
                 Direction in = gate == null ? out : gate.side().opposite();
+                if (bike)
+                {
+                    in = DIRECTIONS[(out.ordinal() + 3) % 4];
+                    if (junction(cell) || roads.contains(cell.next(in.opposite()))) continue;
+                }
                 Vehicle v = new Vehicle(id, lane(cell, in, out), bike ? Kind.BIKE : nextKind());
                 v.remaining = path;
-                if (gate == null)
-                {
-                    v.starting = true;
-                    v.speed = 0;
-                    v.progress = 0.5;
-                    v.position = v.lane.point(v.progress);
-                }
-                else
+                v.opacity = 1;
+                if (gate != null)
                 {
                     v.beyond = -14 - v.kind.halfLength;
                     v.position = v.lane.a.add(v.lane.in.forward.multiply(v.beyond));
-                    v.opacity = 1;
+                }
+                else if (bike)
+                {
+                    v.starting = true;
+                    v.speed = 0;
+                }
+                else
+                {
+                    v.progress = 0.5;
+                    v.position = v.lane.point(v.progress);
                 }
                 vehicles.add(v);
                 return;
@@ -1186,6 +1205,9 @@ final class StreetTraffic
             if (other == vehicle || other.beyond >= other.kind.halfLength) continue;
             Lane peer = other.lane;
             if (lane.parallel(peer)) continue;
+            // A un accesso in asse le due corsie restano indipendenti.
+            if ((vehicle.starting || other.starting) && lane.in == lane.out && peer.in == peer.out
+                    && lane.out == peer.out.opposite() && next.distance(other.position) >= lateralGap(lane, peer)) continue;
             // Le curve senza incroci hanno due sensi separati anche in una successione di svolte.
             if ((!vehicle.starting || lane.in == lane.out) && (!other.starting || peer.in == peer.out)
                     && !vehicle.lastBlock && !other.lastBlock && (lane.in != lane.out || peer.in != peer.out)
@@ -1301,6 +1323,26 @@ final class StreetTraffic
         return 1.6 + 0.9 / Math.max(1.5, load(cell));
     }
 
+    // A fondo fila si recupera lo spazio libero senza saltare la coda.
+    // Negli ultimi metri la velocità torna gradualmente a quella della colonna.
+    private double queueSpeed(Vehicle v)
+    {
+        Lane lane = v.lane;
+        double minimum = crawl(lane.cell);
+        if (lane.in != lane.out || !closed(lane.target) || junction(lane.target)) return minimum;
+        double room = step;
+        for (Vehicle other : neighbors(lane.cell))
+        {
+            if (other == v || other.lane.in != lane.out || lane.parallel(other.lane)) continue;
+            double dx = other.position.getX() - v.position.getX();
+            double dy = other.position.getY() - v.position.getY();
+            double ahead = dx * lane.out.dx + dy * lane.out.dy;
+            if (ahead <= 0 || Math.abs(dy * lane.out.dx - dx * lane.out.dy) > 6) continue;
+            room = Math.min(room, ahead - clearance(v.kind, other.kind) - 1);
+        }
+        return minimum + Math.max(0, room) * 0.30;
+    }
+
     private double flowFactor(Cell cell, Traffic.Level traffic)
     {
         if (traffic != Traffic.Level.JAM) return traffic.speed;
@@ -1319,12 +1361,14 @@ final class StreetTraffic
         if (parking) targetSpeed *= 1 - 0.55 * v.progress;
         else if (v.lastBlock) targetSpeed *= Math.max(0.25, 1 - 1.65 * v.progress);
         var traffic = level(streetStates.get(lane.cell));
+        if (v.beyond < 0 && traffic == Traffic.Level.BLOCKED)
+            targetSpeed = crawl(lane.cell) - v.beyond * 0.75;
         if (v.beyond == 0 && v.progress < 1)
         {
             // La colonna procede lentamente. Chi ha già iniziato la svolta libera l'incrocio.
             boolean clearTurn = junction(lane.cell) || (lane.in != lane.out && (v.starting || parking));
             if (clearTurn) targetSpeed *= Math.max(0.73, traffic.speed);
-            else if (traffic == Traffic.Level.BLOCKED) targetSpeed = crawl(lane.cell);
+            else if (traffic == Traffic.Level.BLOCKED) targetSpeed = queueSpeed(v);
             else targetSpeed *= flowFactor(lane.cell, traffic);
             if (waitForRamp(v))
                 targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - 22) * 2);
@@ -1441,7 +1485,13 @@ final class StreetTraffic
     boolean launchChase(double seconds)
     {
         if (!chaseAllowed || chase != null || blastCenter != null) return false;
-        var clear = deliveries.isEmpty() ? connected : connected.stream().filter(c -> !deliveries.contains(c)).toList();
+        // L'inseguimento non può comparire in un varco della coda o tagliare
+        // la strada a chi sta già percorrendo i due tratti di avvicinamento.
+        var reserved = new HashSet<>(deliveries);
+        reserved.addAll(curbs);
+        for (Vehicle v : vehicles)
+            if (!v.remaining.isEmpty()) reserved.add(v.lane.target.next(v.remaining.peekFirst()));
+        var clear = connected.stream().filter(c -> !closed(c) && !reserved.contains(c)).toList();
         chase = PoliceChase.find(clear, vehicles, step, random, this);
         if (chase != null) nextChase = seconds + random.nextDouble(210, 390);
         return chase != null;
@@ -1458,7 +1508,6 @@ final class StreetTraffic
             flowChanged = true;
             changed = false;
         }
-        boolean initialize = flowChanged || initialTraffic;
         if (flowChanged)
         {
             flow.rebuild(this, trips, roads);
@@ -1486,8 +1535,12 @@ final class StreetTraffic
             index(vehicle);
         }
         int count = vehicles.size();
-        if (population > 0 && blastCenter == null && (queueDelay <= 0 || initialize))
-            fillQueues(initialize, cycling);
+        if (population > 0 && blastCenter == null && (queueDelay <= 0 || initialTraffic))
+        {
+            if (initialTraffic) seedQueues(cycling);
+            else feedQueues(cycling);
+            queueDelay = 0.45;
+        }
         for (int id = 0; id < rest.length; id++)
         {
             if (byId[id] != null) continue;
@@ -1502,7 +1555,7 @@ final class StreetTraffic
             else if ((id < cars || id == MAX_CARS && cycling) && spawnDelay <= 0)
             {
                 spawn(id);
-                spawnDelay = 0.65;
+                if (!initialTraffic || !gates.isEmpty() || trips.hasBuildings()) spawnDelay = 0.65;
             }
             if (vehicles.size() > before) index(vehicles.get(before));
         }

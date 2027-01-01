@@ -197,6 +197,14 @@ public class Grid
         return Road.connects(a.kind(), a.section(row, column), b.kind(), b.section(r, c), r-row, c-column);
     }
 
+    boolean canDrive(Cell a, Cell b)
+    {
+        if (!(a.getConstruction() instanceof Road first) || !(b.getConstruction() instanceof Road second)) return false;
+        return Road.drivable(first.kind(), first.section(a.getRow(), a.getColumn()),
+                second.kind(), second.section(b.getRow(), b.getColumn()),
+                b.getRow() - a.getRow(), b.getColumn() - a.getColumn());
+    }
+
     private List<Cell> adjacentCells(Cell cell)
     {
         var result = new ArrayList<Cell>(4);
@@ -214,8 +222,7 @@ public class Grid
     {
         var routes = FreightRoutes.find(getCell(row, column), this::adjacentCells,
                 cell -> cell.getConstruction() instanceof Road && !onFire.test(cell),
-                (a, b) -> a.getConstruction() != b.getConstruction()
-                        && roadsConnect(a.getRow(), a.getColumn(), b.getRow(), b.getColumn()),
+                this::canDrive,
                 cell -> cell.getConstruction() instanceof Commercial shop && shop.canProduce() && !onFire.test(cell)
                         ? shop.getProduct() : null,
                 street -> true);
@@ -869,9 +876,58 @@ public class Grid
         return count;
     }
 
+    private Road strip(int row, int column, Road.Axis axis)
+    {
+        if (!isInside(row, column) || !(cells[row][column].getConstruction() instanceof Road road)
+                || road.axis() != axis || !road.isAnchor(row, column)) return null;
+        return road;
+    }
+
+    // Cerca l'angolo solo in fondo a un rettilineo. Il quadrato deve essere
+    // completo e il ramo perpendicolare deve combaciare per tutta la larghezza.
+    private void findBend(Road end, int step)
+    {
+        boolean horizontal = end.axis() == Road.Axis.HORIZONTAL;
+        int dr = horizontal ? 0 : step, dc = horizontal ? step : 0;
+        int row = end.anchorRow(), col = end.anchorColumn(), w = end.width();
+        if (strip(row - dr, col - dc, end.axis()) != null) return;
+        for (int i = 1; i <= w; i++)
+        {
+            Road part = strip(row + dr * i, col + dc * i, end.axis());
+            if (part == null || part.kind() != end.kind() || part.bend() != null) return;
+        }
+        int top = row + Math.min(0, dr) * (w - 1);
+        int left = col + Math.min(0, dc) * (w - 1);
+        Road before = horizontal ? strip(top - 1, left, Road.Axis.VERTICAL)
+                : strip(top, left - 1, Road.Axis.HORIZONTAL);
+        Road after = horizontal ? strip(top + w, left, Road.Axis.VERTICAL)
+                : strip(top, left + w, Road.Axis.HORIZONTAL);
+        if ((before == null) == (after == null)) return; // Nessun ramo oppure incrocio a T.
+        Road branch = before != null ? before : after;
+        if (branch.kind() != end.kind() || branch.bend() != null) return;
+        int side = before != null ? -1 : 1;
+        var bend = new Road.Bend(top, left, w, horizontal ? step : side, horizontal ? side : step);
+        for (int i = 0; i < w; i++)
+            strip(row + dr * i, col + dc * i, end.axis()).setBend(bend);
+    }
+
+    private void updateBends()
+    {
+        for (Cell cell : occupiedCells.values())
+            if (cell.getConstruction() instanceof Road road) road.setBend(null);
+        for (Cell cell : occupiedCells.values())
+        {
+            if (!(cell.getConstruction() instanceof Road road) || road.width() == 1
+                    || !road.isAnchor(cell.getRow(), cell.getColumn())) continue;
+            findBend(road, 1);
+            if (road.bend() == null) findBend(road, -1);
+        }
+    }
+
     // Ricalcola il collegamento stradale di tutte le costruzioni.
     public void updateRoadConnections()
     {
+        updateBends();
         for (Cell cell : occupiedCells.values())
         {
             if (cell.getConstruction() instanceof Stadium stadium)

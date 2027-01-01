@@ -155,6 +155,11 @@ final class FireBrigadeView extends Canvas
     // Raccorda i rettilinei con una piccola curva prima di ogni svolta.
     private Point2D position(List<Position> route, double distance)
     {
+        if (traffic != null)
+        {
+            Point2D onLane = traffic.firePosition(route, distance);
+            if (onLane != null) return onLane;
+        }
         int corner = (int) Math.round(distance);
         double t = (distance - corner + 0.3) / 0.6;
         if (corner <= 0 || corner >= route.size() - 1 || t <= 0 || t >= 1) return linear(route, distance);

@@ -76,6 +76,8 @@ final class StreetTraffic
         final double speed;
         final int firstTrack, track;
         final boolean compact;
+        final Road.Bend bend;
+        final boolean fromHorizontal;
 
         Lane(Cell cell, Direction in, Direction out, double step, boolean junction)
         {
@@ -85,6 +87,8 @@ final class StreetTraffic
         Lane(Cell cell, Direction in, Direction out, double step, boolean junction,
              double incoming, double outgoing, int firstTrack, int track, double cruise, boolean compact)
         {
+            bend = null;
+            fromHorizontal = false;
             this.compact = compact;
             this.firstTrack = firstTrack;
             this.track = track;
@@ -119,6 +123,51 @@ final class StreetTraffic
             c = d.subtract(out.forward.multiply(handle));
         }
 
+        // A ciascuna cella della L spetta una frazione dello stesso arco.
+        // Il raggio dipende dalla corsia fisica, non dalla cella scelta dal percorso.
+        Lane(Cell cell, Direction in, Direction out, double step, Road.Bend bend,
+             int track, double radius, boolean fromHorizontal, boolean entering, boolean leaving)
+        {
+            this.cell = cell;
+            this.in = in;
+            this.out = out;
+            this.bend = bend;
+            this.fromHorizontal = fromHorizontal;
+            this.track = firstTrack = track;
+            compact = false;
+            target = cell.next(out);
+            speed = Math.min(34, 15 + radius * 0.4);
+            int x = bend.x(cell.column), y = bend.y(cell.row);
+            int ring = Math.max(x, y);
+            int index = ring + x - y;
+            double slice = Math.PI / (2 * (2 * ring + 1));
+            double start = (fromHorizontal ? index : index + 1) * slice;
+            double end = (fromHorizontal ? index + 1 : index) * slice;
+            Point2D pivot = new Point2D(
+                    (bend.column() + (bend.dx() > 0 ? bend.width() : 0)) * step - 0.5,
+                    (bend.row() + (bend.dy() > 0 ? bend.width() : 0)) * step - 0.5);
+            Point2D center = new Point2D(cell.column * step + 15, cell.row * step + 15);
+            a = entering ? center.subtract(in.forward.multiply(step / 2)).add(in.right.multiply(5))
+                    : pivot.add(radial(start).multiply(radius));
+            d = leaving ? center.add(out.forward.multiply(step / 2)).add(out.right.multiply(5))
+                    : pivot.add(radial(end).multiply(radius));
+            double handle = radius * 4 / 3 * Math.tan(slice / 4);
+            if (entering || leaving) handle = Math.min(handle, a.distance(d) / 2);
+            b = a.add((entering ? in.forward : heading(start)).multiply(handle));
+            c = d.subtract((leaving ? out.forward : heading(end)).multiply(handle));
+        }
+
+        private Point2D radial(double angle)
+        {
+            return new Point2D(-bend.dx() * Math.sin(angle), -bend.dy() * Math.cos(angle));
+        }
+
+        private Point2D heading(double angle)
+        {
+            int sign = fromHorizontal ? 1 : -1;
+            return new Point2D(-sign * bend.dx() * Math.cos(angle), sign * bend.dy() * Math.sin(angle));
+        }
+
         // Durante un cambio di corsia il veicolo occupa entrambe le corsie.
         boolean uses(int number)
         {
@@ -127,6 +176,8 @@ final class StreetTraffic
 
         boolean parallel(Lane other)
         {
+            if (bend != null && bend.equals(other.bend))
+                return fromHorizontal != other.fromHorizontal || track != other.track;
             return in == out && other.in == out && other.out == out
                     && !uses(other.firstTrack) && !uses(other.track);
         }
@@ -256,6 +307,31 @@ final class StreetTraffic
         return 2 - level(streetStates.get(new Cell(to.row(), to.column()))).speed;
     }
 
+    // L'autopompa usa la stessa carreggiata degli altri mezzi, raccordandosi
+    // al centro della cella solo in partenza e al punto di sosta.
+    Point2D firePosition(List<Position> path, double distance)
+    {
+        int i = (int) Math.round(distance);
+        if (i <= 0 || i >= path.size() - 1) return null;
+        Position p = path.get(i), before = path.get(i - 1), after = path.get(i + 1);
+        Cell cell = new Cell(p.row(), p.column());
+        var state = streetStates.get(cell);
+        if (state == null || state.roadSection() == null) return null;
+        Cell prev = new Cell(before.row(), before.column()), next = new Cell(after.row(), after.column());
+        Direction in = StreetTrips.direction(prev, cell), out = StreetTrips.direction(cell, next);
+        var lane = lane(cell, in, out);
+        double t = distance - i + 0.5;
+        Point2D point = lane.point(t);
+        if (i == 1 && t < 0.5 || i == path.size() - 2 && t > 0.5)
+        {
+            Point2D center = new Point2D(cell.column * step + 15, cell.row * step + 15);
+            Point2D linear = center.add((t < 0.5 ? in : out).forward.multiply((t - 0.5) * step));
+            double blend = Math.abs(t - 0.5) * 2;
+            return point.multiply(1 - blend).add(linear.multiply(blend));
+        }
+        return point;
+    }
+
     // Considera l'ingombro davanti all'autopompa. Quando l'auto si accosta
     // il corridoio si libera progressivamente, anche se la colonna è ferma.
     double firePace(List<Position> path, int i, double fraction)
@@ -264,6 +340,12 @@ final class StreetTraffic
         int dx = to.column() - from.column(), dy = to.row() - from.row();
         double x = (from.column() + fraction * dx) * step + 15;
         double y = (from.row() + fraction * dy) * step + 15;
+        Point2D position = firePosition(path, i - 1 + fraction);
+        if (position != null)
+        {
+            x = position.getX();
+            y = position.getY();
+        }
         // La visuale finisce alla prima curva o all'arrivo.
         int last = i;
         while (last + 1 < path.size() && last < i + 4)
@@ -443,6 +525,8 @@ final class StreetTraffic
         var state = streetStates.get(cell);
         if (state == null || state.roadSection() == null) return cell;
         var section = state.roadSection();
+        if (section.bend() != null)
+            return new Cell(section.bend().row(), section.bend().column());
         return new Cell(section.row(), section.column());
     }
 
@@ -454,9 +538,10 @@ final class StreetTraffic
     private void index(Vehicle v)
     {
         Cell c = reference(v.lane.cell);
-        for (int r = Math.max(0, c.row - 2); r <= Math.min(rows - 1, c.row + 2); r++)
+        int reach = tracks(v.lane.cell) > 1 ? 4 : 2;
+        for (int r = Math.max(0, c.row - reach); r <= Math.min(rows - 1, c.row + reach); r++)
         {
-            int range = 2 - Math.abs(r - c.row);
+            int range = reach - Math.abs(r - c.row);
             for (int col = Math.max(0, c.column - range); col <= Math.min(columns - 1, c.column + range); col++)
                 nearby.get(r * columns + col).add(v);
         }
@@ -745,7 +830,7 @@ final class StreetTraffic
     // Una strada parallela al bordo non crea uscite a ogni casella.
     boolean gateway(Cell cell, Direction out)
     {
-        return outside(cell.next(out)) && connectedTo(cell, cell.next(out.opposite()));
+        return bend(cell) == null && outside(cell.next(out)) && connectedTo(cell, cell.next(out.opposite()));
     }
 
     // Le celle affiancate sono parti della stessa carreggiata, non incroci sullo spartitraffico.
@@ -755,7 +840,7 @@ final class StreetTraffic
         var a = streetStates.get(cell);
         var b = streetStates.get(next);
         if (a == null || b == null || a.roadKind() == null || b.roadKind() == null) return true;
-        return !Road.sameStrip(a.roadSection(), b.roadSection()) && Road.connects(a.roadKind(), a.roadSection(),
+        return Road.drivable(a.roadKind(), a.roadSection(),
                 b.roadKind(), b.roadSection(), next.row - cell.row, next.column - cell.column);
     }
 
@@ -821,12 +906,32 @@ final class StreetTraffic
         return lane(cell, in, out, 0, 0);
     }
 
-    private Lane lane(Cell cell, Direction in, Direction out, int from, int to)
+    private Road.Bend bend(Cell cell)
+    {
+        var state = streetStates.get(cell);
+        return state == null || state.roadSection() == null ? null : state.roadSection().bend();
+    }
+
+    Lane lane(Cell cell, Direction in, Direction out, int from, int to)
     {
         int count = tracks(cell);
         Cell previous = cell.next(in.opposite()), next = cell.next(out);
         from = Math.min(from, (roads.contains(previous) ? Math.min(count, tracks(previous)) : count) - 1);
         to = Math.min(to, (roads.contains(next) ? Math.min(count, tracks(next)) : count) - 1);
+        Road.Bend turn = bend(cell);
+        if (turn != null)
+        {
+            boolean entering = !connectedTo(cell, previous);
+            boolean leaving = !connectedTo(cell, next);
+            Direction motion = entering ? out : in;
+            boolean forward = motion.dx == -turn.dx() || motion.dy == turn.dy();
+            int side = turn.dx() * turn.dy() * (forward ? 1 : -1);
+            int track = entering ? to : from;
+            double fraction = 1 - (track + 0.5) / count;
+            var profile = CityTiles.mouth(0, turn.width() - 1, streetStates.get(cell).roadKind());
+            return new Lane(cell, in, out, step, turn, track, profile.lane(side, fraction) + 0.5,
+                    forward, entering, leaving);
+        }
         return new Lane(cell, in, out, step, exits(cell).size() >= 3,
                 offset(cell, in, in.opposite(), from), offset(cell, out, out, to), from, to, cruise(cell),
                 compact(streetStates.get(cell)) || compact(streetStates.get(previous)) || compact(streetStates.get(next)));
@@ -852,7 +957,7 @@ final class StreetTraffic
     {
         int count = tracks(cell);
         if (count == 1 || v.bike) return 0;
-        if (in != out || junction(cell)) return Math.min(v.lane.track, count - 1);
+        if (in != out || bend(cell) != null || junction(cell)) return Math.min(v.lane.track, count - 1);
         int track = Math.min(v.lane.track, count - 1);
         Cell next = cell.next(out);
         if (v.lastBlock || closed(cell) || v.lane.firstTrack != v.lane.track) return track;
@@ -873,7 +978,7 @@ final class StreetTraffic
     private boolean ramp(Cell cell, Direction d)
     {
         int n = tracks(cell);
-        if (n == 1) return false;
+        if (n == 1 || bend(cell) != null) return false;
         Cell before = cell.next(d.opposite()), after = cell.next(d);
         return roads.contains(before) && tracks(before) < n || roads.contains(after) && tracks(after) < n;
     }
@@ -1469,7 +1574,7 @@ final class StreetTraffic
         }
         targetSpeed *= 1 - v.pullOver;
         targetSpeed *= pace * v.kind.speed;
-        if (targetSpeed > 0 && lane.in == lane.out && v.beyond == 0 && v.progress < 1) targetSpeed = follow(v, targetSpeed);
+        if (targetSpeed > 0 && lane.bend == null && lane.in == lane.out && v.beyond == 0 && v.progress < 1) targetSpeed = follow(v, targetSpeed);
         if (targetSpeed < v.speed - 1 || targetSpeed < 1.5) v.brakes = 0.32;
         else v.brakes = Math.max(0, v.brakes - dt);
         v.speed += Math.max(-42 * dt, Math.min(24 * dt, targetSpeed - v.speed));

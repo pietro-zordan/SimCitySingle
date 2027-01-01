@@ -131,10 +131,10 @@ public final class GridView
     private ConstructionType selectedType = ConstructionType.COMMERCIAL;
     private boolean demolitionActive = false;
     private boolean roadDragActive;
-    private int roadStartRow;
-    private int roadStartColumn;
-    private int roadEndRow;
-    private int roadEndColumn;
+    private RoadStroke stroke;
+    private CellPosition roadOrigin;
+    private int dragOffsetRow, dragOffsetColumn;
+    private String roadError;
 
     // Inizializza i due livelli grafici e i gestori del mouse.
     public GridView(Controller controller, Consumer<String> errorHandler,
@@ -641,46 +641,77 @@ public final class GridView
     private void startRoadDrag(int row, int column)
     {
         roadDragActive = true;
-        roadStartRow = row;
-        roadStartColumn = column;
-        roadEndRow = row;
-        roadEndColumn = column;
+        roadOrigin = new CellPosition(row, column);
+        dragOffsetRow = dragOffsetColumn = 0;
+        stroke = new RoadStroke(row, column, selectedRoad.width());
         showRoadPreview(true);
     }
 
-    // Aggiorna l'anteprima mantenendo le strade lungo una riga o una colonna.
     private void updateRoadDrag(MouseEvent event)
     {
         CellPosition cell = cellAt(event);
-        if (cell == null)
+        if (cell == null) return;
+        if (stroke.single() && selectedRoad.width() > 1 && !cell.equals(roadOrigin))
         {
-            return;
+            boolean horizontal = Math.abs(cell.column() - roadOrigin.column()) >= Math.abs(cell.row() - roadOrigin.row());
+            int shift = alignStart(horizontal);
+            dragOffsetRow = horizontal ? shift : 0;
+            dragOffsetColumn = horizontal ? 0 : shift;
+            stroke = new RoadStroke(roadOrigin.row() - dragOffsetRow,
+                    roadOrigin.column() - dragOffsetColumn, selectedRoad.width());
         }
+        int row = Math.max(0, cell.row() - dragOffsetRow);
+        int column = Math.max(0, cell.column() - dragOffsetColumn);
+        if (stroke.move(row, column)) showRoadPreview(true);
+    }
 
-        int row = cell.row();
-        int column = cell.column();
-        int endRow = row;
-        int endColumn = column;
-        if (Math.abs(column - roadStartColumn) >= Math.abs(row - roadStartRow))
+    // Si può afferrare anche l'ultima corsia di un tratto già costruito.
+    // Alla svolta, allinea il quadrato con la fine del rettilineo esistente.
+    private int alignStart(boolean horizontal)
+    {
+        int row = roadOrigin.row(), column = roadOrigin.column();
+        var state = renderedStates[row][column];
+        if (state == null || state.roadKind() != selectedRoad || state.roadSection() == null) return 0;
+        var section = state.roadSection();
+        if (horizontal == (section.axis() == Road.Axis.HORIZONTAL)) return section.index();
+        for (int i = 1; i < selectedRoad.width(); i++)
         {
-            endRow = roadStartRow;
+            int r = row + (horizontal ? i : 0), c = column + (horizontal ? 0 : i);
+            var next = isRoad(r, c) ? renderedStates[r][c] : null;
+            if (next == null || next.roadKind() != selectedRoad || next.roadSection() == null
+                    || next.roadSection().axis() != section.axis() || next.roadSection().index() != section.index())
+                return Math.min(selectedRoad.width() - i, horizontal ? row : column);
         }
-        else
-        {
-            endColumn = roadStartColumn;
-        }
+        return 0;
+    }
 
-        if (endRow != roadEndRow || endColumn != roadEndColumn)
+    private String checkStroke()
+    {
+        if (stroke.error() != null) return stroke.error();
+        if (stroke.single()) return null;
+        for (var point : stroke.cells())
         {
-            roadEndRow = endRow;
-            roadEndColumn = endColumn;
-            showRoadPreview(true);
+            if (point.row() >= renderedStates.length || point.column() >= renderedStates[0].length)
+                return "Non c'è spazio per tutta la larghezza della strada.";
+            var state = renderedStates[point.row()][point.column()];
+            if (state != null && !state.empty() && state.type() != ConstructionType.ROAD)
+                return "Libera le caselle occupate lungo il tracciato.";
         }
+        int cost = 0;
+        for (var strip : stroke.strips())
+        {
+            var state = renderedStates[strip.row()][strip.column()];
+            if (state == null || state.empty()) cost += selectedRoad.price;
+            else if (canUpgrade(state)) cost += selectedRoad.price - state.roadKind().price;
+        }
+        if (cost > 0 && cost > controller.getBudget()) return "Budget insufficiente per il tracciato completo.";
+        return null;
     }
 
     // Mostra o nasconde l'anteprima delle strade sul livello degli effetti.
     private void showRoadPreview(boolean visible)
     {
+        if (visible) roadError = checkStroke();
         roadPreviewVisible = visible;
         drawEffects();
     }
@@ -691,38 +722,37 @@ public final class GridView
         roadDragActive = false;
         showRoadPreview(false);
 
-        if (roadStartRow == roadEndRow && roadStartColumn == roadEndColumn)
+        if (stroke.single())
         {
-            handleCellClick(roadStartRow, roadStartColumn);
+            handleCellClick(roadOrigin.row(), roadOrigin.column());
+            return;
+        }
+        if (roadError != null)
+        {
+            errorHandler.accept(roadError);
             return;
         }
 
-        int rowStep = Integer.compare(roadEndRow, roadStartRow);
-        int columnStep = Integer.compare(roadEndColumn, roadStartColumn);
-        int length = Math.max(Math.abs(roadEndRow - roadStartRow), Math.abs(roadEndColumn - roadStartColumn));
         int previousRows = controller.getNumberOfRows();
         int previousColumns = controller.getNumberOfColumns();
         int placed = 0;
-        boolean canContinue = true;
-
-        for (int i = 0; i <= length && canContinue; i++)
+        for (var strip : stroke.strips())
         {
-            int row = roadStartRow + i * rowStep;
-            int column = roadStartColumn + i * columnStep;
+            int row = strip.row(), column = strip.column();
             Controller.CellState state = controller.getCellState(row, column);
 
             if (state.empty() || state.type() != ConstructionType.ROAD || canUpgrade(state))
             {
                 try
                 {
-                    controller.placeRoad(selectedRoad, row, column, rowStep == 0 ? Road.Axis.HORIZONTAL : Road.Axis.VERTICAL);
+                    controller.placeRoad(selectedRoad, row, column, strip.axis());
                     showDetail(CityDetails.Kind.DUST, row, column);
                     placed++;
                 }
                 catch (IllegalStateException | IllegalArgumentException exception)
                 {
                     errorHandler.accept(exception.getMessage());
-                    canContinue = false;
+                    break;
                 }
             }
         }
@@ -1106,7 +1136,16 @@ public final class GridView
     {
         var a = renderedStates[row][col];
         var b = renderedStates[r][c];
-        if (Road.sameStrip(a.roadSection(), b.roadSection()))
+        if (Road.sameBend(a.roadSection(), b.roadSection()))
+        {
+            gc.save();
+            gc.translate(x, y);
+            CityTiles.bend(gc, a.roadKind(), a.roadSection(), trafficColor(a),
+                    horizontal ? CELL_SIZE : 0, horizontal ? 0 : CELL_SIZE,
+                    horizontal ? gap : CELL_SIZE, horizontal ? CELL_SIZE : gap);
+            gc.restore();
+        }
+        else if (Road.sameStrip(a.roadSection(), b.roadSection()))
         {
             gc.save();
             gc.translate(x, y);
@@ -1144,6 +1183,11 @@ public final class GridView
     private void drawWideRoad(GraphicsContext gc, Controller.CellState state, boolean seam)
     {
         var section = state.roadSection();
+        if (section.bend() != null)
+        {
+            CityTiles.bend(gc, state.roadKind(), section, trafficColor(state), 0, 0, CELL_SIZE, CELL_SIZE);
+            return;
+        }
         CityTiles.wideRoad(gc, state.roadKind(), section, trafficColor(state),
                 opening(state, -1), opening(state, 1), seam);
     }
@@ -1382,24 +1426,12 @@ public final class GridView
         }
         if (roadPreviewVisible)
         {
-            int rowStep = Integer.compare(roadEndRow, roadStartRow);
-            int columnStep = Integer.compare(roadEndColumn, roadStartColumn);
-            int length = Math.max(Math.abs(roadEndRow - roadStartRow), Math.abs(roadEndColumn - roadStartColumn));
-            gc.setFill(ROAD_PREVIEW);
-
-            for (int i = 0; i <= length; i++)
+            gc.setFill(roadError == null ? ROAD_PREVIEW : Color.rgb(225, 65, 60, 0.48));
+            for (var cell : stroke.cells())
             {
-                int row = roadStartRow + i * rowStep;
-                int column = roadStartColumn + i * columnStep;
-                for (int offset = 0; offset < selectedRoad.width(); offset++)
-                {
-                    int r = row + (rowStep == 0 ? offset : 0);
-                    int c = column + (rowStep == 0 ? 0 : offset);
-                    if (r < renderedStates.length && c < renderedStates[0].length && !isEarthquakeCell(r, c))
-                    {
-                        gc.fillRect(cellX(c), cellY(r), CELL_SIZE, CELL_SIZE);
-                    }
-                }
+                int r = cell.row(), c = cell.column();
+                if (r < renderedStates.length && c < renderedStates[0].length && !isEarthquakeCell(r, c))
+                    gc.fillRect(cellX(c), cellY(r), CELL_SIZE, CELL_SIZE);
             }
         }
 
@@ -1437,21 +1469,11 @@ public final class GridView
             }
         }
 
-        if (roadPreviewVisible && isRoadPreviewCell(row, column))
+        if (roadPreviewVisible && stroke.cells().contains(new RoadStroke.Point(row, column)))
         {
-            gc.setFill(ROAD_PREVIEW);
+            gc.setFill(roadError == null ? ROAD_PREVIEW : Color.rgb(225, 65, 60, 0.48));
             gc.fillRect(x, y, CELL_SIZE, CELL_SIZE);
         }
-    }
-
-    // Verifica se la cella appartiene alla linea di anteprima delle strade.
-    private boolean isRoadPreviewCell(int row, int column)
-    {
-        boolean horizontal = roadStartRow == roadEndRow;
-        return row >= Math.min(roadStartRow, roadEndRow)
-                && row <= Math.max(roadStartRow, roadEndRow) + (horizontal ? selectedRoad.width()-1 : 0)
-                && column >= Math.min(roadStartColumn, roadEndColumn)
-                && column <= Math.max(roadStartColumn, roadEndColumn) + (horizontal ? 0 : selectedRoad.width()-1);
     }
 
     private boolean canUpgrade(Controller.CellState state)
@@ -1465,7 +1487,7 @@ public final class GridView
         if (!controller.trafficEnabled()) return;
         setSelectedType(ConstructionType.ROAD);
         selectedRoad = kind;
-        infoLabel.setText(kind.label + " · " + kind.capacity + " veicoli/tick · Trascina per costruire o ampliare");
+        infoLabel.setText(kind.label + " · " + kind.capacity + " veicoli/tick · Trascina e cambia direzione per curvare");
     }
 
     private Color trafficColor(Controller.CellState state)

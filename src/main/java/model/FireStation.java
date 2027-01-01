@@ -63,8 +63,7 @@ public final class FireStation extends Construction
                 Cell next = grid.getCell(row, column);
                 if (next == target || burning.contains(next)) continue;
                 if (current.getConstruction() instanceof Road && next.getConstruction() instanceof Road
-                        && (current.getConstruction() == next.getConstruction()
-                        || !grid.roadsConnect(current.getRow(), current.getColumn(), row, column))) continue;
+                        && !grid.canDrive(current, next)) continue;
                 if (origin.test(next, current))
                 {
                     var route = new ArrayList<Position>();

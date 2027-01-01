@@ -49,8 +49,8 @@ final class RoadTools
             button.setOnAction(event -> select.accept(kind));
             button.setTooltip(new Tooltip(kind.capacity + " veicoli/tick · " + kind.maintenance
                     + " €/tick di manutenzione · larghezza " + kind.width()
-                    + "\nTrascina in orizzontale o verticale, anche partendo da una zona isolata."
-                    + "\nInnesti fra categorie consecutive e carreggiate allineate."
+                    + "\nTrascina e cambia direzione per curvare. Torna indietro per correggere."
+                    + "\nCurve fra tratti dello stesso tipo. Innesti in linea fra categorie consecutive."
                     + "\nPer ampliare paghi la differenza; servono caselle libere."));
             VBox box = new VBox(2, button, new Label(kind.price + " €  ·  " + kind.capacity + "/tick"));
             box.setAlignment(Pos.CENTER);

@@ -121,6 +121,8 @@ public final class Traffic
             int row = i / width, col = i % width;
             if (!(grid.getCell(row, col).getConstruction() instanceof Road road)) continue;
             int node = road.width() == 1 ? i : road.anchorRow() * width + road.anchorColumn();
+            Road.Bend bend = road.bend();
+            if (bend != null) node = bend.row() * width + bend.column();
             representative[i] = node;
             capacity[node] = road.kind().capacity;
             links.computeIfAbsent(node, key -> new java.util.LinkedHashSet<>());

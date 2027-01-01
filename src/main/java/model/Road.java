@@ -38,7 +38,33 @@ public class Road extends Construction
     public enum Axis { HORIZONTAL, VERTICAL }
 
     // Una sezione larga è un solo tratto: le celle condividono la stessa costruzione.
-    public record Section(Axis axis, int row, int column, int width, int index) { }
+    // dx e dy indicano i due lati aperti del quadrato, verso i rettilinei.
+    public record Bend(int row, int column, int width, int dx, int dy)
+    {
+        public int x(int col) { return dx > 0 ? column + width - 1 - col : col - column; }
+        public int y(int r) { return dy > 0 ? row + width - 1 - r : r - row; }
+
+        // I percorsi nella griglia sono L concentriche. Ogni ingresso ha una sola uscita.
+        public int ring(int r, int col) { return Math.max(x(col), y(r)); }
+
+        boolean opens(int dr, int dc) { return dr == dy || dc == dx; }
+    }
+
+    public record Section(Axis axis, int row, int column, int width, int index, Bend bend)
+    {
+        public Section(Axis axis, int row, int column, int width, int index)
+        {
+            this(axis, row, column, width, index, null);
+        }
+
+        public int cellRow() { return row + (axis == Axis.HORIZONTAL ? index : 0); }
+        public int cellColumn() { return column + (axis == Axis.VERTICAL ? index : 0); }
+    }
+
+    // Geometria derivata dalle fasce, ricostruita anche dopo un caricamento.
+    private transient Bend bend;
+    Bend bend() { return bend; }
+    void setBend(Bend value) { bend = value; }
 
     private Kind kind;
     private Axis axis;
@@ -72,7 +98,7 @@ public class Road extends Construction
     {
         if (width() == 1) return null;
         return new Section(axis, anchorRow, anchorColumn, width(),
-                axis == Axis.HORIZONTAL ? row - anchorRow : column - anchorColumn);
+                axis == Axis.HORIZONTAL ? row - anchorRow : column - anchorColumn, bend);
     }
 
     // I tratti larghi ricevono innesti dalle testate; le strade strette hanno incroci normali.
@@ -87,9 +113,35 @@ public class Road extends Construction
                 && a.axis() == b.axis();
     }
 
+    public static boolean sameBend(Section a, Section b)
+    {
+        return a != null && b != null && a.bend() != null && a.bend().equals(b.bend());
+    }
+
+    // I veicoli non possono attraversare lo spartitraffico. In curva mantengono
+    // lo stesso percorso anche quando cambia l'asse delle fasce sottostanti.
+    public static boolean drivable(Kind a, Section sa, Kind b, Section sb, int dr, int dc)
+    {
+        if (sameBend(sa, sb))
+        {
+            Bend turn = sa.bend();
+            return turn.ring(sa.cellRow(), sa.cellColumn()) == turn.ring(sb.cellRow(), sb.cellColumn());
+        }
+        return !sameStrip(sa, sb) && connects(a, sa, b, sb, dr, dc);
+    }
+
+    private static boolean joins(Bend bend, Section straight, int dr, int dc)
+    {
+        if (straight == null || straight.bend() != null || !bend.opens(dr, dc)) return false;
+        if (dc != 0) return straight.axis() == Axis.HORIZONTAL && straight.row() == bend.row();
+        return straight.axis() == Axis.VERTICAL && straight.column() == bend.column();
+    }
+
     public static boolean connects(Kind a, Section sa, Kind b, Section sb, int dr, int dc)
     {
-        if (sameStrip(sa, sb)) return true;
+        if (sameStrip(sa, sb) || sameBend(sa, sb)) return true;
+        if (sa != null && sa.bend() != null) return a == b && joins(sa.bend(), sb, dr, dc);
+        if (sb != null && sb.bend() != null) return a == b && joins(sb.bend(), sa, -dr, -dc);
         if (!faces(sa, dr, dc) || !faces(sb, -dr, -dc)) return false;
         // I vecchi salvataggi senza geometria mantengono la loro rete preesistente.
         if (sa == null && sb == null) return true;

@@ -470,6 +470,47 @@ final class CityTiles
         return new Mouth(first * 31 + edge, last * 31 + 30 - edge, divider);
     }
 
+    // Lo stesso quarto di cerchio viene ritagliato nelle celle e nei pixel fra le celle.
+    static void bend(GraphicsContext g, Road.Kind kind, Road.Section section, Color traffic,
+                     double x, double y, double width, double height)
+    {
+        Road.Bend bend = section.bend();
+        double size = bend.width() * 31;
+        double cx = (bend.column() - section.cellColumn()) * 31 + (bend.dx() > 0 ? size : 0) - 0.5;
+        double cy = (bend.row() - section.cellRow()) * 31 + (bend.dy() > 0 ? size : 0) - 0.5;
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, width, height);
+        g.clip();
+        box(g, LAND, 0, 0, width, height);
+        g.translate(cx - x, cy - y);
+        g.scale(-bend.dx(), -bend.dy());
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.BUTT);
+        Mouth profile = mouth(0, bend.width() - 1, kind);
+        arc(g, SHADE, size / 2, size);
+        arc(g, traffic == null ? STREET : traffic, size / 2, profile.bottom() - profile.top());
+        Color median = kind == Road.Kind.MOTORWAY ? TREE : kind == Road.Kind.EXPRESSWAY ? SHADE : GOLD;
+        arc(g, median, size / 2, profile.divider());
+        int lanes = kind == Road.Kind.EXPRESSWAY ? 2 : 3;
+        for (int side : new int[]{-1, 1})
+        {
+            arc(g, WALL, profile.lane(side, 0.96) + 0.5, 0.9);
+            if (kind == Road.Kind.MOTORWAY) arc(g, WALL, profile.lane(side, 0) + 0.5, 0.9);
+            g.setLineDashes(5, 5);
+            for (int lane = 1; lane < lanes; lane++)
+                arc(g, WALL, profile.lane(side, (double) lane / lanes) + 0.5, 0.9);
+            g.setLineDashes();
+        }
+        g.restore();
+    }
+
+    private static void arc(GraphicsContext g, Color color, double radius, double width)
+    {
+        g.setLineWidth(width);
+        g.setStroke(color);
+        g.strokeArc(-radius, -radius, 2 * radius, 2 * radius, 0, -90, javafx.scene.shape.ArcType.OPEN);
+    }
+
     // Ritaglia lo stesso disegno nelle due o tre caselle e nel pixel di giunzione.
     static void wideRoad(GraphicsContext g, Road.Kind kind, Road.Section section, Color traffic,
                          Mouth entry, Mouth exit, boolean seam)
@@ -534,7 +575,7 @@ final class CityTiles
     static void wideSeam(GraphicsContext g, double x, double y, double gap, boolean horizontal,
                          Road.Section a, Road.Section b, Road.Kind kind, Color traffic)
     {
-        int index = Math.min(a.index(), b.index());
+        int index = a.bend() != null ? b.index() : b.bend() != null ? a.index() : Math.min(a.index(), b.index());
         int width = Math.min(a.width(), b.width());
         Mouth edge = mouth(0, width - 1, kind);
         g.save();

@@ -28,6 +28,7 @@ final class StreetTrips
 
     private final BiPredicate<Cell, Cell> connected;
     private final Predicate<Cell> closed;
+    private final Predicate<Cell> parkingAllowed;
 
     StreetTrips(Set<Cell> roads)
     {
@@ -41,6 +42,12 @@ final class StreetTrips
 
     StreetTrips(Set<Cell> roads, BiPredicate<Cell, Cell> connected, Predicate<Cell> closed)
     {
+        this(roads, connected, closed, cell -> true);
+    }
+
+    StreetTrips(Set<Cell> roads, BiPredicate<Cell, Cell> connected, Predicate<Cell> closed, Predicate<Cell> parkingAllowed)
+    {
+        this.parkingAllowed = parkingAllowed;
         this.roads = roads;
         this.connected = connected;
         this.closed = closed;
@@ -141,6 +148,7 @@ final class StreetTrips
     // Preferisce gli accessi in asse e le svolte a destra, senza tagliare la corsia opposta.
     Entrance entrance(Cell street, Direction side)
     {
+        if (!parkingAllowed.test(street)) return null;
         for (int offset : new int[]{0, 1, 3})
         {
             var entrance = new Entrance(street, DIRECTIONS[(side.ordinal() + offset) % 4]);
@@ -157,6 +165,7 @@ final class StreetTrips
         var destinations = new ArrayList<Entrance>();
         for (Cell street : streets)
         {
+            if (!parkingAllowed.test(street)) continue;
             for (Direction side : DIRECTIONS)
             {
                 ConstructionType type = buildings.get(street.next(side));
@@ -235,6 +244,7 @@ final class StreetTrips
 
     boolean hasAddress(Cell street)
     {
+        if (!parkingAllowed.test(street)) return false;
         for (Direction side : DIRECTIONS)
             if (buildings.containsKey(street.next(side))) return true;
         return false;
@@ -302,7 +312,7 @@ final class StreetTrips
             if (cell.equals(start)) continue;
             farthest = cell;
             Cell forward = cell.next(in);
-            if (!cycling && (forward.row() < 0 || forward.column() < 0
+            if (!cycling && parkingAllowed.test(cell) && (forward.row() < 0 || forward.column() < 0
                     || forward.row() >= rows || forward.column() >= columns))
                 exits.add(cell);
             // Evita viaggi di una sola casella se ci sono mete più distanti.

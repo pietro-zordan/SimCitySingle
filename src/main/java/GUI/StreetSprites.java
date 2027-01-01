@@ -75,8 +75,9 @@ final class StreetSprites
     }
 
     static void draw(GraphicsContext g, StreetTraffic.Vehicle v, double time, double lights, double wet, double fog,
-                     boolean clipEntrance)
+                     boolean hidePending)
     {
+        if (hidePending && v.atCurb()) return;
         Point2D point = v.position;
         Point2D direction = v.lane.tangent(v.progress);
         g.save();
@@ -90,17 +91,6 @@ final class StreetSprites
             g.setStroke(GOLD);
             g.setLineWidth(1.8);
             g.strokeOval(point.getX() - radius, point.getY() - radius, radius * 2, radius * 2);
-        }
-        if (clipEntrance && (v.starting || v.lastBlock && v.destination != null))
-        {
-            // Limita il disegno al lato stradale dell'ingresso, compresi fari e riflessi.
-            Point2D edge = v.starting ? v.lane.a : v.lane.d;
-            var side = v.starting ? v.lane.in.opposite() : v.lane.out;
-            double extent = 96;
-            g.beginPath();
-            g.rect(edge.getX() - (1 + side.dx) * extent, edge.getY() - (1 + side.dy) * extent,
-                    2 * extent, 2 * extent);
-            g.clip();
         }
         g.translate(point.getX(), point.getY());
         g.rotate(Math.toDegrees(Math.atan2(direction.getY(), direction.getX())) + v.skidAngle);

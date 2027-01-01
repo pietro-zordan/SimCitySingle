@@ -247,9 +247,38 @@ public final class Controller
         notifyObservers();
     }
 
+    public record RoadPlacement(int row, int column, Road.Axis axis) { }
+
+    // Un clic davanti alla testata prolunga la carreggiata da qualunque corsia.
+    // Il trascinamento esplicito mantiene la direzione indicata dal giocatore.
+    public RoadPlacement roadPlacement(Road.Kind kind, int row, int column)
+    {
+        var fallback = new RoadPlacement(row, column, Road.Axis.HORIZONTAL);
+        if (kind.width() == 1 || !grid.isInside(row, column) || !grid.getCell(row, column).isEmpty()) return fallback;
+        for (Road.Axis axis : Road.Axis.values())
+        {
+            boolean horizontal = axis == Road.Axis.HORIZONTAL;
+            for (int step : new int[]{-1, 1})
+            {
+                int r = row + (horizontal ? 0 : step);
+                int c = column + (horizontal ? step : 0);
+                if (!grid.isInside(r, c) || !(grid.getCell(r, c).getConstruction() instanceof Road road)
+                        || road.axis() != axis || Math.abs(road.kind().ordinal() - kind.ordinal()) > 1) continue;
+                Road.Section section = road.section(r, c);
+                if (section.bend() != null || section.index() >= kind.width()) continue;
+                var placement = new RoadPlacement(horizontal ? section.row() : row,
+                        horizontal ? column : section.column(), axis);
+                if (kind == road.kind()) return placement;
+                fallback = placement;
+            }
+        }
+        return fallback;
+    }
+
     public CellState placeRoad(Road.Kind kind, int row, int column)
     {
-        return placeRoad(kind, row, column, Road.Axis.HORIZONTAL);
+        var placement = roadPlacement(kind, row, column);
+        return placeRoad(kind, placement.row(), placement.column(), placement.axis());
     }
 
     public CellState placeRoad(Road.Kind kind, int row, int column, Road.Axis axis)

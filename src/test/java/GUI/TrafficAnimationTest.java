@@ -33,6 +33,32 @@ class TrafficAnimationTest
     }
 
     @Test
+    void conflictingTurnsDoNotPermanentlyReserveAnEmptyIntersection()
+    {
+        StreetTraffic traffic = new StreetTraffic(new Random(1));
+        traffic.reset(31, 20, 20);
+        var road = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, 65);
+        for (int r = 0; r < 20; r++)
+            for (int c = 0; c < 20; c++)
+            {
+                if (r == 9 || c == 10) traffic.updateRoad(new Cell(r, c), true, road);
+                else traffic.updateBuilding(new Cell(r, c),
+                        r % 2 == 0 ? ConstructionType.RESIDENTIAL : ConstructionType.INDUSTRIAL);
+            }
+        int crossings = 0;
+        for (int frame = 0; frame < 3600; frame++)
+        {
+            for (Vehicle v : traffic.advance(0.05, 210 + frame * 0.05, 1600, 0.8, 0))
+            {
+                assertTrue(v.waiting < 20);
+                if (v.lane.cell.equals(new Cell(9, 10)) && v.progress == 0 && frame > 2400) crossings++;
+            }
+        }
+        assertTrue(crossings > 5);
+    }
+
+    @Test
     void queueUsesBothLanesAndClearsByFinishingTrips()
     {
         var traffic = new StreetTraffic(new Random(25));

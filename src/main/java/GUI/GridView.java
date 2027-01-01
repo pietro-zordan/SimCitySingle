@@ -671,7 +671,12 @@ public final class GridView
     {
         int row = roadOrigin.row(), column = roadOrigin.column();
         var state = renderedStates[row][column];
-        if (state == null || state.roadKind() != selectedRoad || state.roadSection() == null) return 0;
+        if (state == null || state.empty())
+        {
+            var placement = controller.roadPlacement(selectedRoad, row, column);
+            return horizontal ? row - placement.row() : column - placement.column();
+        }
+        if (state.roadKind() != selectedRoad || state.roadSection() == null) return 0;
         var section = state.roadSection();
         if (horizontal == (section.axis() == Road.Axis.HORIZONTAL)) return section.index();
         for (int i = 1; i < selectedRoad.width(); i++)
@@ -711,6 +716,11 @@ public final class GridView
     // Mostra o nasconde l'anteprima delle strade sul livello degli effetti.
     private void showRoadPreview(boolean visible)
     {
+        if (visible && stroke.single())
+        {
+            var start = controller.roadPlacement(selectedRoad, roadOrigin.row(), roadOrigin.column());
+            stroke.preview(new RoadStroke.Strip(start.row(), start.column(), start.axis()));
+        }
         if (visible) roadError = checkStroke();
         roadPreviewVisible = visible;
         drawEffects();

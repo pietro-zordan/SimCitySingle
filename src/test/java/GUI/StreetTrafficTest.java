@@ -159,7 +159,7 @@ class StreetTrafficTest
     }
 
     @Test
-    void commutersTurnIntoTheBuildingAndDisappearOnlyAfterTheTailEnters()
+    void commutersPullOverWithoutDrivingThroughHomesOrFactories()
     {
         var traffic = new StreetTraffic(new Random(25));
         traffic.reset(31, 20, 20);
@@ -181,22 +181,21 @@ class StreetTrafficTest
             {
                 if (previous != null) assertTrue(previous.arrived);
                 assertTrue(car.beyond < 0);
-                Cell origin = car.lane.cell.next(car.lane.in.opposite());
-                assertEquals(home.equals(origin) ? factory : home, car.destination.building());
-                assertTrue(home.equals(origin) || factory.equals(origin));
+                assertTrue(car.starting);
+                assertEquals(car.lane.a, car.position);
+                assertEquals(car.lane.cell.column() == 2 ? factory : home, car.destination.building());
                 previous = car;
             }
-            if (!car.arrived)
-            {
-                assertEquals(1, car.opacity);
-                continue;
-            }
+            assertTrue(Math.abs(car.position.getY() - (3 * 31 + 15)) <= 9);
+            assertTrue(car.position.getX() >= 2 * 31 + 14 && car.position.getX() <= 5 * 31 + 16);
+            assertEquals(car.lane.in, car.lane.out);
+            if (!car.arrived) continue;
             assertEquals(1, car.progress);
-            assertTrue(car.beyond >= car.kind.halfLength);
-            assertEquals(car.destination.building(), car.lane.target);
-            assertNotEquals(car.lane.in, car.lane.out);
-            toWork |= car.lane.target.equals(factory);
-            toHome |= car.lane.target.equals(home);
+            assertEquals(0, car.beyond);
+            assertEquals(car.destination.street(), car.lane.cell);
+            assertEquals(car.lane.d, car.position);
+            toWork |= car.destination.building().equals(factory);
+            toHome |= car.destination.building().equals(home);
         }
         assertTrue(toWork && toHome);
     }

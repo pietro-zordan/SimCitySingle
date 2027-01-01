@@ -46,6 +46,70 @@ class RoadStrokeTest
     }
 
     @Test
+    void oneClickContinuesEitherEndFromAnyLane()
+    {
+        for (var kind : List.of(SIX_LANES, EXPRESSWAY, MOTORWAY))
+        {
+            Controller game = new Controller(new Grid(), new StandardPolicy(), 100000, 0, 0);
+            game.placeRoad(kind, 6, 3, Road.Axis.VERTICAL);
+            game.placeRoad(kind, 13, 10, Road.Axis.HORIZONTAL);
+            for (int i = 0; i < kind.width(); i++)
+            {
+                for (int sign : new int[]{-1, 1})
+                {
+                    int r = 6 + sign * (i + 1), c = 10 + sign * (i + 1);
+                    assertEquals(new Controller.RoadPlacement(r, 3, Road.Axis.VERTICAL),
+                            game.roadPlacement(kind, r, 3 + i));
+                    game.placeRoad(kind, r, 3 + i);
+                    game.placeRoad(kind, 13 + i, c);
+                    assertEquals(Road.Axis.VERTICAL, game.getCellState(r, 3 + i).roadSection().axis());
+                    assertEquals(Road.Axis.HORIZONTAL, game.getCellState(13 + i, c).roadSection().axis());
+                }
+            }
+        }
+    }
+
+    @Test
+    void twoWayTrafficKeepsMovingOnAnExpresswayWithHousesAndAMotorwayExit()
+    {
+        Controller game = new Controller(new Grid(), new StandardPolicy(), 100000, 0, 0);
+        for (int c = 6; c <= 18; c++) game.placeRoad(EXPRESSWAY, 3, c, Road.Axis.HORIZONTAL);
+        for (int r = 5; r <= 10; r++) game.placeRoad(r < 8 ? EXPRESSWAY : MOTORWAY, r, 6, Road.Axis.VERTICAL);
+        StreetTraffic traffic = new StreetTraffic(new Random(3));
+        traffic.reset(31, 20, 20);
+        for (int r = 0; r < 20; r++)
+            for (int c = 0; c < 20; c++)
+            {
+                var state = game.getCellState(r, c);
+                Cell cell = new Cell(r, c);
+                if (state.roadKind() != null)
+                {
+                    traffic.updateRoad(cell, true, new Controller.CellState(false, ConstructionType.ROAD, false,
+                            true, false, ConstructionType.ROAD, null, null, state.roadKind(), 375,
+                            state.roadSection(), 0, 0, 0));
+                }
+                else if (r == 2 && c >= 6 && c <= 18 || c == 5 && r >= 3 && r < 11
+                        || c == 8 && r >= 5 && r < 8 || r == 5 && c >= 9 && c <= 18 || c == 9 && r >= 8 && r < 11)
+                    traffic.updateBuilding(cell, (r+c) % 2 == 0 ? ConstructionType.RESIDENTIAL : ConstructionType.INDUSTRIAL);
+            }
+        int completed = 0;
+        var directions = new java.util.HashSet<Boolean>();
+        for (int frame = 0; frame < 4000; frame++)
+            for (var v : traffic.advance(0.05, 210 + frame * 0.05, 1600, 0.8, 0))
+            {
+                if (v.arrived && v.opacity == 1) completed++;
+                assertTrue(v.waiting < 15);
+                if (v.lane.bend == null) continue;
+                assertFalse(v.starting || v.lastBlock);
+                directions.add(v.lane.fromHorizontal);
+                double radius = v.position.distance(8 * 31 - 0.5, 5 * 31 - 0.5);
+                assertTrue(radius > 3 && radius < 59);
+            }
+        assertEquals(Set.of(true, false), directions);
+        assertTrue(completed > 10);
+    }
+
+    @Test
     void multipleTurnsCanBeRetracedAndRebuiltInOneDrag()
     {
         for (var kind : Road.Kind.values())

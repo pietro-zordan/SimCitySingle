@@ -27,6 +27,13 @@ final class RoadStroke
         plan();
     }
 
+    void preview(Strip strip)
+    {
+        strips.clear();
+        cells.clear();
+        add(new Point(strip.row(), strip.column()), strip.axis() == Road.Axis.HORIZONTAL);
+    }
+
     boolean single() { return path.size() == 1; }
     List<Strip> strips() { return strips; }
     Set<Point> cells() { return cells; }

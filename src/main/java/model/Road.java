@@ -66,6 +66,15 @@ public class Road extends Construction
     Bend bend() { return bend; }
     void setBend(Bend value) { bend = value; }
 
+    private TrafficLights lights = TrafficLights.NONE;
+
+    public TrafficLights lights() { return lights; }
+
+    public void restoreLights(TrafficLights value)
+    {
+        lights = value == null ? TrafficLights.NONE : value;
+    }
+
     private Kind kind;
     private Axis axis;
     private int anchorRow, anchorColumn;

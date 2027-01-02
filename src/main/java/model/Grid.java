@@ -44,6 +44,7 @@ public class Grid
                 cell.removeConstruction();
                 Road classic = new Road();
                 classic.locate(cell.getRow(), cell.getColumn());
+                classic.restoreLights(road.lights());
                 cell.placeConstruction(classic);
                 classic.initializeAfterPlacement(this, cell.getRow(), cell.getColumn());
                 energyManager.registerConstruction(classic, cell.getRow(), cell.getColumn());
@@ -209,6 +210,42 @@ public class Grid
         if (!isInside(r, c) || !(getCell(row, column).getConstruction() instanceof Road a)
                 || !(getCell(r, c).getConstruction() instanceof Road b)) return false;
         return Road.connects(a.kind(), a.section(row, column), b.kind(), b.section(r, c), r-row, c-column);
+    }
+
+    // Contano solo gli ingressi percorribili. Le corsie di una stessa
+    // fascia e le celle di una curva non sono strade laterali.
+    public List<TrafficLights.Side> junctionSides(int row, int column)
+    {
+        if (!isInside(row, column)) return List.of();
+        Cell center = getCell(row, column);
+        if (!(center.getConstruction() instanceof Road road) || road.width() != 1) return List.of();
+        List<TrafficLights.Side> sides = new ArrayList<>(4);
+        for (var side : TrafficLights.Side.values())
+        {
+            int r = row + side.dr, c = column + side.dc;
+            if (isInside(r, c) && canDrive(center, getCell(r, c))) sides.add(side);
+        }
+        return sides.size() >= 3 ? List.copyOf(sides) : List.of();
+    }
+
+    public TrafficLights lightsAt(int row, int column)
+    {
+        if (!(getCell(row, column).getConstruction() instanceof Road road)) return TrafficLights.NONE;
+        TrafficLights lights = road.lights();
+        if (lights.installed().isEmpty()) return TrafficLights.NONE;
+        var sides = junctionSides(row, column);
+        if (sides.containsAll(lights.installed())) return lights;
+        return new TrafficLights(lights.installed().stream().filter(sides::contains).toList());
+    }
+
+    public TrafficLights toggleLight(int row, int column, TrafficLights.Side side)
+    {
+        if (side == null || !junctionSides(row, column).contains(side))
+            throw new IllegalArgumentException("Scegli un ingresso collegato a un incrocio a T o a quattro vie.");
+        Road road = (Road) getCell(row, column).getConstruction();
+        TrafficLights lights = lightsAt(row, column).toggle(side);
+        road.restoreLights(lights);
+        return lights;
     }
 
     boolean canDrive(Cell a, Cell b)

@@ -166,7 +166,7 @@ final class CityLife extends Canvas
         }
         boolean active = details.update(time, snow);
         boolean prints = tracks.update(time, snow, vehicles, traffic.chase());
-        painted = kittens.active() || match.active() || prints || hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
+        painted = traffic.hasSignals() || kittens.active() || match.active() || prints || hasWorks() || active || !buildings.isEmpty() || !vehicles.isEmpty() || traffic.chase() != null;
         double balance = Double.NaN;
         if (!painted) return balance;
 
@@ -216,6 +216,7 @@ final class CityLife extends Canvas
         shuttle.draw(g, time, lights, rain.wet(), fog);
         vip.draw(g, time);
         kittens.draw(g, time);
+        traffic.drawSignals(g);
     }
 
     private void drawBuildingLights(GraphicsContext target, Building building, double time, double lights)

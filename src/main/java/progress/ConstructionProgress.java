@@ -40,6 +40,7 @@ public class ConstructionProgress {
     private int stadiumWork;
     private model.Road.Kind roadKind;
     private model.Road.Axis roadAxis;
+    private java.util.List<model.TrafficLights.Side> trafficLights;
 
     // Crea i dati di salvataggio della costruzione con i valori predefiniti delle protezioni.
     public ConstructionProgress(ConstructionType type, int row, int column, int population,
@@ -115,6 +116,7 @@ public class ConstructionProgress {
         {
             progress.roadKind = road.kind();
             progress.roadAxis = road.axis();
+            if (!road.lights().installed().isEmpty()) progress.trafficLights = road.lights().installed();
         }
         if (construction instanceof model.Stadium stadium) progress.stadiumWork = stadium.work();
         if (construction instanceof Port port)
@@ -230,6 +232,9 @@ public class ConstructionProgress {
         if (type == ConstructionType.COMMERCIAL) construction = new Commercial(product);
         else if (type == ConstructionType.ROAD && roadKind != null) construction = new model.Road(roadKind, roadAxis);
         else construction = ConstructionFactory.create(type);
+
+        if (construction instanceof model.Road road && trafficLights != null)
+            road.restoreLights(new model.TrafficLights(trafficLights));
 
         construction.restoreState(population, populationGrowthRate,
                 populationDecreaseRate, economyGrowthRate, moneyProduction);

@@ -38,14 +38,23 @@ public final class Controller
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                             boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
                             Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks,
-                            int workers, int jobs, int residents, RoadQueues queues)
+                            int workers, int jobs, int residents, RoadQueues queues, TrafficLights lights)
     {
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                          boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
                          Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks, int workers, int jobs, int residents)
         {
             this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic,
-                    roadSection, strikeTicks, workers, jobs, residents, RoadQueues.NONE);
+                    roadSection, strikeTicks, workers, jobs, residents, RoadQueues.NONE, TrafficLights.NONE);
+        }
+
+        public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
+                         boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
+                         Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks, int workers, int jobs,
+                         int residents, RoadQueues queues)
+        {
+            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic,
+                    roadSection, strikeTicks, workers, jobs, residents, queues, TrafficLights.NONE);
         }
 
         public int trafficToward(int dr, int dc)
@@ -532,7 +541,20 @@ public final class Controller
                 construction instanceof Commercial shop && shop.isOnStrike() ? simulation.strikeTicksRemaining() : 0,
                 construction instanceof EconomicBuilding business ? business.getWorkers() : 0,
                 construction.getNumberOfEmployee(), construction.getPopulation(),
-                roadKind == null ? RoadQueues.NONE : grid.queuesAt(row, column));
+                roadKind == null ? RoadQueues.NONE : grid.queuesAt(row, column),
+                roadKind == null ? TrafficLights.NONE : grid.lightsAt(row, column));
+    }
+
+    public List<TrafficLights.Side> junctionSides(int row, int column)
+    {
+        return grid.junctionSides(row, column);
+    }
+
+    public TrafficLights toggleLight(int row, int column, TrafficLights.Side side)
+    {
+        TrafficLights lights = grid.toggleLight(row, column, side);
+        notifyObservers();
+        return lights;
     }
 
     public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }

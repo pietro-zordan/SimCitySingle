@@ -8,6 +8,9 @@ import model.EnergyManager.Position;
 import model.Product;
 import model.Road;
 import model.Traffic;
+import model.TrafficLights;
+import model.TrafficLights.Side;
+import model.TrafficLights.Lamp;
 import controller.Controller;
 import util.DayCycle;
 
@@ -55,6 +58,17 @@ final class StreetTraffic
             this.dy = dy;
             forward = new Point2D(dx, dy);
             right = new Point2D(-dy, dx);
+        }
+
+        Side approach()
+        {
+            return switch (this)
+            {
+                case EAST -> Side.WEST;
+                case SOUTH -> Side.NORTH;
+                case WEST -> Side.EAST;
+                case NORTH -> Side.SOUTH;
+            };
         }
 
         Direction opposite()
@@ -292,6 +306,18 @@ final class StreetTraffic
     private final Set<Cell> junctions = new HashSet<>();
     private double queueDelay;
     private double signalTime;
+    private final Map<Cell, TrafficLights> signals = new HashMap<>();
+
+    boolean hasSignals() { return !signals.isEmpty(); }
+
+    // Mappa e lente usano lo stesso istante che governa i veicoli.
+    void drawSignals(javafx.scene.canvas.GraphicsContext g)
+    {
+        signals.forEach((cell, lights) -> {
+            for (Side side : lights.installed())
+                SignalArt.draw(g, cell.column * step, cell.row * step, side, lights.lamp(side, signalTime));
+        });
+    }
     private int nextQueueId;
     private final List<List<Vehicle>> nearby = new ArrayList<>();
     private double flowDelay;
@@ -412,6 +438,7 @@ final class StreetTraffic
         junctions.clear();
         queueDelay = 0;
         signalTime = 0;
+        signals.clear();
         nextQueueId = LAST_MOVING + 1;
         nearby.clear();
         for (int i = 0; i < rows * columns; i++) nearby.add(new ArrayList<>());
@@ -505,6 +532,8 @@ final class StreetTraffic
     void updateRoad(Cell cell, boolean road, Controller.CellState state)
     {
         var before = state == null ? streetStates.remove(cell) : streetStates.put(cell, state);
+        if (road && state != null && !state.lights().installed().isEmpty()) signals.put(cell, state.lights());
+        else signals.remove(cell);
         if (!java.util.Objects.equals(before, state)) flowChanged = true;
         if (before != null && state != null && (before.roadKind() != state.roadKind()
                 || !java.util.Objects.equals(before.roadSection(), state.roadSection()))) changed = true;
@@ -1444,19 +1473,55 @@ final class StreetTraffic
         return next == DIRECTIONS[(v.lane.out.ordinal() + 1) % 4];
     }
 
-    // Alterna i due assi solo negli incroci saturi. Una vettura che ha superato
-    // la linea di arresto finisce di attraversare anche se cambia la precedenza.
+    // Il paraurti si ferma prima del bordo dell'incrocio. Al giallo passa
+    // solo chi non ha più spazio per frenare con la decelerazione normale.
+    private boolean stopsForLight(Vehicle v, TrafficLights lights)
+    {
+        Lamp lamp = lights.lamp(v.lane.out.approach(), signalTime);
+        if (lamp == Lamp.OFF || lamp == Lamp.GREEN) return false;
+        double gap = v.position.distance(v.lane.d) - v.kind.halfLength;
+        if (gap < 0) return false;
+        return lamp == Lamp.RED || gap >= v.speed * v.speed / (2 * 42);
+    }
+
+    // L'alternanza automatica dei vecchi incroci saturi rimane solo
+    // dove non c'è una coppia attiva. Gli ingressi spenti usano le precedenze.
     private boolean waitAtJunction(Vehicle v)
     {
         Lane lane = v.lane;
         Cell crossing = lane.target;
         if (v.lastBlock || !junction(crossing)) return false;
-        // Una colonna può arrivare da una via satura anche se l'incrocio è scorrevole.
+        TrafficLights lights = signals.get(crossing);
+        boolean controlled = lights != null && lights.activeCount() > 0;
+        if (controlled)
+        {
+            if (stopsForLight(v, lights)) return true;
+            // Una svolta già iniziata ha precedenza sul verde successivo.
+            // Le due direzioni opposte possono passare insieme se non si tagliano la strada.
+            if (!pastStopLine(v))
+            {
+                for (Vehicle other : neighbors(crossing))
+                {
+                    if (other == v || other.atCurb()) continue;
+                    Lane peer = other.lane;
+                    if (peer.cell.equals(crossing))
+                    {
+                        if (peer.in == lane.out.opposite() && peer.in == peer.out && keepsRight(v)) continue;
+                        return true;
+                    }
+                    if (peer.target.equals(crossing) && pastStopLine(other)
+                            && !(peer.out == lane.out.opposite() && keepsRight(v) && keepsRight(other)))
+                        return true;
+                }
+            }
+        }
         if (!closed(crossing) && flow.queues.isEmpty()) return false;
-        double toLine = v.position.distance(lane.d);
-        double phase = (signalTime + 1.7 * crossing.row + 2.3 * crossing.column) % 9;
-        if (toLine < 7 && v.speed > 0) return false;
-        if (closed(crossing) && !junction(lane.cell) && (phase < 4.5) != (lane.out.dx != 0)) return true;
+        if (v.position.distance(lane.d) < 7 && v.speed > 0) return false;
+        if (!controlled && closed(crossing) && !junction(lane.cell))
+        {
+            double phase = (signalTime + 1.7 * crossing.row + 2.3 * crossing.column) % 9;
+            if ((phase < 4.5) != (lane.out.dx != 0)) return true;
+        }
         if (!continuesStraight(v)) return false;
 
         // Prima di impegnare l'incrocio serve posto oltre la sua uscita.
@@ -1491,6 +1556,11 @@ final class StreetTraffic
         if (!vehicle.lastBlock && remaining < 15 && (deliveries.contains(target)
                 || chase != null && chase.uses(target))) return true;
         if (remaining < 22 && waitForRamp(vehicle)) return true;
+        if (!vehicle.lastBlock && remaining < vehicle.kind.halfLength + 0.5)
+        {
+            TrafficLights lights = signals.get(target);
+            if (lights != null && stopsForLight(vehicle, lights)) return true;
+        }
         if (remaining < 15 && !pastStopLine(vehicle) && waitAtJunction(vehicle)) return true;
         boolean giveWay = false;
         boolean straight = continuesStraight(vehicle);
@@ -1726,7 +1796,11 @@ final class StreetTraffic
             if (waitForRamp(v))
                 targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - 22) * 2);
             if (waitAtJunction(v))
-                targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - v.kind.halfLength - 0.5) * 2);
+            {
+                TrafficLights lights = signals.get(lane.target);
+                double stop = lights != null && lights.activeCount() > 0 ? 15 : v.kind.halfLength + 0.5;
+                targetSpeed = Math.min(targetSpeed, Math.max(0, v.position.distance(lane.d) - stop) * 2);
+            }
             // Con il via libera e spazio a valle, la testa della fila deve
             // riuscire a superare la linea di arresto nella fase verde.
             else if (!v.lastBlock && traffic == Traffic.Level.BLOCKED && junction(lane.target)
@@ -1893,6 +1967,7 @@ final class StreetTraffic
             flowChanged = false;
         }
         updateChase(dt, seconds, population);
+        signalTime += dt;
         if (roadCount == 0 && vehicles.isEmpty() && flow.queues.isEmpty())
         {
             spawnDelay = 0;
@@ -1904,7 +1979,6 @@ final class StreetTraffic
         boolean cycling = population > 0 && roadCount >= 6 && night < 0.65 && weather < 0.4;
         spawnDelay -= dt;
         queueDelay -= dt;
-        signalTime += dt;
         flowDelay -= dt;
         for (var list : nearby) list.clear();
         Arrays.fill(byId, null);

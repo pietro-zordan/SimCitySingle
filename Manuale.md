@@ -110,6 +110,21 @@ Attivando **Traffico**, il colore di ogni tratto indica il senso di marcia più 
 
 Disattivando la congestione nelle impostazioni si eliminano domanda e penalità del traffico, e le strade avanzate vengono convertite in strade classiche senza addebiti o rimborsi. Riattivare l'opzione non ricostruisce automaticamente le categorie precedenti.
 
+### Semafori
+
+Clicca sulla **casella centrale di un incrocio** a T o a quattro vie. Nel pannello scegli il lato da cui arrivano i veicoli. Usa **+** per installare un semaforo e **−** per rimuoverlo. Entrambe le operazioni sono gratuite. Puoi scegliere solo ingressi collegati e mettere un solo semaforo per ingresso.
+
+| Installati | Funzionamento |
+| ---: | --- |
+| 1 | Rimane spento. |
+| 2 | Si attiva la prima coppia. |
+| 3 | I primi due restano attivi. Il terzo rimane spento. |
+| 4 | Sono attivi tutti e quattro. |
+
+Il gioco salva l'ordine di installazione. Se rimuovi un semaforo, ricompone le coppie nell'ordine dei semafori rimasti. Agli ingressi senza un semaforo attivo valgono le normali precedenze.
+
+Gli ingressi opposti condividono il colore. Ogni asse ha 6 secondi di verde e 1,5 secondi di giallo. Segue 1 secondo di rosso per tutti i semafori attivi prima del verde sull'altro asse. Il ciclo continua anche senza avanzare i tick. Al giallo chi è troppo vicino per frenare completa il passaggio. Anche col verde, le auto lasciano spazio a chi sta già attraversando.
+
 ## 4. Popolazione, occupazione ed economia
 
 Una zona residenziale può ospitare fino a **50 abitanti**. Se alimentata, la popolazione cresce; senza corrente diminuisce e l'edificio può infine scomparire.

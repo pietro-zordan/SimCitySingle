@@ -69,6 +69,7 @@ public final class GridView
     private Runnable expansionViewAction;
     private final GridPane view;
     private final Label infoLabel;
+    private SignalMenu signalMenu;
     private static final Color CRISIS_BORDER = Color.web("#a76cdd");
     private static final Color CRISIS_FILL = Color.web("#171326");
     private static final Color GRASS_BORDER = Color.web("#6F8F55");
@@ -605,6 +606,14 @@ public final class GridView
                 message = "Energy: " + controller.getPowerPlantEnergyConsumed(row, column)
                         + " / " + controller.getPowerPlantEnergyCapacity(row, column);
             }
+            if (state.roadKind() != null && !controller.junctionSides(row, column).isEmpty())
+            {
+                if (!message.isEmpty()) message += "\n";
+                message += "Incrocio · clicca per gestire i semafori";
+                var lights = state.lights();
+                if (!lights.installed().isEmpty())
+                    message += "  ·  " + lights.activeCount() + " attivi su " + lights.installed().size();
+            }
             if (state.jobs() > 0)
             {
                 boolean full = state.product() != null && controller.stockOf(state.product()) >= PortTrade.CAPACITY_PER_PRODUCT;
@@ -866,6 +875,31 @@ public final class GridView
             return;
         }
 
+        if (state.roadKind() != null && selectedType != ConstructionType.STADIUM)
+        {
+            var sides = controller.junctionSides(row, column);
+            if (!sides.isEmpty())
+            {
+                hideTooltip();
+                if (signalMenu != null) signalMenu.hide();
+                String upgrade = canUpgrade(state) ? "Amplia a " + selectedRoad.label + " · "
+                        + (selectedRoad.price - state.roadKind().price) + " €" : null;
+                signalMenu = new SignalMenu(sides, state.lights(), side -> {
+                    var lights = controller.toggleLight(row, column, side);
+                    if (lights.installed().contains(side)) placementSound.run();
+                    else demolitionSound.run();
+                    infoLabel.setText("Semafori · " + lights.activeCount() + " attivi su " + lights.installed().size());
+                    return lights;
+                }, upgrade, () -> placeAt(row, column, state));
+                signalMenu.show(buildingsCanvas, buildingsCanvas.localToScreen(cellX(column) + CELL_SIZE + 5, cellY(row)));
+                return;
+            }
+        }
+        placeAt(row, column, state);
+    }
+
+    private void placeAt(int row, int column, Controller.CellState state)
+    {
         // Modalità normale: prova a piazzare una costruzione
         if (selectedType == null && state.empty())
         {
@@ -1026,6 +1060,7 @@ public final class GridView
     // Interrompe gli effetti periodici e il tooltip.
     public void stop()
     {
+        if (signalMenu != null) signalMenu.hide();
         energyCrisisActive = false;
         if (crisisSparkTimeline != null)
         {

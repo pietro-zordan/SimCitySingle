@@ -24,6 +24,7 @@ final class FireEngine
     private double duration;
     private double offset;
     private double[] arrival;
+    private double[] crossing;
 
     FireEngine(List<Position> route, double time)
     {
@@ -59,23 +60,37 @@ final class FireEngine
         arrival = new double[path.size()];
         for (int i = 1; i < path.size(); i++)
         {
-            referenceDelay[i] = delay(path.get(i));
+            referenceDelay[i] = delay(i);
             double remaining = i == 1 ? 1 - offset : 1;
             arrival[i] = arrival[i - 1] + remaining * perCell * referenceDelay[i];
         }
         duration = arrival[arrival.length - 1];
+        // Istante in cui il profilo di accelerazione raggiunge il confine
+        // di ciascun tratto. L'ultimo è anche l'istante di arrivo.
+        crossing = new double[path.size()];
+        for (int i = 1; i < path.size(); i++)
+        {
+            double progress = arrival[i] / duration * 0.85;
+            double t = progress + 0.075;
+            if (progress < 0.075) t = Math.sqrt(0.3 * progress);
+            else if (progress > 0.775) t = 1 - Math.sqrt(0.3 * (0.85 - progress));
+            crossing[i] = t * duration;
+        }
     }
 
     void watchTraffic(StreetTraffic traffic) { this.traffic = traffic; }
 
-    private double delay(Position to)
+    private double delay(int i)
     {
         if (controller != null && !controller.trafficEnabled()) return 1;
-        if (traffic != null) return traffic.fireDelay(to);
+        Position to = path.get(i);
+        Position next = i + 1 < path.size() ? path.get(i + 1) : to;
+        int dr = next.row() - to.row(), dc = next.column() - to.column();
+        if (traffic != null) return traffic.fireDelay(to, dr, dc);
         if (controller == null) return 1;
         var road = controller.getCellState(to.row(), to.column());
         if (road.roadKind() == null) return 1;
-        return 2 - Traffic.level(road.traffic(), road.roadKind().capacity).speed;
+        return 2 - Traffic.level(road.trafficToward(dr, dc), road.roadKind().capacity).speed;
     }
 
     // Aggiorna solo il tempo ancora da percorrere. Più letture nello stesso
@@ -89,16 +104,17 @@ final class FireEngine
         {
             double distance = position();
             int i = Math.min((int) distance + 1, path.size() - 1);
-            Position to = path.get(i);
-            double rate = referenceDelay[i] / delay(to);
+            if (i < path.size() - 1 && elapsed >= crossing[i]) i++;
+            double rate = referenceDelay[i] / delay(i);
             if (traffic != null && (controller == null || controller.trafficEnabled()))
                 rate *= traffic.firePace(path, i, distance - (i - 1));
             double dt = Math.min(remaining, 0.04);
-            if (dt * rate >= duration - elapsed)
+            // Il tempo residuo del fotogramma usa il traffico del nuovo tratto.
+            if (dt * rate >= crossing[i] - elapsed)
             {
-                remaining -= (duration - elapsed) / rate;
-                elapsed = duration;
-                break;
+                remaining -= (crossing[i] - elapsed) / rate;
+                elapsed = crossing[i];
+                continue;
             }
             elapsed += dt * rate;
             remaining -= dt;

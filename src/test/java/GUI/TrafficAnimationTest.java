@@ -13,6 +13,7 @@ import model.Grid;
 import model.Port;
 import model.Residential;
 import model.Road;
+import model.Traffic;
 import org.junit.jupiter.api.Test;
 import policies.StandardPolicy;
 
@@ -29,6 +30,52 @@ class TrafficAnimationTest
             var state = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
                     ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, load);
             traffic.updateRoad(new Cell(row, col), true, state);
+        }
+    }
+
+    @Test
+    void freeTurnsKeepMovingSmoothlyAcrossTileBoundaries()
+    {
+        for (var kind : Road.Kind.values())
+        {
+            for (boolean right : new boolean[]{true, false})
+            {
+                var game = new Controller(new Grid(), new StandardPolicy(), 100000, 0, 0);
+                for (int c = 6; c <= 18; c++) game.placeRoad(kind, 8, c, Road.Axis.HORIZONTAL);
+                for (int r = right ? 1 : 8 + kind.width(); r <= (right ? 7 : 18); r++)
+                    game.placeRoad(kind, r, 6, Road.Axis.VERTICAL);
+                var traffic = new StreetTraffic(new Random(5));
+                traffic.reset(31, 20, 20);
+                for (int r = 0; r < 20; r++)
+                    for (int c = 0; c < 20; c++)
+                    {
+                        var state = game.getCellState(r, c);
+                        if (state.roadKind() != null) traffic.updateRoad(new Cell(r, c), true, state);
+                    }
+                var vehicles = traffic.advance(0, 0, 0, 1, 0);
+                var car = new Vehicle(0, traffic.lane(new Cell(8, 17), Direction.WEST, Direction.WEST));
+                vehicles.add(car);
+                car.opacity = 1;
+                double cruise = car.lane.speed * car.kind.speed;
+                double speed = cruise;
+                boolean turned = false;
+                for (int frame = 0; frame < 1000 && !car.arrived; frame++)
+                {
+                    var previous = car.position;
+                    traffic.advance(0.05, 200, 80, 1, 0);
+                    if (car.lastBlock) continue;
+                    var delta = car.position.subtract(previous);
+                    assertTrue(delta.getX() <= 0.001);
+                    assertTrue(delta.getY() * (right ? -1 : 1) >= -0.001);
+                    double current = delta.magnitude() / 0.05;
+                    assertTrue(current >= 0.64 * cruise && current <= cruise + 0.01, kind.name());
+                    assertTrue(Math.abs(current - speed) <= 2.15, kind.name());
+                    speed = current;
+                    if (car.lane.bend != null || car.lane.in != car.lane.out) turned = true;
+                }
+                assertTrue(turned && car.arrived);
+                assertEquals(right ? 1 : 18, car.lane.cell.row());
+            }
         }
     }
 
@@ -68,12 +115,14 @@ class TrafficAnimationTest
                         r % 2 == 0 ? ConstructionType.RESIDENTIAL : ConstructionType.INDUSTRIAL);
             }
         int crossings = 0;
+        Set<Vehicle> inside = new java.util.HashSet<>();
         for (int frame = 0; frame < 3600; frame++)
         {
             for (Vehicle v : traffic.advance(0.05, 210 + frame * 0.05, 1600, 0.8, 0))
             {
                 assertTrue(v.waiting < 20);
-                if (v.lane.cell.equals(new Cell(9, 10)) && v.progress == 0 && frame > 2400) crossings++;
+                if (!v.lane.cell.equals(new Cell(9, 10))) inside.remove(v);
+                else if (inside.add(v) && frame > 2400) crossings++;
             }
         }
         assertTrue(crossings > 5);
@@ -768,7 +817,7 @@ class TrafficAnimationTest
     }
 
     @Test
-    void oneCongestedCellOnlyDelaysItsOwnPartOfTheJourney()
+    void fireEngineIsDelayedOnApproachButNotByTheOppositeQueue()
     {
         var game = response();
         var route = game.fireRoutes().get(0);
@@ -776,9 +825,22 @@ class TrafficAnimationTest
         var clear = new FireEngine(route, 0);
         double usual = -clear.parked(0);
         assertTrue(game.getCellState(3, 7).traffic() > 150);
-        assertEquals(usual + usual / 13 * 0.70, -engine.parked(0), 0.0001);
+        double extra = 0;
+        for (int col = 1; col <= 13; col++)
+        {
+            var road = game.getCellState(3, col);
+            if (col < 7) assertTrue(road.queues().east() > 0);
+            if (col > 7)
+            {
+                assertTrue(road.queues().west() > 0);
+                assertEquals(road.traffic(), road.trafficToward(0, 1));
+            }
+            extra += 1 - Traffic.level(road.trafficToward(0, 1), road.roadKind().capacity).speed;
+        }
+        assertTrue(extra > 0.70);
+        assertEquals(usual + usual / 13 * extra, -engine.parked(0), 0.0001);
         double previous = 0;
-        for (double t = 0; t < 5; t += 0.01)
+        for (double t = 0; t < 6; t += 0.01)
         {
             double current = engine.distance(t);
             assertTrue(current >= previous && current - previous < 0.05);

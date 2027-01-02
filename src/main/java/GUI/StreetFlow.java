@@ -66,7 +66,7 @@ final class StreetFlow
                 var directions = lanes.computeIfAbsent(cell, key -> new Stream[4]);
                 if (directions[out.ordinal()] != null) continue;
                 directions[out.ordinal()] = stream;
-                double load = network.load(cell);
+                double load = network.load(cell, out);
                 double density = load > 1 ? 0.85 + (load - 1) * 2.1 : 0.55 * load * load + 0.12 * load;
                 stream.demand += density * network.tracks(cell) * (network.junction(cell) ? 0.25 : 0.5);
             }
@@ -267,7 +267,7 @@ final class StreetFlow
             {
                 Cell cell = stream.path.get(i);
                 if (i < stream.path.size() - 1 && !network.junction(cell) && network.tracks(cell) > track
-                        && network.closed(cell) && network.load(cell) > 0) continue;
+                        && network.load(cell, stream.trip.steps().get(i)) > 1.5) continue;
                 if (i > first) stream.segments.add(new Segment(first, i - first, track));
                 first = i + 1;
             }

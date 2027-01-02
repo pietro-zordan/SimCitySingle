@@ -35,6 +35,76 @@ class CongestionTest
     }
 
     @Test
+    void queueLengthUsesCapacityAndStopsAtEightSections()
+    {
+        int[] loads = { 60, 61, 85, 86, 100, 101, 150, 151, 200, 201, 500 };
+        int[] ranges = { 0, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8 };
+        for (int i = 0; i < loads.length; i++)
+        {
+            assertEquals(ranges[i], RoadQueues.reach(loads[i], 100));
+            assertEquals(ranges[i], RoadQueues.reach(loads[i] * 8, 800));
+        }
+    }
+
+    @Test
+    void approachesSlowDownInOneDirectionWithoutCreatingTrips()
+    {
+        for (int c = 1; c <= 16; c++) grid.restoreConstruction(new Road(), 5, c);
+        grid.restoreConstruction(new Port(), 4, 8);
+        assertEquals(150, grid.trafficAt(5, 8));
+        for (int d = 1; d <= 5; d++)
+        {
+            int pressure = d == 5 ? 0 : 150 - 18 * d;
+            assertEquals(0, grid.trafficAt(5, 8 - d));
+            assertEquals(new RoadQueues(0, pressure, 0, 0), grid.queuesAt(5, 8 - d));
+            assertEquals(new RoadQueues(0, 0, 0, pressure), grid.queuesAt(5, 8 + d));
+        }
+        var a = new EnergyManager.Position(5, 6);
+        var b = new EnergyManager.Position(5, 7);
+        assertEquals(Traffic.Level.JAM, grid.routeTraffic(List.of(a, b)));
+        assertEquals(Traffic.Level.FREE, grid.routeTraffic(List.of(b, a)));
+        grid.setTrafficEnabled(false);
+        assertEquals(RoadQueues.NONE, grid.queuesAt(5, 6));
+        grid.setTrafficEnabled(true);
+        assertEquals(114, grid.queuesAt(5, 6).east());
+        grid.removeConstruction(4, 8);
+        assertEquals(RoadQueues.NONE, grid.queuesAt(5, 6));
+    }
+
+    @Test
+    void aQueueFollowsBendsAndWeakensAfterAJunction()
+    {
+        for (int c = 5; c <= 8; c++) grid.restoreConstruction(new Road(), 5, c);
+        grid.restoreConstruction(new Road(), 6, 5);
+        grid.restoreConstruction(new Port(), 4, 8);
+        assertEquals(78, grid.queuesAt(6, 5).north());
+        assertEquals(96, grid.queuesAt(5, 5).east());
+        grid.restoreConstruction(new Road(), 4, 5);
+        assertEquals(69, grid.queuesAt(6, 5).north());
+        assertEquals(69, grid.queuesAt(4, 5).south());
+        assertEquals(96, grid.queuesAt(5, 5).east());
+        grid.restoreConstruction(new Road(), 7, 5);
+        assertEquals(RoadQueues.NONE, grid.queuesAt(7, 5));
+        grid.restoreConstruction(new Road(), 7, 8);
+        assertEquals(RoadQueues.NONE, grid.queuesAt(7, 8));
+    }
+
+    @Test
+    void aWiderRoadAbsorbsTheQueueAndOverlappingQueuesDoNotAddUp()
+    {
+        for (int c = 1; c <= 18; c++)
+            grid.restoreConstruction(new Road(c == 9 ? Road.Kind.FOUR_LANES : Road.Kind.CLASSIC), 5, c);
+        grid.restoreConstruction(new Port(), 4, 8);
+        assertEquals(RoadQueues.NONE, grid.queuesAt(5, 9));
+        assertEquals(RoadQueues.NONE, grid.queuesAt(5, 10));
+        grid.restoreConstruction(new Port(), 6, 8);
+        assertEquals(220, grid.queuesAt(5, 7).east());
+        grid.restoreConstruction(new Port(), 4, 6);
+        assertEquals(new RoadQueues(0, 220, 0, 132), grid.queuesAt(5, 7));
+        assertEquals(220, grid.queuesAt(5, 7).peak());
+    }
+
+    @Test
     void longQueueCountsOnlyOnceAndOtherDistrictIsUnaffected()
     {
         for (int col = 1; col <= 5; col++) grid.restoreConstruction(new Road(), 2, col);

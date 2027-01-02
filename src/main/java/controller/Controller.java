@@ -38,8 +38,23 @@ public final class Controller
     public record CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                             boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
                             Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks,
-                            int workers, int jobs, int residents)
+                            int workers, int jobs, int residents, RoadQueues queues)
     {
+        public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
+                         boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
+                         Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks, int workers, int jobs, int residents)
+        {
+            this(empty, type, onFire, powered, boosted, displayType, product, stadium, roadKind, traffic,
+                    roadSection, strikeTicks, workers, jobs, residents, RoadQueues.NONE);
+        }
+
+        public int trafficToward(int dr, int dc)
+        {
+            return Math.max(traffic, queues.toward(dr, dc, roadSection));
+        }
+
+        public int peakTraffic() { return Math.max(traffic, queues.peak()); }
+
         public CellState(boolean empty, ConstructionType type, boolean onFire, boolean powered,
                          boolean boosted, ConstructionType displayType, Product product, Stadium.Section stadium,
                          Road.Kind roadKind, int traffic, Road.Section roadSection, int strikeTicks, int workers, int jobs)
@@ -516,7 +531,8 @@ public final class Controller
                 roadKind, traffic, construction instanceof Road road ? road.section(row, column) : null,
                 construction instanceof Commercial shop && shop.isOnStrike() ? simulation.strikeTicksRemaining() : 0,
                 construction instanceof EconomicBuilding business ? business.getWorkers() : 0,
-                construction.getNumberOfEmployee(), construction.getPopulation());
+                construction.getNumberOfEmployee(), construction.getPopulation(),
+                roadKind == null ? RoadQueues.NONE : grid.queuesAt(row, column));
     }
 
     public boolean hasStadiumSite() { return grid.stadiumCenter() != null || grid.isStadiumReservedForReconstruction(); }

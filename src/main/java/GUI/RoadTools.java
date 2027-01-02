@@ -132,7 +132,9 @@ final class RoadTools
         }
         table.add(new Label("Senza corrente · 25% dei viaggi"), 0, row++, 2, 1);
         table.add(new Label("Ricavi locali · oltre 85% −10% · oltre 100% −25% · oltre 150% −50%"), 0, row++, 2, 1);
-        table.add(new Label("Oltre 100% · inquinamento, disagi e ritardi per merci e soccorsi"), 0, row, 2, 1);
+        table.add(new Label("Oltre 100% · inquinamento, disagi e ritardi per merci e soccorsi"), 0, row++, 2, 1);
+        table.add(new Label("Code · fino a 1, 2, 4, 6 o 8 tratti oltre il 60, 85, 100, 150 o 200%"), 0, row++, 2, 1);
+        table.add(new Label("Il colore indica il senso più lento. Agli incroci l’effetto si dimezza."), 0, row, 2, 1);
         for (Node node : table.getChildren())
         {
             Label label = (Label) node;

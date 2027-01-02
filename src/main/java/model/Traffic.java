@@ -90,7 +90,8 @@ public final class Traffic
     private final int width;
     private final int[] capacity;
     private final int[] representative;
-    private final int[][] neighbors;
+    private final int[][] neighbors, headings;
+    private final RoadQueues[] queues;
     private final double[] homes, services, ports, shops, load;
     private final int[] queue, distance;
     private final double[] flow;
@@ -103,6 +104,7 @@ public final class Traffic
         representative = new int[size];
         Arrays.fill(representative, -1);
         neighbors = new int[size][];
+        headings = new int[size][];
         homes = new double[size];
         services = new double[size];
         shops = new double[size];
@@ -111,11 +113,15 @@ public final class Traffic
         queue = new int[size];
         distance = new int[size];
         flow = new double[size];
-        if (!grid.trafficEnabled()) return; // Nessuna domanda, penalità o inquinamento da congestione.
+        if (!grid.trafficEnabled())
+        {
+            queues = new RoadQueues[0];
+            return;
+        }
 
         // Ogni fascia larga ha un unico nodo, capacità e carico, anche se occupa più celle.
         Map<Construction, Set<Integer>> entrances = new LinkedHashMap<>();
-        Map<Integer, Set<Integer>> links = new LinkedHashMap<>();
+        Map<Integer, Map<Integer, Integer>> links = new LinkedHashMap<>();
         for (int i = 0; i < size; i++)
         {
             int row = i / width, col = i % width;
@@ -125,7 +131,7 @@ public final class Traffic
             if (bend != null) node = bend.row() * width + bend.column();
             representative[i] = node;
             capacity[node] = road.kind().capacity;
-            links.computeIfAbsent(node, key -> new java.util.LinkedHashSet<>());
+            links.computeIfAbsent(node, key -> new LinkedHashMap<>());
         }
         for (int i = 0; i < size; i++)
         {
@@ -140,13 +146,17 @@ public final class Traffic
                 if (building instanceof Road)
                 {
                     int next = representative[r * width + c];
-                    if (next != node && grid.roadsConnect(row, col, r, c)) links.get(node).add(next);
+                    if (next != node && grid.roadsConnect(row, col, r, c))
+                        links.get(node).put(next, RoadQueues.heading(r - row, c - col));
                 }
                 else if (building != null && DEMAND.containsKey(building.getType()))
                     entrances.computeIfAbsent(building, key -> new java.util.LinkedHashSet<>()).add(node);
             }
         }
-        links.forEach((node, adjacent) -> neighbors[node] = adjacent.stream().mapToInt(Integer::intValue).toArray());
+        links.forEach((node, adjacent) -> {
+            neighbors[node] = adjacent.keySet().stream().mapToInt(Integer::intValue).toArray();
+            headings[node] = adjacent.values().stream().mapToInt(Integer::intValue).toArray();
+        });
         entrances.forEach((building, roads) -> {
             int trips = demand(building, match);
             demands.put(building, new Demand(trips, building.getPopulation()));
@@ -167,15 +177,17 @@ public final class Traffic
             if (services[i] > 0) distribute(i, services[i], homes);
             if (ports[i] > 0) distribute(i, ports[i], shops);
         }
+        queues = RoadQueues.spread(capacity, load, neighbors, headings);
         boolean affected = false;
         int[] losses = new int[size];
         for (int i = 0; i < size; i++)
         {
             if (capacity[i] == 0) continue;
             Level level = level((int) Math.round(load[i]), capacity[i]);
-            pollution += level.pollution;
+            Level worst = level(Math.max((int) Math.round(load[i]), queues[i].peak()), capacity[i]);
+            pollution += worst.pollution;
             losses[i] = level.loss;
-            if (level.loss > 0) affected = true;
+            if (worst.loss > 0) affected = true;
         }
         if (!affected) return;
 
@@ -288,9 +300,16 @@ public final class Traffic
             {
                 if (distance[prev] != distance[node] - 1) continue;
                 sum += capacity[prev];
-                a += capacity[prev] * risk[0][prev];
-                b += capacity[prev] * risk[1][prev];
-                c += capacity[prev] * risk[2][prev];
+                // La coda pesa solo sui viaggi che imboccano il ramo rallentato.
+                int loss = 0;
+                if (queues[prev] != RoadQueues.NONE)
+                {
+                    int heading = RoadQueues.directionTo(prev, node, neighbors, headings);
+                    loss = level(queues[prev].toward(heading), capacity[prev]).loss;
+                }
+                a += capacity[prev] * (loss >= Level.HEAVY.loss ? 1 : risk[0][prev]);
+                b += capacity[prev] * (loss >= Level.JAM.loss ? 1 : risk[1][prev]);
+                c += capacity[prev] * (loss >= Level.BLOCKED.loss ? 1 : risk[2][prev]);
             }
             if (sum == 0) sum = 1;
             risk[0][node] = losses[node] >= Level.HEAVY.loss ? 1 : a / sum;
@@ -314,6 +333,12 @@ public final class Traffic
         // Per una casa piena si perdono 50 o 100 punti. Per una nave si attende 1 o 2 tick.
         double delay = (jam + blocked) / total;
         return new Impact((int) Math.round(loss / total), (int) Math.round(50 * delay), (int) Math.round(delay));
+    }
+
+    RoadQueues queuesAt(int row, int column)
+    {
+        int node = representative[row * width + column];
+        return node < 0 ? RoadQueues.NONE : queues[node];
     }
 
     int at(int row, int column)

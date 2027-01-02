@@ -93,7 +93,22 @@ La domanda effettiva non è necessariamente uguale al valore base: per esempio, 
 
 La perdita effettiva di un edificio dipende dai percorsi utilizzati, non semplicemente dalla strada adiacente. La congestione può ridurre i guadagni di industrie e negozi, peggiorare la felicità delle abitazioni, ritardare le consegne al porto e ostacolare i vigili del fuoco.
 
-Il pulsante di visualizzazione della congestione consente di individuare i tratti critici. Disattivando la congestione nelle impostazioni si eliminano domanda e penalità del traffico, e le strade avanzate vengono convertite in strade classiche senza addebiti o rimborsi. Riattivare l'opzione non ricostruisce automaticamente le categorie precedenti.
+### Code e senso di marcia
+
+Chi si avvicina a un tratto trafficato rallenta già prima di raggiungerlo. La coda segue le curve, si attenua con la distanza e perde metà della sua intensità a ogni incrocio. Una strada più capiente può assorbirla. Se più code interessano lo stesso senso di marcia, prevale quella più intensa.
+
+| Carico nel punto critico | Lunghezza massima della coda |
+| --- | ---: |
+| Fino al 60% | Nessuna |
+| Oltre il 60% e fino all'85% | 1 tratto |
+| Oltre l'85% e fino al 100% | 2 tratti |
+| Oltre il 100% e fino al 150% | 4 tratti |
+| Oltre il 150% e fino al 200% | 6 tratti |
+| Oltre il 200% | 8 tratti |
+
+Attivando **Traffico**, il colore di ogni tratto indica il senso di marcia più rallentato. Passando il mouse sulla strada si vedono i veicoli per tick e, separatamente, le frecce con il carico equivalente dovuto alle code. Per esempio, con un carico locale del 150% su una strada classica, chi si avvicina da quattro tratti di distanza incontra in ordine il 78%, il 96%, il 114% e il 132%, se la strada rimane libera e senza incroci. Chi si allontana dal punto critico resta libero da quella coda.
+
+Disattivando la congestione nelle impostazioni si eliminano domanda e penalità del traffico, e le strade avanzate vengono convertite in strade classiche senza addebiti o rimborsi. Riattivare l'opzione non ricostruisce automaticamente le categorie precedenti.
 
 ## 4. Popolazione, occupazione ed economia
 

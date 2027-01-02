@@ -65,6 +65,12 @@ public class Grid
         return traffic().at(row, column);
     }
 
+    public RoadQueues queuesAt(int row, int column)
+    {
+        if (!trafficEnabled()) return RoadQueues.NONE;
+        return traffic().queuesAt(row, column);
+    }
+
     private boolean matchActive;
 
     public boolean setMatchTraffic(boolean active)
@@ -95,11 +101,19 @@ public class Grid
     public Traffic.Level routeTraffic(List<EnergyManager.Position> route)
     {
         Traffic.Level worst = Traffic.Level.FREE;
-        for (var point : route)
+        for (int i = 0; i < route.size(); i++)
         {
+            var point = route.get(i);
             int r = point.row(), c = point.column();
             if (!(getCell(r, c).getConstruction() instanceof Road road)) continue;
-            Traffic.Level level = Traffic.level(trafficAt(r, c), road.kind().capacity);
+            int load = trafficAt(r, c);
+            if (i + 1 < route.size())
+            {
+                var next = route.get(i + 1);
+                if (getCell(next.row(), next.column()).getConstruction() instanceof Road)
+                    load = Math.max(load, queuesAt(r, c).toward(next.row() - r, next.column() - c, road.section(r, c)));
+            }
+            Traffic.Level level = Traffic.level(load, road.kind().capacity);
             if (level.ordinal() > worst.ordinal()) worst = level;
         }
         return worst;

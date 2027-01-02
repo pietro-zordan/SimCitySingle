@@ -521,7 +521,16 @@ public final class GridView
                 double percent = Math.round(1000.0 * state.traffic() / kind.capacity) / 10.0;
                 message = kind.label + "  ·  " + state.traffic() + " / " + kind.capacity
                         + " veicoli/tick  ·  " + Double.toString(percent).replace('.', ',') + "%";
-                var level = Traffic.level(state.traffic(), kind.capacity);
+                var queues = state.queues();
+                if (queues.peak() > 0)
+                {
+                    message += "\nCoda in avvicinamento";
+                    if (queues.north() > 0) message += "  ↑ " + Math.round(100.0 * queues.north() / kind.capacity) + "%";
+                    if (queues.east() > 0) message += "  → " + Math.round(100.0 * queues.east() / kind.capacity) + "%";
+                    if (queues.south() > 0) message += "  ↓ " + Math.round(100.0 * queues.south() / kind.capacity) + "%";
+                    if (queues.west() > 0) message += "  ← " + Math.round(100.0 * queues.west() / kind.capacity) + "%";
+                }
+                var level = Traffic.level(state.peakTraffic(), kind.capacity);
                 message += "\n" + level.label;
                 if (level.loss > 0) message += "  ·  ricavi sui viaggi coinvolti −" + level.loss + "%";
                 if (level.pollution > 0) message += "  ·  inquinamento +" + level.pollution;
@@ -1503,7 +1512,7 @@ public final class GridView
     private Color trafficColor(Controller.CellState state)
     {
         if (!trafficVisible || state.roadKind() == null) return null;
-        return RoadTools.color(state.traffic(), state.roadKind().capacity);
+        return RoadTools.color(state.peakTraffic(), state.roadKind().capacity);
     }
 
     // Cambia solo la mappa, senza avanzare il turno né azzerare i flussi.

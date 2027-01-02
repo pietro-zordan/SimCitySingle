@@ -1945,16 +1945,16 @@ public final class GameView implements GameObserver
     private void refreshTsunamiInsuranceButton()
     {
         boolean hasBanks = controller.hasBanks();
+        boolean insuranceActive = controller.isTsunamiInsuranceActive();
 
-        tsunamiInsuranceButton.setVisible(hasBanks);
+        // La polizza già acquistata resta visibile anche se tutte le banche perdono corrente.
+        tsunamiInsuranceButton.setVisible(hasBanks || insuranceActive);
 
-        if (!hasBanks)
+        if (!hasBanks && !insuranceActive)
         {
             tsunamiInsuranceBox.setVisible(false);
             return;
         }
-
-        boolean insuranceActive = controller.isTsunamiInsuranceActive();
 
         boolean canApplyInsurance = controller.canBuyTsunamiInsurance();
 
@@ -1975,6 +1975,10 @@ public final class GameView implements GameObserver
         else if (canApplyInsurance)
         {
             tsunamiInsuranceButton.setText("Extend tsunami insurance");
+        }
+        else if (!hasBanks && controller.getTsunamiInsuranceBuildingCount() > 0)
+        {
+            tsunamiInsuranceButton.setText("Extend tsunami insurance\nPowered bank required");
         }
         else
         {

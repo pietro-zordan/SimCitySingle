@@ -121,15 +121,15 @@ Il prestito diventa da restituire dopo 3 turni. L'importo da restituire è pari 
 
 ## Protezione avanzata delle centrali nucleari
 
-Se sono presenti almeno una **banca** e una **centrale nucleare non protetta**, il gioco propone automaticamente di applicare una protezione avanzata contro gli incendi.
+Se sono presenti almeno una **banca alimentata** e una **centrale nucleare non protetta**, il gioco propone automaticamente di applicare una protezione avanzata contro gli incendi.
 
-Il costo base è di **2000 € per centrale nucleare**. Ogni banca applica uno **sconto del 5%**, fino a un massimo del **30%**. Una centrale nucleare protetta non può essere distrutta da un incendio.
+Il costo base è di **2000 € per centrale nucleare**. Ogni banca alimentata applica uno **sconto del 5%**, fino a un massimo del **30%**. Una centrale nucleare protetta non può essere distrutta da un incendio.
 
 ## Assicurazione contro lo tsunami
 
-Se è presente almeno una banca, è possibile acquistare un'**assicurazione contro lo tsunami**.
+Se è presente almeno una banca alimentata, è possibile acquistare un'**assicurazione contro lo tsunami**.
 
-Il prezzo dipende dalle costruzioni presenti nelle zone della mappa che possono essere raggiunte dallo tsunami e dal loro tipo. Ogni banca applica uno **sconto del 5%** sul costo complessivo, fino a uno sconto massimo del **30%**.
+Il prezzo dipende dalle costruzioni presenti nelle zone della mappa che possono essere raggiunte dallo tsunami e dal loro tipo. Ogni banca alimentata applica uno **sconto del 5%** sul costo complessivo, fino a uno sconto massimo del **30%** (6 banche alimentate). Le coperture già acquistate restano valide anche durante un blackout.
 
 L'assicurazione copre soltanto gli edifici presenti nel momento in cui viene applicata. Se in seguito vengono costruiti nuovi edifici nella zona a rischio, è necessario premere nuovamente il pulsante dell'assicurazione per estendere la copertura soltanto a quelle nuove costruzioni.
 

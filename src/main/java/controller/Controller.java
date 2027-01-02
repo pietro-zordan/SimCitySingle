@@ -578,7 +578,7 @@ public final class Controller
         simulation.restoreBankState(lastLoanTick, loanActive, loanAmount, loanStartTick, remainingDebt);
     }
 
-    // Indica se sono presenti banche nella città.
+    // Indica se sono presenti banche alimentate nella città.
     public boolean hasBanks()
     {
         return simulation.hasBanks();

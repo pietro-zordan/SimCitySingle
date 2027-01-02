@@ -24,6 +24,8 @@ class RebuildSiteTest
     {
         Grid grid = new Grid(20, 20);
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
         grid.restoreConstruction(new Port(), 0, 10);
         grid.restoreConstruction(new Residential(), 0, 11);
         if (roads) for (int i = 3; i <= 16; i++) grid.restoreConstruction(new Road(), 1, i);
@@ -77,6 +79,8 @@ class RebuildSiteTest
     {
         Grid grid = new Grid();
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
         grid.restoreConstruction(new Port(), 0, 10);
         for (int c = 0; c < 10; c++) grid.restoreConstruction(new Residential(), 0, c);
         game = new Controller(grid, new StandardPolicy(), 65000, 507, 0);

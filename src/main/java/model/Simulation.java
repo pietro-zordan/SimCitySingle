@@ -1069,7 +1069,7 @@ public class Simulation{
 
 
 
-    // Verifica la presenza di almeno una banca nella città.
+    // Verifica la presenza di almeno una banca alimentata nella città.
     public boolean hasBanks()
     {
         return insuranceManager.hasBanks();

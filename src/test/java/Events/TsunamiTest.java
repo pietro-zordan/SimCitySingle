@@ -46,6 +46,8 @@ class TsunamiTest {
             int row = ports[i][0], col = ports[i][1];
             int oppositeRow = 19 - row, oppositeCol = 19 - col;
             island.restoreConstruction(new Bank(), 10, 10);
+            island.restoreConstruction(new PowerPlant(), 10, 11);
+            island.rebuildConnectionsAfterLoad();
             Port target = new Port();
             island.restoreConstruction(target, row, col);
             island.restoreConstruction(new Port(), oppositeRow, oppositeCol);

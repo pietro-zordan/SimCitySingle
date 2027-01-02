@@ -68,10 +68,10 @@ public class InsuranceManager
         this.tsunamiInsuranceActive = tsunamiInsuranceActive;
     }
 
-    // Verifica se nella città è presente almeno una banca.
+    // Verifica se nella città è presente almeno una banca alimentata.
     public boolean hasBanks()
     {
-        return grid.getNumberOfBanks() > 0;
+        return grid.getNumberOfPoweredBanks() > 0;
     }
 
     /*
@@ -103,7 +103,7 @@ public class InsuranceManager
             baseCost += getBuildingInsuranceCost(construction.getType());
         }
 
-        return applyBankDiscount(baseCost, grid.getNumberOfBanks());
+        return applyBankDiscount(baseCost, grid.getNumberOfPoweredBanks());
     }
 
     /*
@@ -118,7 +118,7 @@ public class InsuranceManager
     // Restituisce la percentuale di sconto offerta dalle banche, entro il limite previsto.
     public int getBankDiscountPercentage()
     {
-        return Math.min(grid.getNumberOfBanks() * 5, (int) (MAX_BANK_DISCOUNT * 100));
+        return Math.min(grid.getNumberOfPoweredBanks() * 5, (int) (MAX_BANK_DISCOUNT * 100));
     }
 
     // Restituisce quante centrali nucleari non hanno ancora la protezione avanzata contro gli incendi.
@@ -148,7 +148,7 @@ public class InsuranceManager
         return plants;
     }
 
-    // La protezione è acquistabile solo se esistono una banca e almeno una centrale nucleare non protetta.
+    // La protezione è acquistabile solo se esistono una banca alimentata e almeno una centrale nucleare non protetta.
     public boolean canBuyNuclearFireProtection()
     {
         return hasBanks() && getNuclearPlantsNeedingFireProtectionCount() > 0;
@@ -158,7 +158,7 @@ public class InsuranceManager
     public int getNuclearFireProtectionCost()
     {
         int baseCost = getNuclearPlantsNeedingFireProtectionCount() * NUCLEAR_FIRE_PROTECTION_COST;
-        return applyBankDiscount(baseCost, grid.getNumberOfBanks());
+        return applyBankDiscount(baseCost, grid.getNumberOfPoweredBanks());
     }
 
     // Acquista la protezione per tutte le centrali nucleari che non la possiedono ancora.
@@ -505,9 +505,9 @@ public class InsuranceManager
     }
 
     // Applica lo sconto delle banche al costo base e arrotonda il prezzo finale.
-    private int applyBankDiscount(int baseCost, int numberOfBanks)
+    private int applyBankDiscount(int baseCost, int numberOfPoweredBanks)
     {
-        double discount = Math.min(numberOfBanks * BANK_DISCOUNT, MAX_BANK_DISCOUNT);
+        double discount = Math.min(numberOfPoweredBanks * BANK_DISCOUNT, MAX_BANK_DISCOUNT);
 
         return (int) Math.round(baseCost * (1.0 - discount));
     }

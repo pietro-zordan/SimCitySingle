@@ -13,10 +13,59 @@ import static org.junit.jupiter.api.Assertions.*;
 class InsuranceManagerTest
 {
     @Test
+    void onlyPoweredBanksGrantDiscountsAndAllowPurchases()
+    {
+        Grid grid = new Grid();
+        PowerPlant plant = new PowerPlant();
+        grid.restoreConstruction(plant, 10, 10);
+        for (int c = 7; c <= 13; c++) grid.restoreConstruction(new Bank(), 9, c);
+        grid.restoreConstruction(new Bank(), 5, 15);
+        grid.restoreConstruction(new Port(), 0, 10);
+        grid.restoreConstruction(new NuclearPlant(), 16, 16);
+        grid.rebuildConnectionsAfterLoad();
+        City city = new City(grid, new StandardPolicy(), 10000);
+        InsuranceManager insurance = new InsuranceManager(city, grid);
+
+        assertEquals(8, grid.getNumberOfBanks());
+        assertEquals(7, grid.getNumberOfPoweredBanks());
+        assertEquals(30, insurance.getBankDiscountPercentage());
+        assertEquals(1225, insurance.getTsunamiInsuranceCost());
+        assertEquals(1400, insurance.getNuclearFireProtectionCost());
+
+        // Tre banche perdono il collegamento: quattro alimentate e quattro spente.
+        for (int c = 7; c <= 9; c++) grid.getCell(9, c).getConstruction().disconnectFromPowerPlant();
+        assertEquals(4, grid.getNumberOfPoweredBanks());
+        assertEquals(20, insurance.getBankDiscountPercentage());
+        assertEquals(1400, insurance.getTsunamiInsuranceCost());
+        assertEquals(1600, insurance.getNuclearFireProtectionCost());
+        assertTrue(insurance.buyTsunamiInsurance());
+
+        grid.restoreConstruction(new Port(), 19, 10);
+        plant.suspend();
+        assertEquals(0, grid.getNumberOfPoweredBanks());
+        assertEquals(0, insurance.getBankDiscountPercentage());
+        assertEquals(1750, insurance.getTsunamiInsuranceCost());
+        assertEquals(2000, insurance.getNuclearFireProtectionCost());
+        assertFalse(insurance.canBuyTsunamiInsurance());
+        assertFalse(insurance.canBuyNuclearFireProtection());
+        assertFalse(insurance.buyTsunamiInsurance());
+        assertFalse(insurance.buyNuclearFireProtection());
+        assertTrue(grid.getCell(0, 10).getConstruction().isTsunamiInsured());
+        assertTrue(insurance.isTsunamiInsuranceActive());
+
+        plant.resume();
+        assertEquals(20, insurance.getBankDiscountPercentage());
+        assertTrue(insurance.canBuyTsunamiInsurance());
+        assertTrue(insurance.canBuyNuclearFireProtection());
+    }
+
+    @Test
     void rebuiltPortLosesBothShipsButKeepsCompletedSalesAndArrivalLimit()
     {
         Grid grid = new Grid();
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
         Port port = new Port();
         grid.restoreConstruction(port, 0, 10);
         City city = new City(grid, new StandardPolicy(), 10000);
@@ -51,6 +100,8 @@ class InsuranceManagerTest
     {
         Grid grid = new Grid();
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
         City city = new City(grid, new StandardPolicy(), 10000);
         InsuranceManager insurance = new InsuranceManager(city, grid);
         // Un porto per lato, quindi l'onda ne raggiunge sempre esattamente uno.
@@ -82,6 +133,8 @@ class InsuranceManagerTest
     {
         Grid grid = new Grid();
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
         Stadium stadium = new Stadium();
         stadium.restoreWork(Stadium.BUILD_TICKS);
         Casino casino = new Casino();
@@ -119,6 +172,8 @@ class InsuranceManagerTest
         Grid grid = new Grid();
 
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
 
         Residential firstResidential = new Residential();
 
@@ -166,6 +221,8 @@ class InsuranceManagerTest
         Grid grid = new Grid();
 
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
 
         Residential residential = new Residential();
 
@@ -205,6 +262,8 @@ class InsuranceManagerTest
         Grid grid = new Grid();
 
         grid.restoreConstruction(new Bank(), 10, 10);
+        grid.restoreConstruction(new PowerPlant(), 10, 11);
+        grid.rebuildConnectionsAfterLoad();
 
         Residential insuredResidential = new Residential();
 
@@ -241,6 +300,8 @@ class InsuranceManagerTest
             grid.restoreConstruction(new Bank(), 5, i);
         }
 
+        grid.restoreConstruction(new PowerPlant(), 6, 3);
+        grid.rebuildConnectionsAfterLoad();
         NuclearPlant firstPlant = new NuclearPlant();
         NuclearPlant secondPlant = new NuclearPlant();
 

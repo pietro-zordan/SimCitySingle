@@ -29,13 +29,13 @@ final class StreetFlow
         double demand;
         int cars;
 
-        Stream(Direction direction, List<Cell> path, Entrance from, Entrance to)
+        Stream(List<Cell> path, Entrance from, Entrance to)
         {
-            this.direction = direction;
             this.path = path;
             var steps = new ArrayList<Direction>();
             for (int i = 1; i < path.size(); i++)
                 steps.add(StreetTrips.direction(path.get(i - 1), path.get(i)));
+            this.direction = steps.get(0);
             this.trip = new Trip(from, to, List.copyOf(steps));
         }
     }
@@ -54,13 +54,25 @@ final class StreetFlow
             total = 0;
         }
 
-        void add(Stream stream)
+        void add(StreetTraffic network, Stream stream)
         {
+            // Conta la domanda una volta per senso di marcia. Un rettilineo
+            // già coperto da un viaggio curvo non genera un secondo flusso.
+            var steps = stream.trip.steps();
+            for (int i = 0; i < stream.path.size(); i++)
+            {
+                Direction out = steps.get(Math.min(i, steps.size() - 1));
+                Cell cell = stream.path.get(i);
+                var directions = lanes.computeIfAbsent(cell, key -> new Stream[4]);
+                if (directions[out.ordinal()] != null) continue;
+                directions[out.ordinal()] = stream;
+                double load = network.load(cell);
+                double density = load > 1 ? 0.85 + (load - 1) * 2.1 : 0.55 * load * load + 0.12 * load;
+                stream.demand += density * network.tracks(cell) * (network.junction(cell) ? 0.25 : 0.5);
+            }
             if (stream.demand == 0) return;
             total += stream.demand;
             streams.add(stream);
-            for (Cell cell : stream.path)
-                lanes.computeIfAbsent(cell, key -> new Stream[4])[stream.direction.ordinal()] = stream;
         }
 
         int size(int limit) { return Math.min(limit, (int) total); }
@@ -95,7 +107,7 @@ final class StreetFlow
     void rebuild(StreetTraffic network, StreetTrips trips, Set<Cell> roads)
     {
         clear();
-        curvedQueues(network, trips, roads);
+        curvedStreams(network, trips, roads);
         for (Cell first : roads)
         {
             for (Direction axis : List.of(Direction.EAST, Direction.SOUTH))
@@ -156,11 +168,9 @@ final class StreetFlow
                 path.add(cell);
                 path.addAll(route.streets());
                 served.addAll(path);
-                collect(network, new Stream(StreetTrips.direction(path.get(0), path.get(1)),
-                        List.copyOf(path), first.exit(), route.exit()), true);
+                collect(network, new Stream(List.copyOf(path), first.exit(), route.exit()), true);
                 Collections.reverse(path);
-                collect(network, new Stream(StreetTrips.direction(path.get(0), path.get(1)),
-                        path, route.exit(), first.exit()), true);
+                collect(network, new Stream(path, route.exit(), first.exit()), true);
                 break;
             }
         }
@@ -168,7 +178,7 @@ final class StreetFlow
 
     // Segue le due uscite di un tornante fino al primo incrocio o al capolinea.
     // Una strada a zig-zag rimane un solo viaggio, anche con rettilinei di due celle.
-    private void curvedQueues(StreetTraffic network, StreetTrips trips, Set<Cell> roads)
+    private void curvedStreams(StreetTraffic network, StreetTrips trips, Set<Cell> roads)
     {
         var visited = new java.util.HashSet<Cell>();
         for (Cell origin : roads)
@@ -195,7 +205,8 @@ final class StreetFlow
                     heading = exits.get(0) == heading.opposite() ? exits.get(1) : exits.get(0);
                 }
             }
-            if (path.size() < 3 || path.stream().noneMatch(network::closed)) continue;
+            if (path.size() < 3) continue;
+            boolean queue = path.stream().anyMatch(network::closed);
             Direction first = StreetTrips.direction(path.get(0), path.get(1));
             Direction last = StreetTrips.direction(path.get(path.size() - 1), path.get(path.size() - 2));
             Entrance from = access(network, trips, path, first.opposite());
@@ -205,9 +216,9 @@ final class StreetFlow
             int lo = path.indexOf(to.street()), hi = path.indexOf(from.street());
             if (hi - lo < 2) continue;
             path = new ArrayList<>(path.subList(lo, hi + 1));
-            collect(network, new Stream(last, List.copyOf(path), to, from), true);
+            collect(network, new Stream(List.copyOf(path), to, from), queue);
             Collections.reverse(path);
-            collect(network, new Stream(first, List.copyOf(path), from, to), true);
+            collect(network, new Stream(path, from, to), queue);
         }
     }
 
@@ -222,9 +233,9 @@ final class StreetFlow
         int low = path.indexOf(end.street()), high = path.indexOf(start.street());
         if (high - low < 2) return;
         path = new ArrayList<>(path.subList(low, high + 1));
-        collect(network, new Stream(axis.opposite(), List.copyOf(path), end, start), queue);
+        collect(network, new Stream(List.copyOf(path), end, start), queue);
         Collections.reverse(path);
-        collect(network, new Stream(axis, path, start, end), queue);
+        collect(network, new Stream(path, start, end), queue);
     }
 
     private Entrance access(StreetTraffic network, StreetTrips trips, List<Cell> line, Direction side)
@@ -243,13 +254,7 @@ final class StreetFlow
     {
         if (!queue)
         {
-            for (Cell cell : stream.path)
-            {
-                double load = network.load(cell);
-                double density = load > 1 ? 0.85 + (load - 1) * 2.1 : 0.55 * load * load + 0.12 * load;
-                stream.demand += density * network.tracks(cell) * (network.junction(cell) ? 0.25 : 0.5);
-            }
-            moving.add(stream);
+            moving.add(network, stream);
             return;
         }
 

@@ -1000,11 +1000,34 @@ final class StreetTraffic
         return track;
     }
 
+    // Al restringimento può finire una delle caselle della fascia, ma le
+    // corsie fisiche confluiscono nel tratto più stretto. Usa la stessa sezione
+    // e la stessa corsia, cambiando solo la cella di riferimento del raccordo.
+    private Cell mergingSection(Cell cell, Direction in)
+    {
+        var state = streetStates.get(cell);
+        if (state == null || state.roadSection() == null) return cell;
+        var section = state.roadSection();
+        if (section.bend() != null || !Road.faces(section, in.dy, in.dx)
+                || connectedTo(cell, cell.next(in))) return cell;
+        for (int i = 0; i < section.width(); i++)
+        {
+            Cell part = new Cell(section.row() + i * Math.abs(in.dx), section.column() + i * Math.abs(in.dy));
+            var other = streetStates.get(part);
+            if (other == null || !Road.sameStrip(section, other.roadSection())) continue;
+            Cell next = part.next(in);
+            var exit = streetStates.get(next);
+            if (exit != null && (exit.roadSection() == null || exit.roadSection().width() < section.width())
+                    && connectedTo(part, next)) return part;
+        }
+        return cell;
+    }
+
     private boolean ramp(Cell cell, Direction d)
     {
         int n = tracks(cell);
         if (n == 1 || bend(cell) != null) return false;
-        Cell before = cell.next(d.opposite()), after = cell.next(d);
+        Cell before = cell.next(d.opposite()), after = mergingSection(cell, d).next(d);
         return roads.contains(before) && tracks(before) < n || roads.contains(after) && tracks(after) < n;
     }
 
@@ -1013,7 +1036,7 @@ final class StreetTraffic
     private boolean waitForRamp(Vehicle v)
     {
         Lane lane = v.lane;
-        if (v.lastBlock || lane.in != lane.out || !ramp(lane.target, lane.out)) return false;
+        if (v.lastBlock || (lane.in != lane.out && lane.bend == null) || !ramp(lane.target, lane.out)) return false;
         double remaining = v.position.distance(lane.d);
         for (Vehicle other : neighbors(lane.target))
         {
@@ -1021,7 +1044,9 @@ final class StreetTraffic
             if (other == v || other.atCurb() || peer.out != lane.out) continue;
             if (reference(peer.cell).equals(reference(lane.target))) return true;
             if (!reference(peer.target).equals(reference(lane.target))) continue;
-            if (other.enteredAt != v.enteredAt)
+            // Gli archi concentrici contengono numeri diversi di celle:
+            // all'uscita conta la distanza fisica, non l'istante di ingresso.
+            if (lane.bend == null && other.enteredAt != v.enteredAt)
             {
                 if (other.enteredAt < v.enteredAt) return true;
                 continue;
@@ -1133,6 +1158,20 @@ final class StreetTraffic
     {
         Direction next = continuation(cell, in);
         if (next == null) return null;
+        // Se il tragitto si esaurisce all'uscita della curva, completa il rettilineo
+        // fino alla prossima svolta, all'incrocio o al capolinea. La prima casa
+        // sul lato destro non diventa automaticamente la meta di tutto il flusso.
+        if (next == in && (v.lane.bend != null || v.lane.in != v.lane.out))
+        {
+            v.destination = null;
+            Cell ahead = cell.next(in);
+            while (!junction(ahead) && bend(ahead) == null && connectedTo(ahead, ahead.next(in)))
+            {
+                v.remaining.addLast(in);
+                ahead = ahead.next(in);
+            }
+            return in;
+        }
         if (next == in && !junction(cell) && bend(cell) == null && !ramp(cell, in) && v.lane.track == 0)
         {
             Direction right = DIRECTIONS[(in.ordinal() + 1) % 4];
@@ -1161,7 +1200,10 @@ final class StreetTraffic
             out = null;
         }
         if (out == null && vehicle != shuttle && vehicle.kind != Kind.FREIGHT && !vehicle.bike)
+        {
+            cell = mergingSection(cell, in);
             out = finishOrContinue(vehicle, cell, in);
+        }
         vehicle.lastBlock = out == null;
         if (vehicle.lastBlock) out = in;
         int track = chooseTrack(vehicle, cell, in, out, pace);

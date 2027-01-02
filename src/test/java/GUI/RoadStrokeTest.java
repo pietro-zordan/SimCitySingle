@@ -110,6 +110,74 @@ class RoadStrokeTest
     }
 
     @Test
+    void movingTrafficFollowsTheWholeBendInsteadOfParkingAtTheFirstHouse()
+    {
+        for (Road.Kind kind : List.of(CLASSIC, FOUR_LANES))
+        {
+            var traffic = new StreetTraffic(new Random(5));
+            traffic.reset(31, 20, 20);
+            var road = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                    ConstructionType.ROAD, null, null, kind, kind.capacity * 3 / 4);
+            for (int c = 6; c <= 18; c++)
+            {
+                traffic.updateRoad(new Cell(3, c), true, road);
+                traffic.updateBuilding(new Cell(2, c), ConstructionType.RESIDENTIAL);
+                if (c > 6) traffic.updateBuilding(new Cell(4, c), ConstructionType.COMMERCIAL);
+            }
+            for (int r = 4; r <= 17; r++)
+            {
+                traffic.updateRoad(new Cell(r, 6), true, road);
+                traffic.updateBuilding(new Cell(r, 5), ConstructionType.INDUSTRIAL);
+            }
+            var turned = new java.util.HashSet<StreetTraffic.Vehicle>();
+            var directions = java.util.EnumSet.noneOf(Direction.class);
+            for (int i = 0; i < 1800; i++)
+            {
+                var vehicles = traffic.advance(0.05, 210 + i * 0.05, 1600, 1, 0);
+                for (var v : vehicles)
+                {
+                    if (v.lane.in != v.lane.out) turned.add(v);
+                    if (!turned.contains(v)) continue;
+                    if (v.lane.cell.equals(new Cell(4, 6)) || v.lane.cell.equals(new Cell(3, 7)))
+                    {
+                        assertFalse(v.lastBlock);
+                        assertEquals(1, v.opacity);
+                    }
+                    if (v.id > StreetTraffic.MAX_CARS && (v.lane.cell.row() >= 9 || v.lane.cell.column() >= 12))
+                        directions.add(v.lane.out);
+                }
+            }
+            assertEquals(Set.of(EAST, SOUTH), directions);
+        }
+    }
+
+    @Test
+    void outerStripMergesIntoTheExpresswayAfterAMotorwayBend()
+    {
+        Controller game = new Controller(new Grid(), new StandardPolicy(), 100000, 0, 0);
+        for (int c = 6; c <= 18; c++) game.placeRoad(MOTORWAY, 3, c, Road.Axis.HORIZONTAL);
+        game.placeRoad(MOTORWAY, 6, 6, Road.Axis.VERTICAL);
+        for (int r = 7; r <= 17; r++) game.placeRoad(EXPRESSWAY, r, 6, Road.Axis.VERTICAL);
+        var traffic = network(game);
+        var cars = traffic.advance(0, 0, 0, 1, 0);
+        var lane = traffic.lane(new Cell(5, 9), WEST, WEST, 0, 0);
+        var car = new StreetTraffic.Vehicle(0, lane);
+        car.opacity = 1;
+        cars.add(car);
+        boolean turned = false;
+        for (int frame = 0; frame < 900 && !car.arrived; frame++)
+        {
+            var before = car.position;
+            assertTrue(traffic.advance(1.0 / 60, 200, 80, 1, 0).contains(car));
+            if (car.lane.bend != null) turned = true;
+            assertTrue(before.distance(car.position) < 1.5);
+            assertEquals(1, car.opacity);
+        }
+        assertTrue(turned && car.arrived);
+        assertEquals(17, car.lane.cell.row());
+    }
+
+    @Test
     void multipleTurnsCanBeRetracedAndRebuiltInOneDrag()
     {
         for (var kind : Road.Kind.values())

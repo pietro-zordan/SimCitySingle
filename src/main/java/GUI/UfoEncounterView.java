@@ -18,7 +18,6 @@ import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.util.Duration;
 import model.ConstructionType;
-import model.FreemasonryChoice;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -76,7 +75,7 @@ public final class UfoEncounterView
     public void playIfNeeded()
     {
         if (played || controller.getCurrentTick() != ENCOUNTER_TICK
-                || controller.getFreemasonryChoice() != FreemasonryChoice.ACCEPTED || controller.isGameOver())
+                || !controller.isUfoScheduled() || controller.isGameOver())
         {
             return;
         }

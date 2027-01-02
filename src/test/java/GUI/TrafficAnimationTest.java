@@ -33,6 +33,27 @@ class TrafficAnimationTest
     }
 
     @Test
+    void aQueueIsNotTheEndOfTheRoad()
+    {
+        var traffic = new StreetTraffic(new Random(7));
+        traffic.reset(31, 20, 20);
+        for (int col = 0; col <= 16; col++)
+        {
+            var road = new Controller.CellState(false, ConstructionType.ROAD, false, true, false,
+                    ConstructionType.ROAD, null, null, Road.Kind.CLASSIC, col == 8 ? 220 : 0);
+            traffic.updateRoad(new Cell(4, col), true, road);
+        }
+        var car = traffic.advance(0.05, 200, 80, 1, 0).get(0);
+        for (int i = 0; i < 1200 && !car.arrived; i++)
+        {
+            assertTrue(traffic.advance(0.05, 200, 80, 1, 0).contains(car));
+            assertEquals(1, car.opacity);
+        }
+        assertTrue(car.arrived);
+        assertEquals(new Cell(4, 16), car.lane.cell);
+    }
+
+    @Test
     void conflictingTurnsDoNotPermanentlyReserveAnEmptyIntersection()
     {
         StreetTraffic traffic = new StreetTraffic(new Random(1));
@@ -292,8 +313,14 @@ class TrafficAnimationTest
         assertTrue(cars.size() < 1600);
         assertTrue(cars.stream().anyMatch(v -> v.lane.cell.row() == 19));
         assertTrue(cars.stream().anyMatch(v -> v.lane.cell.row() != 19));
+        var leaving = java.util.List.copyOf(cars);
         for (int i = 1; i <= 30; i++) traffic.advance(0.05, 45.05 + i * 0.05, 0, 1, 0);
+        assertFalse(cars.isEmpty());
+        assertTrue(cars.stream().allMatch(v -> v.opacity == 1));
+        for (int row = 1; row <= 19; row += 2) avenue(traffic, row, 0, Road.Kind.CLASSIC);
+        for (int i = 0; i < 800 && !cars.isEmpty(); i++) traffic.advance(0.1, 47 + i * 0.1, 0, 1, 0);
         assertTrue(cars.isEmpty());
+        assertTrue(leaving.stream().allMatch(v -> v.beyond > v.kind.halfLength));
     }
 
     @Test

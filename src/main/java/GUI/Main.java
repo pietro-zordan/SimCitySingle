@@ -117,7 +117,6 @@ public class Main
 
         Button loadButton = new Button("Carica simulazione");
         Button demoButton = new Button("Città avanzata (demo)");
-        Button tsunamiButton = new Button("Tsunami allo stadio (demo)");
 
         Button achievementsButton = new Button("Achievements");
         Button shortcutsButton = new Button("Scorciatoie");
@@ -133,7 +132,6 @@ public class Main
         startButton.setPrefWidth(200);
         loadButton.setPrefWidth(200);
         demoButton.setPrefWidth(200);
-        tsunamiButton.setPrefWidth(200);
         achievementsButton.setPrefWidth(200);
         shortcutsButton.setPrefWidth(200);
         settingsButton.setPrefWidth(200);
@@ -145,7 +143,6 @@ public class Main
         startButton.setStyle(menuButtonStyle);
         loadButton.setStyle(menuButtonStyle);
         demoButton.setStyle(menuButtonStyle);
-        tsunamiButton.setStyle(menuButtonStyle);
         achievementsButton.setStyle(menuButtonStyle);
         shortcutsButton.setStyle(menuButtonStyle);
         settingsButton.setStyle(menuButtonStyle);
@@ -187,12 +184,6 @@ public class Main
             loadGame(DEMO_FILE_PATH);
         });
 
-        tsunamiButton.setOnAction(event ->
-        {
-            soundManager.playLoadGameSound();
-            loadGame(TSUNAMI_DEMO);
-        });
-
         achievementsButton.setOnAction(
                 new EventHandler<ActionEvent>()
                 {
@@ -209,7 +200,7 @@ public class Main
         shortcutsButton.setOnAction(event -> showShortcuts());
         settingsButton.setOnAction(event -> showSettings());
 
-        VBox layout = new VBox(12, startButton, loadButton, demoButton, tsunamiButton, achievementsButton, shortcutsButton, settingsButton);
+        VBox layout = new VBox(12, startButton, loadButton, demoButton, achievementsButton, shortcutsButton, settingsButton);
 
         // Aggiunge il pulsante per riprendere una partita già iniziata.
         if (controller != null)

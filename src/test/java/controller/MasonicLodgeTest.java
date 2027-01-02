@@ -87,8 +87,10 @@ class MasonicLodgeTest
         grid.placeConstruction(new Road(), 10, 10);
         grid.placeConstruction(new PowerPlant(), 10, 11);
         grid.placeConstruction(new ConstructionCompany(), 11, 10);
-        // I tick 508 e 509 sono liberi da eventi per chi accetta la loggia.
         Controller controller = new Controller(grid, new StandardPolicy(), 10000, 507, 0);
+        // Evita calamità casuali durante la prova di rimozione.
+        controller.restoreEventState(new Events.EventState(Events.EventType.ECONOMIC_BOOM, 0, null,
+                -1, -1, false, 0.3, List.of(), List.of()));
         assertTrue(controller.chooseFreemasonry(FreemasonryChoice.ACCEPTED));
         assertEquals(1, grid.getNumberOfPoweredCC());
 

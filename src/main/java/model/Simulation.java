@@ -22,6 +22,7 @@ public class Simulation{
     private static final int CC_UNLOCK_TICK = 40;
     private static final int CC_INTERVAL = 10;
     private static final int FREEMASONRY_INVITATION_TICK = 500;
+    private static final boolean UFO_ENABLED = false;
     private static final int UFO_QUIET_START_TICK = 508;
     private static final int UFO_QUIET_END_TICK = 512;
 
@@ -932,11 +933,16 @@ public class Simulation{
     }
     */
 
+    // Un solo interruttore per la lettera, la pausa degli eventi e il sorvolo.
+    public boolean isUfoScheduled()
+    {
+        return UFO_ENABLED && freemasonryChoice == FreemasonryChoice.ACCEPTED;
+    }
+
     /** Riserva i due turni prima e dopo l'avvistamento al sindaco massone. */
     private boolean isUfoQuietPeriod(int tick)
     {
-        return freemasonryChoice == FreemasonryChoice.ACCEPTED
-                && tick >= UFO_QUIET_START_TICK && tick <= UFO_QUIET_END_TICK;
+        return isUfoScheduled() && tick >= UFO_QUIET_START_TICK && tick <= UFO_QUIET_END_TICK;
     }
 
     // La pioggia esclude solo il sorteggio degli incendi spontanei. Non spegne le fiamme né blocca i fulmini.

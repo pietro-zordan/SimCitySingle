@@ -79,7 +79,6 @@ class RebuildSiteTest
         grid.restoreConstruction(new Bank(), 10, 10);
         grid.restoreConstruction(new Port(), 0, 10);
         for (int c = 0; c < 10; c++) grid.restoreConstruction(new Residential(), 0, c);
-        // Dal 508 al 512 non possono partire altre calamità casuali durante la prova.
         game = new Controller(grid, new StandardPolicy(), 65000, 507, 0);
         game.restoreFreemasonryChoice(FreemasonryChoice.ACCEPTED);
         assertTrue(game.buyTsunamiInsurance());

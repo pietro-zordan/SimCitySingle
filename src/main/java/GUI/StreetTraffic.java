@@ -1056,12 +1056,17 @@ final class StreetTraffic
     // la casella corrente, senza inversioni in corsia o salti di posizione.
     private boolean keepTrip(Vehicle v)
     {
+        // Se il giocatore prolunga la strada mentre l'auto sta frenando, può proseguire.
+        if (v.lastBlock && !v.arrived && v.destination == null && v != shuttle
+                && connectedTo(v.lane.cell, v.lane.target)) v.lastBlock = false;
         if (valid(v)) return true;
         if (blastCenter != null) return distanceFromBlast(v) <= blastRadius;
         Lane lane = v.lane;
         if (!roads.contains(lane.cell) || v.beyond <= -v.kind.halfLength || v == shuttle) return false;
         boolean freight = v.kind == Kind.FREIGHT;
         if (freight && !trips.isPort(v.destination)) return false;
+        // Se l'edificio si spegne a manovra iniziata, arriva comunque al marciapiede.
+        if (v.lastBlock && v.destination != null) return true;
         if (!v.lastBlock && connectedTo(lane.cell, lane.target))
         {
             var original = new HashSet<Cell>();
@@ -1104,18 +1109,60 @@ final class StreetTraffic
     {
         Lane through = lane(cell, heading, heading, track, track);
         double shift = tracks(cell) == 1 ? 3 : 1;
+        if (!departure && connectedTo(cell, through.target))
+            shift = tracks(cell) == 1 ? 6 : 2;
         if (track > 0 || through.bend != null || ramp(cell, heading)) shift = 0;
         return new Lane(through, departure, shift);
     }
 
-    // Se una strada è stata demolita, il viaggio finisce nell'ultima casella ancora percorribile.
+    // Un percorso può terminare prima dell'asfalto, per esempio davanti a una
+    // coda o su un anello. Prosegue diritto, poi prova le due svolte senza inversioni.
+    private Direction continuation(Cell cell, Direction in)
+    {
+        if (gateway(cell, in) || connectedTo(cell, cell.next(in))) return in;
+        Direction right = DIRECTIONS[(in.ordinal() + 1) % 4];
+        if (connectedTo(cell, cell.next(right))) return right;
+        Direction left = right.opposite();
+        if (connectedTo(cell, cell.next(left))) return left;
+        return null;
+    }
+
+    // Sui tratti di passaggio si accosta solo davanti a un accesso sul lato
+    // della propria corsia. Mai al centro di un incrocio o in sorpasso.
+    private Direction finishOrContinue(Vehicle v, Cell cell, Direction in)
+    {
+        Direction next = continuation(cell, in);
+        if (next == null) return null;
+        if (next == in && !junction(cell) && bend(cell) == null && !ramp(cell, in) && v.lane.track == 0)
+        {
+            Direction right = DIRECTIONS[(in.ordinal() + 1) % 4];
+            Entrance curb = new Entrance(cell, right);
+            if (trips.serves(curb))
+            {
+                v.destination = curb;
+                return null;
+            }
+        }
+        v.destination = null;
+        return next;
+    }
+
+    // Il termine dell'itinerario non implica che l'auto sia arrivata.
     private void enterBlock(Vehicle vehicle, double pace)
     {
         Cell cell = vehicle.lane.target;
         Direction in = vehicle.lane.out;
         Direction out = vehicle.remaining.pollFirst();
         vehicle.starting = false;
-        vehicle.lastBlock = out == null || (!connectedTo(cell, cell.next(out)) && !gateway(cell, out));
+        if (out != null && !connectedTo(cell, cell.next(out)) && !gateway(cell, out))
+        {
+            vehicle.remaining.clear();
+            vehicle.destination = null;
+            out = null;
+        }
+        if (out == null && vehicle != shuttle && vehicle.kind != Kind.FREIGHT && !vehicle.bike)
+            out = finishOrContinue(vehicle, cell, in);
+        vehicle.lastBlock = out == null;
         if (vehicle.lastBlock) out = in;
         int track = chooseTrack(vehicle, cell, in, out, pace);
         if (vehicle.lastBlock && vehicle.destination != null)
@@ -1674,7 +1721,11 @@ final class StreetTraffic
         v.beyond = beyond;
         if (parking)
         {
-            if (t == 1) v.arrived = true;
+            if (t == 1)
+            {
+                v.arrived = true;
+                v.brakes = 0.32;
+            }
         }
         else if (v.lastBlock && t == 0.5) v.arrived = true;
         else if (t == 1 && !outside(lane.target)) enterBlock(v, pace);
@@ -1806,17 +1857,21 @@ final class StreetTraffic
             Vehicle current = vehicles.get(i);
             int id = current.id;
             boolean flowCar = id > FREIGHT_ID;
-            boolean wanted = id < cars || id == MAX_CARS && cycling || flowCar && population > 0;
             if (blastCenter != null && !valid(current)) continue;
             // Se una demolizione blocca le nuove partenze, i mezzi in viaggio raggiungono
             // comunque l'ultimo tratto percorribile. Chi ha un ingresso termina la manovra.
             if (current == shuttle && current.arrived) continue;
-            boolean finishTrip = current == shuttle || current.kind == Kind.FREIGHT || population > 0 && (flowCar || roadCount == 0
-                    || current.destination != null || !current.bike && streetStates.containsKey(current.lane.cell));
-            // L'attesa regola le precedenze, mai la durata del viaggio. Anche chi
-            // si ferma prima del tratto congestionato conserva il posto in fila.
-            if (current.arrived || (!wanted && !finishTrip))
+            // Il calo di domanda limita le nuove partenze, non cancella le auto in viaggio.
+            boolean stopCycling = current.bike && !cycling && current.destination == null && roadCount > 0;
+            if (current.arrived || stopCycling)
             {
+                // Una breve sosta con gli stop accesi rende visibile l'arrivo al marciapiede.
+                if (current.arrived && current.brakes > 0 && current.destination != null
+                        && current.kind != Kind.FREIGHT && connectedTo(current.lane.cell, current.lane.target))
+                {
+                    current.brakes = Math.max(0, current.brakes - dt);
+                    continue;
+                }
                 current.opacity -= dt * 1.5;
                 if (current.opacity <= 0)
                 {

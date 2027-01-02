@@ -252,6 +252,81 @@ class StreetTrafficTest
     }
 
     @Test
+    void aCarKeepsDrivingOnACircuitWithoutExitsOrBuildings()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 12, 12);
+        for (int i = 2; i <= 8; i++)
+        {
+            traffic.updateRoad(new Cell(i, 2), true);
+            traffic.updateRoad(new Cell(i, 8), true);
+            traffic.updateRoad(new Cell(2, i), true);
+            traffic.updateRoad(new Cell(8, i), true);
+        }
+        var car = traffic.advance(0.05, 200, 80, 1, 0).get(0);
+        double distance = 0;
+        for (int i = 0; i < 1400; i++)
+        {
+            var previous = car.position;
+            assertTrue(traffic.advance(0.05, 200, 80, 1, 0).contains(car));
+            assertFalse(car.arrived);
+            assertEquals(1, car.opacity);
+            double step = previous.distance(car.position);
+            assertTrue(step < 2);
+            distance += step;
+        }
+        assertTrue(distance > 2 * 24 * 31);
+    }
+
+    @Test
+    void carsPassAnIntersectionAndPullOverOnlyAtARightHandEntrance()
+    {
+        var traffic = new StreetTraffic(new Random(5));
+        traffic.reset(31, 20, 20);
+        for (int col = 2; col <= 14; col++) traffic.updateRoad(new Cell(5, col), true);
+        traffic.updateRoad(new Cell(4, 5), true);
+        var cars = traffic.advance(0, 200, 0, 1, 0);
+        var car = new StreetTraffic.Vehicle(0, traffic.lane(new Cell(5, 4), Direction.EAST, Direction.EAST));
+        car.opacity = 1;
+        cars.add(car);
+        traffic.updateBuilding(new Cell(6, 5), ConstructionType.RESIDENTIAL);
+        traffic.updateBuilding(new Cell(4, 6), ConstructionType.COMMERCIAL);
+        Cell shop = new Cell(6, 8);
+        traffic.updateBuilding(shop, ConstructionType.COMMERCIAL);
+        for (int i = 0; i < 200 && !car.arrived; i++)
+        {
+            assertTrue(traffic.advance(0.05, 200, 80, 1, 0).contains(car));
+            assertEquals(1, car.opacity);
+            if (car.lastBlock && car.progress > 0.4) traffic.updateBuilding(shop, null);
+        }
+        assertTrue(car.arrived);
+        assertEquals(shop, car.destination.building());
+        assertEquals(new Cell(5, 8), car.lane.cell);
+        assertEquals(1, car.progress);
+        assertEquals(5 * 31 + 26, car.position.getY(), 0.001);
+        assertTrue(car.brakes > 0);
+        traffic.advance(0.1, 200, 80, 1, 0);
+        assertEquals(1, car.opacity);
+    }
+
+    @Test
+    void extendingADeadEndBeforeArrivalKeepsTheSameCarMoving()
+    {
+        var traffic = new StreetTraffic(new Random(8));
+        traffic.reset(31, 20, 20);
+        for (int col = 0; col <= 13; col++) traffic.updateRoad(new Cell(3, col), true);
+        var car = traffic.advance(0.05, 200, 80, 1, 0).get(0);
+        for (int i = 0; i < 500 && !car.lastBlock; i++) traffic.advance(0.05, 200, 80, 1, 0);
+        assertTrue(car.lastBlock);
+        assertFalse(car.arrived);
+        for (int col = 14; col <= 16; col++) traffic.updateRoad(new Cell(3, col), true);
+        for (int i = 0; i < 300 && !car.arrived; i++)
+            assertTrue(traffic.advance(0.05, 200, 80, 1, 0).contains(car));
+        assertTrue(car.arrived);
+        assertEquals(new Cell(3, 16), car.lane.cell);
+    }
+
+    @Test
     void demolitionFurtherAlongTheRouteStopsTheCarBeforeTheGap()
     {
         var traffic = new StreetTraffic(new Random(9));
@@ -307,11 +382,19 @@ class StreetTrafficTest
                 if (i % 5 == 0 || j % 5 == 0) traffic.updateRoad(new Cell(i + 2, j + 2), true);
             }
         }
+        // La rete ha uscite reali per smaltire il traffico dopo l'ora di punta.
+        for (int row = 2; row <= 22; row += 5)
+            for (int col = 0; col < 32; col++) traffic.updateRoad(new Cell(row, col), true);
         for (int i = 0; i < 75; i++) traffic.advance(0.1, 20 + i * 0.1, 3250, 0, 0);
         var vehicles = traffic.advance(0.1, 27.5, 3250, 0, 0);
         assertEquals(9, vehicles.stream().filter(v -> !v.bike).count());
         assertEquals(1, vehicles.stream().filter(v -> v.bike).count());
+        var daytime = vehicles.stream().filter(v -> !v.bike).toList();
         for (int i = 0; i < 20; i++) traffic.advance(0.1, 200 + i * 0.1, 3250, 1, 0);
+        assertTrue(vehicles.containsAll(daytime));
+        assertTrue(daytime.stream().allMatch(v -> v.opacity == 1));
+        for (int i = 20; i < 800; i++) traffic.advance(0.1, 200 + i * 0.1, 3250, 1, 0);
+        assertTrue(daytime.stream().allMatch(v -> v.beyond > v.kind.halfLength));
         assertEquals(3, vehicles.size());
         assertFalse(vehicles.get(0).bike);
         assertNotNull(getClass().getResource("/music-effects/wet_tires.wav"));

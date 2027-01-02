@@ -263,9 +263,8 @@ class ControllerTest {
         assertEquals(0, restored.createProgress().restoreController().getMailbox().getUnreadCount());
     }
 
-    /** Verifica la consegna al tick 508, la scelta e il salvataggio della posta. */
     @Test
-    void lodgeWarningArrivesAt508OnlyForMembersAndSurvivesSaving() {
+    void disabledUfoSendsNoWarningAndPreservesLodgeMembership() {
         Controller member = new Controller(new Grid(), new StandardPolicy(), 2500, 507, 0);
         assertTrue(member.chooseFreemasonry(FreemasonryChoice.ACCEPTED));
         assertFalse(member.getMailbox().hasMessages());
@@ -273,10 +272,12 @@ class ControllerTest {
         member.updateOfOneTick();
 
         assertEquals(508, member.getCurrentTick());
-        assertEquals(1, member.getMailbox().getMessages().size());
-        assertEquals("lodge_ufo_warning", member.getMailbox().getMessages().get(0).getId());
-        assertEquals(508, member.getMailbox().getMessages().get(0).getReceivedTick());
-        assertEquals(1, member.createProgress().restoreController().getMailbox().getMessages().size());
+        assertFalse(member.isUfoScheduled());
+        assertFalse(member.getMailbox().hasMessages());
+        Controller loaded = member.createProgress().restoreController();
+        assertEquals(FreemasonryChoice.ACCEPTED, loaded.getFreemasonryChoice());
+        assertFalse(loaded.isUfoScheduled());
+        assertFalse(loaded.getMailbox().hasMessages());
 
         Controller nonMember = new Controller(new Grid(), new StandardPolicy(), 2500, 507, 0);
         assertTrue(nonMember.chooseFreemasonry(FreemasonryChoice.DECLINED));

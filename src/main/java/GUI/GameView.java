@@ -26,7 +26,9 @@ import javafx.geometry.Side;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.beans.binding.BooleanExpression;
@@ -135,6 +137,9 @@ public final class GameView implements GameObserver
     private boolean defeatSoundPlayed;
     private volatile boolean tickInProgress;
     private final TickGate tickGate = new TickGate();
+    private final PauseTransition tickHold = new PauseTransition(Duration.millis(600));
+    private boolean longPressHandled;
+    private int messagesBeforeTick;
     private final PauseTransition coastalDemo = new PauseTransition(Duration.seconds(3));
     private final PauseTransition tickCooldown = new PauseTransition(Duration.millis(TickGate.COOLDOWN_MILLIS));
     private final AtomicBoolean refreshScheduled = new AtomicBoolean(false);
@@ -319,29 +324,56 @@ public final class GameView implements GameObserver
     {
         tickCooldown.setOnFinished(event ->
         {
-            tickGate.finishCooldown();
+            int remaining = tickGate.finishCooldown();
             if (!closed && !eventAnimationView.isTsunamiAnimationRunning()
                     && !eventAnimationView.isEarthquakeAnimationRunning()
                     && !eventAnimationView.isMissileAnimationRunning()
                     && !eventAnimationView.isExplosionAnimationRunning())
             {
                 nextTurnButton.setDisable(false);
+                if (remaining > 0 && canContinueTicks()) advanceTickInBackground(remaining);
             }
         });
         nextTurnButton.setMaxWidth(Double.MAX_VALUE);
         nextTurnButton.setFocusTraversable(false);
         nextTurnButton.setStyle("-fx-focus-color: transparent;" + "-fx-faint-focus-color: transparent;");
-        nextTurnButton.setOnAction(
-                new EventHandler<ActionEvent>()
-                {
-                    // Avvia l'elaborazione del prossimo tick in background.
-                    @Override
-                    public void handle(ActionEvent event)
-                    {
-                        advanceTickInBackground();
-                    }
-                }
-        );
+        nextTurnButton.setTooltip(new Tooltip("Click for one tick. Hold for up to five ticks, stopping at events."));
+        nextTurnButton.setOnAction(event -> advanceTickInBackground(1));
+        nextTurnButton.addEventFilter(MouseEvent.MOUSE_PRESSED, event ->
+        {
+            if (event.getButton() != MouseButton.PRIMARY) return;
+            longPressHandled = false;
+            tickHold.playFromStart();
+        });
+        nextTurnButton.addEventFilter(MouseEvent.MOUSE_RELEASED, event ->
+        {
+            if (event.getButton() != MouseButton.PRIMARY) return;
+            tickHold.stop();
+            if (longPressHandled) nextTurnButton.disarm();
+        });
+        nextTurnButton.setOnMouseExited(event -> tickHold.stop());
+        tickHold.setOnFinished(event ->
+        {
+            if (closed || !nextTurnButton.isArmed() || nextTurnButton.isDisabled()) return;
+            longPressHandled = true;
+            // Impedisce al rilascio del mouse di aggiungere un sesto turno.
+            nextTurnButton.disarm();
+            gridView.cancelDemolition();
+            advanceTickInBackground(TickGate.LONG_PRESS_TICKS);
+        });
+    }
+
+    private boolean matchInProgress()
+    {
+        return controller.matchCalendar().matchTime() >= 0 && gridView.getDayNight().getCityLife().match.hasOpenStadium();
+    }
+
+    // Controlla di nuovo al termine della pausa: la mappa può cambiare anche tra due tick.
+    private boolean canContinueTicks()
+    {
+        return canInteract() && !sea.isVisible() && controller.getActiveEventType() == null
+                && !controller.hasPendingExplosions() && !fireResponseActive() && !matchInProgress()
+                && controller.getMailbox().getMessageCount() == messagesBeforeTick;
     }
 
     // Il dialogo si apre prima di occupare il turno. Chiudendolo si torna alla stessa azione.
@@ -363,7 +395,7 @@ public final class GameView implements GameObserver
             if (advance)
             {
                 onClock();
-                advanceTickInBackground();
+                advanceTickInBackground(1);
             }
         });
         day.pauseForTickChoice();
@@ -371,7 +403,7 @@ public final class GameView implements GameObserver
     }
 
     // Il modello lavora su un solo thread; durante il calcolo la GUI non puo modificarlo.
-    private void advanceTickInBackground()
+    private void advanceTickInBackground(int ticks)
     {
         if (closed || tickInProgress || sea.isVisible() || gameRoot.isDisabled() || nextTurnButton.isDisabled()
                 || blockingAnimation() || controller.isGameOver() || controller.isFreemasonryInvitationPending()
@@ -379,12 +411,15 @@ public final class GameView implements GameObserver
         {
             return;
         }
-        if (controller.matchCalendar().matchTime() >= 0 && gridView.getDayNight().getCityLife().match.hasOpenStadium())
+        if (matchInProgress())
         {
             confirmMatchSkip();
             return;
         }
-        if (!tickGate.tryStart()) return;
+        messagesBeforeTick = controller.getMailbox().getMessageCount();
+        // Durante un evento già in corso ogni pressione mantiene il passo singolo.
+        if (ticks > 1 && !canContinueTicks()) ticks = 1;
+        if (!tickGate.tryStart(ticks)) return;
 
         final Controller.TickCheckpoint checkpoint;
         try
@@ -469,7 +504,7 @@ public final class GameView implements GameObserver
         {
             syncRain();
             showTickFeedback(criminalActivityCreated);
-            if (controller.getCurrentTick() == 508 && controller.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
+            if (controller.getCurrentTick() == 508 && controller.isUfoScheduled())
             {
                 // Arresta anche l'eventuale animazione iniziata prima
                 // dei cinque turni riservati all'avvistamento.
@@ -479,7 +514,7 @@ public final class GameView implements GameObserver
             updateDisplayedState();
             // L'incontro si avvia solo avanzando al tick 510, non ricaricando
             // una partita già salvata su quel numero di tick.
-            if (controller.getCurrentTick() == 510 && controller.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
+            if (controller.getCurrentTick() == 510 && controller.isUfoScheduled())
             {
                 closeSea();
             }
@@ -489,6 +524,10 @@ public final class GameView implements GameObserver
                 sea.startEncounter();
                 controller.registerSeaMonsterEncounter();
             }
+            if (!canContinueTicks() || criminalActivityCreated || controller.wasTerroristicGroupCreated()
+                    || controller.didBlackoutOccurThisTick() || controller.wasTsunamiReconstructionCompletedThisTick()
+                    || controller.getRemovedCriminalActivities() > 0 || controller.getRemovedTerroristicGroups() > 0)
+                tickGate.cancelSequence();
         }
         finally
         {
@@ -871,6 +910,7 @@ public final class GameView implements GameObserver
         });
         gameScene.addEventFilter(MouseEvent.ANY, event ->
         {
+            if (event.getEventType() == MouseEvent.MOUSE_PRESSED) tickGate.cancelSequence();
             if (tickInProgress) event.consume();
         });
         gameScene.addEventFilter(ActionEvent.ACTION, event ->
@@ -1975,6 +2015,8 @@ public final class GameView implements GameObserver
     {
         closed = true;
         coastalDemo.stop();
+        tickHold.stop();
+        tickGate.cancelSequence();
         tickCooldown.stop();
         if (performanceTimer != null)
         {

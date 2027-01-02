@@ -185,9 +185,8 @@ class SimulationTest {
         assertFalse(at500.chooseFreemasonry(FreemasonryChoice.ACCEPTED));
     }
 
-    /** Verifica la pausa degli eventi nei cinque turni attorno all'UFO. */
     @Test
-    void ufoQuietPeriodStopsActiveEventAndBlocksNewEventsThroughTick512()
+    void disabledUfoLeavesEventsRunningThroughTick512()
     {
         Simulation member = new Simulation(city, grid, 506, 0);
         member.restoreFreemasonryChoice(FreemasonryChoice.ACCEPTED);
@@ -204,21 +203,20 @@ class SimulationTest {
         {
             member.updateOfOneTick();
             assertEquals(tick, member.getCurrentTick());
-            assertFalse(member.isEventActive());
-            member.startEvent(event);
-            assertFalse(member.isEventActive());
+            assertTrue(member.isEventActive());
+            assertFalse(member.isUfoScheduled());
         }
 
-        verify(event).end();
-        verify(event).updateOfOneTick();
+        verify(event, never()).end();
+        verify(event, times(6)).updateOfOneTick();
 
-        Simulation nonMember = new Simulation(city, grid, 508, 0);
-        nonMember.restoreFreemasonryChoice(FreemasonryChoice.DECLINED);
+        Simulation anotherMember = new Simulation(city, grid, 508, 0);
+        anotherMember.restoreFreemasonryChoice(FreemasonryChoice.ACCEPTED);
         Event ordinaryEvent = mock(Event.class);
         when(ordinaryEvent.canBeChosen(508)).thenReturn(true);
         when(ordinaryEvent.canStart()).thenReturn(true);
-        nonMember.startEvent(ordinaryEvent);
-        assertTrue(nonMember.isEventActive());
+        anotherMember.startEvent(ordinaryEvent);
+        assertTrue(anotherMember.isEventActive());
     }
 
     // Verifica che la loggia rimossa possa ricomparire al tick successivo.

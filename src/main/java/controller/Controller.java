@@ -398,7 +398,7 @@ public final class Controller
             deliverMissileWarning();
         }
 
-        if (simulation.getCurrentTick() == 508 && simulation.getFreemasonryChoice() == FreemasonryChoice.ACCEPTED)
+        if (simulation.getCurrentTick() == 508 && isUfoScheduled())
         {
             deliverLodgeWarning();
         }
@@ -409,6 +409,8 @@ public final class Controller
 
         return showCrimeWarning;
     }
+
+    public boolean isUfoScheduled() { return simulation.isUfoScheduled(); }
 
     // Indica se il giocatore deve ancora rispondere all'invito alla loggia.
     public boolean isFreemasonryInvitationPending()

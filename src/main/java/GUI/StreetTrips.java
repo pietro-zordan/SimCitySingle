@@ -152,8 +152,7 @@ final class StreetTrips
         for (int offset : new int[]{0, 1, 3})
         {
             var entrance = new Entrance(street, DIRECTIONS[(side.ordinal() + offset) % 4]);
-            ConstructionType type = buildings.get(entrance.building());
-            if (type != null && model.Traffic.DEMAND.containsKey(type)) return entrance;
+            if (serves(entrance)) return entrance;
         }
         return null;
     }
@@ -237,6 +236,12 @@ final class StreetTrips
         throw new IllegalArgumentException("Celle non adiacenti");
     }
 
+    boolean serves(Entrance entrance)
+    {
+        ConstructionType type = buildings.get(entrance.building());
+        return type != null && model.Traffic.DEMAND.containsKey(type);
+    }
+
     boolean exists(Entrance entrance) { return buildings.containsKey(entrance.building()); }
     boolean isPort(Entrance entrance) { return buildings.get(entrance.building()) == ConstructionType.PORT; }
 
@@ -284,8 +289,9 @@ final class StreetTrips
                     if (!roads.contains(next) || excluded.contains(next) || !connected.test(cell, next)) continue;
                     // Le nuove partenze ordinarie possono aggirare un blocco. Le consegne
                     // e i tragitti locali mantengono la loro destinazione originale.
-                    if (ends != null && closed.test(next)) continue;
+                    // Una coda rallenta la strada, ma non la trasforma in un vicolo cieco.
                     connections++;
+                    if (ends != null && closed.test(next)) continue;
                     if (incoming.containsKey(next)) continue;
                     incoming.put(next, out);
                     queue.addLast(next);
@@ -297,7 +303,7 @@ final class StreetTrips
     }
 
     // Raggiunge un edificio o un'altra uscita. In assenza di entrambi sceglie un capo
-    // della strada o, su un circuito chiuso, il punto più distante dalla partenza.
+    // della strada. Su un circuito chiuso il punto più lontano è solo una tappa.
     ArrayDeque<Direction> plan(Cell start, boolean cycling, int rows, int columns, Random random)
     {
         var addresses = new ArrayList<Cell>();

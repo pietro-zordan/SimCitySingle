@@ -1,186 +1,324 @@
 # SimCity Lite — Manuale di gioco
 
-## Obiettivo del gioco
+Edizione **Città sul mare**. Il manuale descrive le regole della partita, i costi e gli effetti delle scelte del giocatore.
 
-SimCity Lite è un piccolo simulatore gestionale in cui bisogna far crescere una città mantenendo sotto controllo **budget, popolazione, economia, inquinamento, felicità, energia e posti di lavoro**.
+## 1. Obiettivo e avanzamento della partita
 
-La città si sviluppa su una griglia che può espandersi automaticamente quando lo spazio disponibile sta per esaurirsi.
+La città parte con **2.500 €**. L'obiettivo è far crescere la popolazione e sviluppare un'economia in grado di sostenere la manutenzione, controllando energia, lavoro, inquinamento, felicità e traffico.
 
-La partita inizia con **2500 €**.
+- **Budget**: denaro disponibile per costruzioni, acquisti e altri pagamenti.
+- **Economy**: entrate ordinarie della città per turno, prima della manutenzione.
+- **Population**: abitanti presenti.
+- **Unemployed / vacant jobs**: abitanti senza lavoro e posti di lavoro non coperti.
+- **Happiness / Pollution**: felicità e inquinamento complessivi, espressi in punti.
+- **Next Tick**: avanza di un turno, aggiornando la simulazione. Tenendo premuto il pulsante si possono avanzare fino a cinque turni consecutivi; la sequenza si interrompe quando un evento o un'altra situazione richiede attenzione.
 
-## Costruzione della città
+Il tempo di gioco e i tick non coincidono: alcuni servizi, come le consegne portuali e le partite di calcio, dipendono anche dal tempo che trascorre mentre la partita è aperta.
 
-La prima strada può essere costruita liberamente. Tutte le strade successive devono essere adiacenti a una strada già esistente. Per costruire un tratto di strada, seleziona **Road** e trascina dalla casella iniziale a quella finale sulla stessa riga o colonna; il tratto viene costruito quando rilasci il mouse.
+## 2. Mappa e costruzioni
 
-Gli altri edifici devono invece essere costruiti accanto a una strada. Alcune costruzioni diventano disponibili solo più avanti nella partita oppure richiedono particolari condizioni, come un numero sufficiente di lavoratori.
+Gli edifici devono essere costruiti su celle libere accanto a una strada. Il porto deve trovarsi anche sulla costa; lo stadio richiede uno spazio libero di 3 × 3 celle con una strada lungo almeno un lato. Le costruzioni possono richiedere energia disponibile, personale, condizioni ambientali o un determinato tick di sblocco.
 
-Costi base principali:
+È possibile iniziare reti stradali indipendenti in punti differenti della mappa. La griglia supporta dimensioni da 20 × 20 a 40 × 40. Quando l'occupazione raggiunge il 99%, la mappa si espande di dieci celle per dimensione, fino al limite di 40. L'espansione può essere rimandata durante una ricostruzione assicurativa.
 
-| Costruzione | Costo base |
+### Costi e disponibilità
+
+Prezzi base in euro, prima di eventuali modifiche dovute alla politica cittadina. La manutenzione è addebitata a ogni tick.
+
+| Costruzione | Costo | Manutenzione/tick | Disponibilità |
+| --- | ---: | ---: | --- |
+| Strada classica | 50 | 2 | Inizio |
+| Zona residenziale | 200 | 5 | Inizio |
+| Zona commerciale | 300 | 30 | Inizio, 30 disoccupati |
+| Zona industriale | 600 | 200 | Inizio, 100 disoccupati e inquinamento < 3.500 |
+| Parco | 150 | 10 | Inizio |
+| Centrale elettrica | 800 | 40 | Inizio |
+| Banca | 800 | 60 | Tick 30 |
+| Impresa edile | 1.000 | 40 | Tick 40 |
+| Polizia | 1.200 | 120 | Tick 50 |
+| Impianto di trattamento rifiuti | 1.700 | 160 | Tick 70 |
+| Base militare | 2.250 | 300 | Tick 80 |
+| Vigili del fuoco | 1.500 | 150 | Tick 120 |
+| Porto | 75.000 | 250 | Tick 400 |
+| Stadio | 150.000 | — | Tick 650 |
+| Casinò | 250.000 | 500 | Tick 850 |
+| Centrale nucleare | 3.000 | 250 | Quando occorre estendere la rete energetica |
+
+Le strade non possono essere demolite; possono essere potenziate se lo spazio e gli innesti lo consentono. Per demolire altri edifici occorre almeno un'impresa edile alimentata. Ogni impresa alimentata mette a disposizione un intervento; ogni intervento utilizzato torna disponibile dopo 10 tick.
+
+## 3. Strade, traffico e congestione
+
+Con la congestione attiva sono disponibili cinque categorie stradali, anche sulle mappe 20 × 20.
+
+| Categoria | Larghezza (celle) | Capacità | Costo per tratto | Manutenzione per tratto/tick |
+| --- | ---: | ---: | ---: | ---: |
+| Classica | 1 | 100 | 50 € | 2 € |
+| 4 corsie | 1 | 250 | 150 € | 4 € |
+| 6 corsie | 2 | 450 | 300 € | 7 € |
+| Superstrada | 2 | 800 | 600 € | 12 € |
+| Autostrada | 3 | 1.500 | 1.000 € | 20 € |
+
+Per realizzare un percorso, selezionare la categoria stradale e trascinare sulla mappa. Si possono costruire rettilinei e percorsi con svolte, purché tutta la fascia sia libera e gli innesti siano compatibili. Le strade larghe non consentono normali incroci laterali attraverso lo spartitraffico; per collegare categorie differenti bisogna rispettare geometria e ordine delle categorie.
+
+### Domanda di traffico
+
+Il carico dipende dagli edifici, dalla popolazione, dall'organico e dagli spostamenti generati dalla città. I principali valori base sono:
+
+| Origine | Domanda base |
 | --- | ---: |
-| Strada | 50 € |
-| Zona residenziale | 200 € |
-| Zona commerciale | 300 € |
-| Zona industriale | 600 € |
-| Parco | 150 € |
-| Centrale elettrica | 800 € |
-| Banca | 800 € |
-| Impresa edile | 1000 € |
-| Stazione di polizia | 1200 € |
-| Base militare | 2250 € |
-| Impianto di trattamento rifiuti | 1700 € |
-| Centrale nucleare | 3000 € |
+| Residenziale | 30 |
+| Commerciale | 20 |
+| Industriale | 50 |
+| Parco | 5 |
+| Centrale elettrica / nucleare | 15 / 25 |
+| Banca / impresa edile | 15 / 30 |
+| Polizia / vigili del fuoco | 15 / 15 |
+| Base militare | 25 |
+| Impianto rifiuti | 40 |
+| Porto | 150 |
+| Stadio | 120 (360 durante una partita) |
+| Casinò | 60 |
 
-Le politiche cittadine possono modificare alcuni prezzi.
+La domanda effettiva non è necessariamente uguale al valore base: per esempio, la domanda delle abitazioni è proporzionale agli abitanti e quella degli edifici economici alimentati all'organico; un negozio in sciopero non genera domanda.
 
-Le strade non possono essere demolite. Per demolire le altre costruzioni serve almeno un'**impresa edile alimentata**; il numero di demolizioni disponibili dipende dalle imprese edili presenti e si rinnova periodicamente.
+### Effetti della congestione
 
-## Espansione della mappa
+| Carico rispetto alla capacità | Livello | Perdita economica di riferimento | Velocità relativa | Inquinamento per tratto |
+| --- | --- | ---: | ---: | ---: |
+| Fino al 60% | Scorrevole | 0% | 100% | 0 |
+| Oltre 60%–85% | Moderato | 0% | 88% | 0 |
+| Oltre 85%–100% | Intenso | 10% | 70% | 0 |
+| Oltre 100%–150% | Congestione | 25% | 48% | +10 |
+| Oltre 150% | Blocco | 50% | 30% | +25 |
 
-Quando la città è quasi completamente occupata, la griglia si espande automaticamente senza modificare le costruzioni già presenti. Dopo la prima espansione diventano disponibili i controlli per zoomare e spostarsi sulla mappa.
+La perdita effettiva di un edificio dipende dai percorsi utilizzati, non semplicemente dalla strada adiacente. La congestione può ridurre i guadagni di industrie e negozi, peggiorare la felicità delle abitazioni, ritardare le consegne al porto e ostacolare i vigili del fuoco.
 
-## Popolazione, lavoro ed economia
+Il pulsante di visualizzazione della congestione consente di individuare i tratti critici. Disattivando la congestione nelle impostazioni si eliminano domanda e penalità del traffico, e le strade avanzate vengono convertite in strade classiche senza addebiti o rimborsi. Riattivare l'opzione non ricostruisce automaticamente le categorie precedenti.
 
-Le zone residenziali ospitano gli abitanti della città. Se sono alimentate, la popolazione cresce; se rimangono senza corrente, la popolazione diminuisce e la zona può infine scomparire.
+## 4. Popolazione, occupazione ed economia
 
-Le zone commerciali e industriali offrono posti di lavoro e producono denaro. Per costruirle deve essere disponibile un numero sufficiente di cittadini senza lavoro.
+Una zona residenziale può ospitare fino a **50 abitanti**. Se alimentata, la popolazione cresce; senza corrente diminuisce e l'edificio può infine scomparire.
 
-Il valore **Economy** indica quanto la città sta producendo economicamente in quel momento. Non rappresenta il denaro già disponibile: quello è il **Budget**. L'economia deriva soprattutto dalla produzione delle zone commerciali e industriali alimentate, può essere modificata dalla policy attiva e può essere ridotta da effetti negativi come le attività criminali.
+I posti di lavoro degli edifici alimentati vengono coperti in funzione della popolazione disponibile. In caso di carenza di abitanti, i lavoratori sono ripartiti proporzionalmente fra i posti disponibili. Un blackout libera i posti dell'edificio; lo sciopero, invece, mantiene i lavoratori assegnati.
 
-La produzione dei singoli edifici economici cresce gradualmente nel tempo finché rimangono alimentati. Con organico completo, senza congestione né modificatori, le industrie producono inizialmente 170 € e fino a 595 € per turno. Le industrie possono produrre molto più dei commerciali, ma richiedono più lavoratori, consumano più energia, generano più inquinamento e hanno costi di manutenzione maggiori.
+| Parametro | Zona commerciale | Zona industriale |
+| --- | ---: | ---: |
+| Posti di lavoro | 30 | 100 |
+| Consumo elettrico | 200 | 1.000 |
+| Produzione iniziale/tick | 50 € | 170 € |
+| Produzione ordinaria a piena maturità/tick | 150 € | 595 € |
+| Inquinamento a piena attività | +150 | +600 |
+| Felicità a piena attività | +150 | −200 |
 
-A ogni turno il gioco usa quindi, in modo semplificato, questa relazione:
+La crescita economica naturale aumenta di 0,03 per tick di attività fino al moltiplicatore 3 per i negozi e 3,5 per le industrie. I ricavi effettivi dipendono anche dal personale, dalla politica cittadina, dagli eventi e dal traffico. Un edificio economico senza energia o senza lavoratori non produce; un negozio in sciopero sospende l'attività.
 
-**variazione del Budget = Economy - costi di manutenzione**
+### Bilancio e fallimento
 
-A questo risultato possono poi aggiungersi altri costi o effetti, per esempio eventi, assicurazioni o rimborso dei prestiti. Se un edificio commerciale o industriale non è alimentato, non produce economia.
+In condizioni ordinarie:
 
-## Energia
+**Variazione del budget = Economy − manutenzione complessiva**
 
-Le centrali elettriche alimentano le costruzioni vicine entro la propria area di copertura.
+Si aggiungono poi entrate straordinarie, acquisti, eventi, rimborsi e altri costi. Anche l'amministrazione genera costi progressivi per popolazione:
 
-Ogni edificio consuma una quantità diversa di energia. Se una centrale non riesce ad alimentare tutto, alcune costruzioni vengono scollegate; quando torna disponibile energia sufficiente, vengono ricollegate automaticamente.
+| Fascia di abitanti | Costo per abitante nella fascia/tick |
+| --- | ---: |
+| Primi 500 | 0 € |
+| Da 501 a 1.500 | 0,25 € |
+| Da 1.501 a 3.000 | 0,50 € |
+| Oltre 3.000 | 0,80 € |
 
-La rete cittadina ha inoltre una capacità massima complessiva di **10000**. Se una nuova costruzione supererebbe questo limite, non può essere piazzata finché la rete non viene estesa.
+Il costo totale viene arrotondato in euro. La manutenzione è dovuta anche quando un edificio non genera reddito. Il fallimento avviene dopo **15 tick consecutivi** con budget negativo ed economia inferiore alla manutenzione; se una delle due condizioni cessa, il contatore si azzera.
 
-Quando la rete si avvicina al limite compare la **centrale nucleare** tra le costruzioni disponibili. Una centrale nucleare costa **3000 €** e aumenta la capacità massima della rete di **10000**. La centrale nucleare può essere costruita anche quando la rete è già al limite, proprio perché serve a estenderla.
+## 5. Energia
 
-La centrale nucleare ha però effetti negativi su felicità (−800) e inquinamento (+300). Se viene rimossa o distrutta, provoca un'esplosione che può danneggiare le costruzioni vicine; le strade non vengono distrutte dall'esplosione.
+Una centrale elettrica ordinaria genera fino a **6.000 unità** e serve le celle entro tre caselle nelle due direzioni (area 7 × 7, esclusa la centrale stessa). Quando la capacità locale non basta, gli edifici possono perdere alimentazione e vengono ricollegati quando torna disponibile energia sufficiente.
 
-Gli edifici senza energia sono indicati nella griglia con il simbolo del fulmine.
+La capacità complessiva iniziale della rete è di **10.000 unità**. Non si può aggiungere una costruzione che superi la capacità della rete senza prima estenderla.
 
-## Manutenzione
+La centrale nucleare costa 3.000 € e aumenta la capacità complessiva di 10.000 unità. Non sostituisce le centrali elettriche locali. Produce +300 di inquinamento e −800 di felicità, oltre a 250 € di manutenzione per tick. La rimozione o distruzione può provocare un'esplosione con raggio di quattro celle e reazioni a catena.
 
-Oltre al costo iniziale di costruzione, alcune strutture hanno un **costo di manutenzione per turno**, che viene sottratto dal guadagno della città.
+## 6. Felicità, inquinamento e politiche
 
-Per esempio:
-- strada: 2 € per turno;
-- zona residenziale: 5 €;
-- parco: 10 €;
-- zona commerciale: 30 €;
-- banca: 60 €;
-- impresa edile: 40 €;
-- zona industriale: 200 €;
-- centrale elettrica: 40 €;
-- centrale nucleare: 250 €;
-- porto: 250 €;
-- stazione di polizia: 120 €;
-- impianto di trattamento rifiuti: 160 €.
+- **Parco**: +400 felicità, −250 inquinamento.
+- **Impianto rifiuti**: −1.500 inquinamento quando alimentato, consumo di 400 unità di energia.
+- **Industrie**: non possono essere costruite con inquinamento pari o superiore a 3.500.
+- **Eventi negativi**: possono applicare penalità temporanee alla felicità, che vengono recuperate gradualmente (100 punti per tick quando non si applicano nuove penalità).
+- **Congestione**: può aggiungere inquinamento e ridurre la felicità.
+- La generazione automatica dell'erba è disabilitata.
 
-Per questo motivo non basta costruire molto: bisogna assicurarsi che l'economia riesca a sostenere i costi della città.
+### Politiche cittadine
 
-Se la città rimane per molti turni in una situazione economica critica, può andare incontro al fallimento.
+| Politica | Economia | Inquinamento | Prezzo industria | Prezzo parco |
+| --- | ---: | --- | ---: | ---: |
+| Standard | Invariata | Invariato | 600 € | 150 € |
+| Ambientale | −25% | −25% se positivo, più favorevole se negativo | 700 € | 100 € |
+| Industriale | +25% | +25% se positivo, meno favorevole se negativo | 500 € | 200 € |
 
-## Felicità e inquinamento
+Dopo un cambio di politica occorre attendere **12 tick** prima di cambiarla di nuovo.
 
-Le costruzioni influenzano in modo diverso la città.
+## 7. Banche e assicurazioni
 
-Ogni parco aumenta la felicità di 400 punti e riduce l'inquinamento di 250 punti. Le zone commerciali aumentano moderatamente entrambi, mentre le industrie producono molto inquinamento e riducono la felicità.
+### Prestiti
 
-L'**impianto di trattamento rifiuti** è una struttura costosa da mantenere, ma riduce l'inquinamento della città di 1500 punti quando è alimentato.
+Dal tick 30 si possono costruire banche. È necessaria almeno una banca alimentata per richiedere un prestito.
 
-La generazione automatica dell'erba è attualmente disabilitata.
+- Importo massimo: 1.000 € per banca alimentata.
+- Scadenza: dopo 3 tick.
+- Rimborso: 150% della somma ricevuta.
+- Intervallo minimo fra prestiti: 15 tick.
 
-## Politiche cittadine
+Il rimborso viene addebitato anche se porta il budget sotto zero.
 
-La città può utilizzare tre politiche:
+### Sconti bancari
 
-- **Standard Policy**: comportamento normale;
-- **Environmental Policy**: favorisce la riduzione dell'inquinamento, ma riduce anche l'economia;
-- **Industrial Policy**: favorisce l'economia, aumentando però anche l'inquinamento.
+Ogni banca **alimentata** concede il 5% di sconto sulle assicurazioni e sulla protezione nucleare. Il tetto è del **50%**, raggiunto con 10 banche alimentate. Banche ulteriori aumentano la capacità di prestito, non lo sconto. Senza banche alimentate non è possibile acquistare o estendere le coperture.
 
-La politica non può essere cambiata continuamente: dopo un cambio devono passare **12 turni** prima di poterla modificare di nuovo.
+### Protezione antincendio nucleare
 
-## Banche e prestiti
+Costa 2.000 € per centrale non ancora protetta, prima dello sconto bancario (1.000 € con lo sconto massimo). La protezione viene applicata alle centrali nucleari presenti che ne sono prive. Impedisce la distruzione dovuta a incendi, non a ogni altra causa.
 
-Le banche diventano disponibili più avanti nella partita.
+### Assicurazione tsunami
 
-Una banca alimentata permette di chiedere un prestito. Più banche alimentate sono presenti, maggiore può essere l'importo massimo richiesto.
+Copre gli edifici assicurabili nella fascia di quattro celle da ciascun bordo. Il costo è la somma delle costruzioni ancora da assicurare, meno lo sconto bancario.
 
-Il prestito diventa da restituire dopo 3 turni. L'importo da restituire è pari a **1,5 volte** la somma richiesta, quindi va usato con attenzione.
+| Costruzione | Premio base |
+| --- | ---: |
+| Parco | 60 € |
+| Residenziale | 80 € |
+| Commerciale | 120 € |
+| Industriale / impresa edile | 200 € |
+| Centrale elettrica | 240 € |
+| Banca | 160 € |
+| Polizia / vigili del fuoco | 200 € |
+| Impianto rifiuti | 250 € |
+| Base militare | 300 € |
+| Porto | 1.750 € |
+| Stadio | 4.500 € |
+| Casinò | 7.500 € |
 
-## Protezione avanzata delle centrali nucleari
+Le nuove costruzioni non sono assicurate automaticamente: occorre acquistare un'estensione. Le coperture già acquistate restano valide anche durante un blackout o se non vi sono più banche alimentate.
 
-Se sono presenti almeno una **banca alimentata** e una **centrale nucleare non protetta**, il gioco propone automaticamente di applicare una protezione avanzata contro gli incendi.
+Dopo uno tsunami vengono ricostruiti fino a cinque edifici assicurati per tick; durante la ricostruzione i lotti sono riservati. Gli edifici ripristinano il loro stato precedente, ma le navi e gli ordini perduti di un porto distrutto non vengono ricreati. La centrale nucleare ha una protezione antincendio separata e non rientra nell'assicurazione tsunami.
 
-Il costo base è di **2000 € per centrale nucleare**. Ogni banca alimentata applica uno **sconto del 5%**, fino a un massimo del **50%** (10 banche alimentate). Una centrale nucleare protetta non può essere distrutta da un incendio.
+## 8. Merci, magazzino e porto
 
-## Assicurazione contro lo tsunami
+I negozi possono specializzarsi in **abbigliamento, alimentari o arredamento**. A organico completo un negozio produce una unità della propria merce ogni due tick. Con organico ridotto la produzione è più lenta; blackout e scioperi la sospendono senza perdere il lavoro parziale.
 
-Se è presente almeno una banca alimentata, è possibile acquistare un'**assicurazione contro lo tsunami**.
+Il magazzino è comune a tutta la città e ha una capacità di **150 unità per categoria di prodotto**.
 
-Il prezzo dipende dalle costruzioni presenti nelle zone della mappa che possono essere raggiunte dallo tsunami e dal loro tipo. Ogni banca alimentata applica uno **sconto del 5%** sul costo complessivo, fino a uno sconto massimo del **50%** (10 banche alimentate). Le coperture già acquistate restano valide anche durante un blackout.
+### Commercio marittimo
 
-L'assicurazione copre soltanto gli edifici presenti nel momento in cui viene applicata. Se in seguito vengono costruiti nuovi edifici nella zona a rischio, è necessario premere nuovamente il pulsante dell'assicurazione per estendere la copertura soltanto a quelle nuove costruzioni.
+Il porto è disponibile dal tick 400, costa 75.000 €, richiede una posizione sulla costa accanto a una strada e ha una manutenzione di 250 € per tick. Non genera una rendita fissa: incassa dalle consegne alle portacontainer.
 
-Quando uno tsunami distrugge edifici assicurati, questi vengono ricostruiti gradualmente dopo la fine dell'animazione, mantenendo lo stato che avevano prima della distruzione. Durante la ricostruzione non è possibile costruire nella zona interessata.
+Ogni porto può ricevere al massimo tre navi in una finestra mobile di dodici tick. Il limite è indipendente per ciascun porto e comprende anche le navi in attesa, partite o perdute. Il molo ospita al massimo una nave in servizio e una in attesa.
 
-## Basi militari
+Gli ordini contengono lotti da dieci unità, distribuiti fra una o più categorie di prodotto.
 
-Le **basi militari** diventano disponibili dal **turno 80**. Consumano energia e aumentano l'inquinamento. Una base alimentata può eliminare un gruppo terroristico attivo da almeno **2 turni**; dopo un intervento deve attendere prima di agire di nuovo. La presenza di almeno una base permette inoltre di acquistare la difesa missilistica.
+| Quantità totale richiesta | Ricavo alla consegna |
+| ---: | ---: |
+| 30 unità | 2.500 € |
+| 50 unità | 4.000 € |
+| 100 unità | 7.500 € |
 
-## Difesa missilistica
+Il pagamento avviene una sola volta e soltanto quando sono disponibili tutte le quantità richieste e ogni categoria è raggiungibile attraverso una rete stradale percorribile da almeno un negozio operativo. Il completamento dipende anche dal trasporto dei camion in tempo reale; la congestione può aggiungere ritardi espressi in tick. La sola presenza delle merci in magazzino non garantisce quindi l'incasso.
 
-Nelle fasi avanzate della partita, se hai almeno una **base militare**, puoi acquistare il sistema di difesa missilistica. Il costo base è di **20000 €**: ogni base militare applica uno **sconto del 5% sull'acquisto**, fino al **30%**.
+## 9. Sicurezza e criminalità
 
-Il sistema intercetta fino a **3 missili**. Dopo un'intercettazione puoi ripristinare un utilizzo alla volta oppure premere **Restore to 3** per riportarlo subito alla capacità massima. Ogni utilizzo ripristinato costa **300 €**, senza sconti; se il budget non basta per il ripristino completo, non viene effettuato alcun addebito.
+Le attività criminali possono comparire dal tick 50, con probabilità crescente in base all'economia cittadina, fino al 25% per il tentativo di comparsa. Riducono economia e felicità.
 
-## Attività criminali, terrorismo e polizia
+I gruppi terroristici possono comparire quando la felicità rimane sotto −50 per otto tick o diminuisce bruscamente (almeno 1.200 punti rispetto a uno dei tre tick precedenti). Possono essere presenti fino a tre gruppi; fra nuove comparse intercorrono almeno dieci tick. Ogni gruppo attivo può causare la perdita di 15 abitanti per tick, nei limiti della popolazione presente.
 
-Durante la partita possono comparire delle **attività criminali**, che riducono economia e felicità.
+### Polizia e basi militari
 
-I **gruppi terroristici** causano vittime tra gli abitanti e riducono la popolazione finché restano attivi. Possono essere eliminati dalla polizia soltanto dopo essere rimasti attivi per almeno **5 turni**.
+| Servizio | Sblocco | Intervento | Attesa dopo intervento |
+| --- | ---: | --- | ---: |
+| Polizia alimentata | 50 | Attività criminali attive da almeno 3 tick o gruppi terroristici da almeno 5 | 15 tick |
+| Base militare alimentata | 80 | Gruppi terroristici attivi da almeno 2 tick | 12 tick |
 
-Una stazione di polizia alimentata può eliminare una minaccia alla volta, scegliendo tra attività criminali e gruppi terroristici. Le attività criminali devono essere rimaste attive per almeno **3 turni**. Dopo un intervento la stazione deve attendere prima di poter agire di nuovo.
+### Difesa missilistica
 
-## Eventi casuali
+Il sistema richiede almeno una base militare e ha un costo base di 20.000 €. Lo sconto è del 5% per base militare presente, fino al 30%; è distinto dagli sconti bancari.
 
-Durante la partita può essere attivo un solo evento casuale alla volta.
+Può intercettare fino a tre missili. Ripristinare un utilizzo costa 300 € senza sconti; **Restore to 3** ripristina tutti gli utilizzi mancanti se il budget è sufficiente.
 
-Gli eventi principali sono:
+## 10. Incendi e vigili del fuoco
 
-- **Attacco hacker**: sospende temporaneamente una centrale elettrica;
-- **Crisi energetica**: aumenta temporaneamente i costi legati agli edifici alimentati e può portare il budget sotto zero;
-- **Boom economico**: aumenta temporaneamente la produzione di zone commerciali e industriali;
-- **Incendio**: può propagarsi tra costruzioni vicine e distruggerle;
-- **Tsunami**: arriva da uno dei quattro lati della mappa e colpisce una parte della città;
-- **Attacco missilistico**: nelle fasi avanzate della partita può colpire aree casuali della città e distruggere costruzioni.
+Gli incendi possono propagarsi fra costruzioni adiacenti. Le strade non bruciano. Senza caserme, i parchi sono particolarmente vulnerabili.
 
-Lo tsunami distrugge anche i parchi. Le strade non vengono distrutte né dallo tsunami né dagli attacchi missilistici. Le costruzioni assicurate possono essere ricostruite dopo lo tsunami.
+Le caserme dei vigili del fuoco si sbloccano al tick 120. Ciascuna costa 1.500 €, ha 150 € di manutenzione per tick e non richiede energia. Le caserme riducono la probabilità di propagazione: la base ordinaria è 50%, ridotta di dieci punti percentuali per generazione di propagazione e per caserma, fino a zero. La congestione può aumentare il rischio.
 
-Alcuni eventi possono inoltre causare una diminuzione temporanea della felicità.
+I mezzi utilizzano percorsi stradali praticabili e vengono assegnati ai focolai in funzione delle distanze e della disponibilità delle caserme.
 
-## Salvataggio
+| Lunghezza del percorso stradale | Probabilità di salvataggio |
+| --- | ---: |
+| Fino a 5 celle | 100% |
+| 6–10 | 90% |
+| 11–15 | 75% |
+| 16–20 | 60% |
+| 21–30 | 40% |
+| Oltre 30 | 20% |
 
-La partita può essere salvata con **Save Game** e caricata successivamente dalla schermata iniziale.
+La protezione antincendio delle centrali nucleari è indipendente dagli interventi dei camion.
 
-Il salvataggio conserva le principali informazioni della città, comprese le costruzioni, il budget, il turno raggiunto, la politica, lo stato degli edifici e gli eventuali prestiti o debiti attivi.
+## 11. Eventi casuali e scioperi
 
-## Avvio del gioco
+Può essere attivo un solo evento ordinario alla volta. Lo sciopero è un'eccezione: può iniziare durante un altro evento e altri eventi possono iniziare mentre è in corso.
 
-Sono necessari **JDK 17** e **Apache Maven**.
+Le soglie di sblocco sono riferite al tick raggiunto: un evento disponibile dal tick 500 può iniziare già in quel turno.
 
-Dalla cartella che contiene il file `pom.xml`:
+| Evento | Sblocco | Durata | Effetto principale |
+| --- | ---: | --- | --- |
+| Attacco hacker | Inizio | 5 tick | Sospende una centrale elettrica |
+| Crisi energetica | Inizio | 5 tick | +35 € di costo per tick per ogni edificio alimentato che consuma energia |
+| Boom economico | Inizio | 5 tick | Bonus temporaneo del 30–80% alla produzione economica di negozi e industrie, anche maturi |
+| Incendio | Inizio | Variabile | Propagazione e possibile distruzione di edifici |
+| Tsunami | Inizio | 3 tick | Colpisce le quattro file di celle lungo un bordo; penalità alla felicità |
+| Attacco missilistico | Tick 350 | 1 tick | Danni a edifici e felicità, salvo intercettazione |
+| Terremoto | Tick 500 | 3 tick | Colpisce una riga o colonna, −700 felicità per tick |
+
+Il boom non modifica il limite della crescita naturale: al termine i ricavi ritornano al livello ordinario. La crisi energetica può portare il budget sotto zero. Lo tsunami distrugge anche i parchi, ma risparmia strade ed erba. L'invasione nemica e l'evento UFO sono attualmente disabilitati.
+
+### Sciopero
+
+Con felicità negativa cresce il rischio di sciopero. Sono coinvolgibili i negozi alimentati che hanno lavoratori.
+
+| Felicità | Probabilità per tick | Quota di negozi operativi coinvolgibili |
+| ---: | ---: | ---: |
+| −1.000 | 1% | 5% |
+| −5.000 | 5% | 25% |
+| −10.000 | 10% | 50% |
+| −16.000 | 16% | 80% |
+| −25.000 o inferiore | 25% | 80% |
+
+Il numero di negozi è arrotondato per eccesso. I negozi chiusi sospendono reddito, produzione di merci e relativi impatti di felicità e inquinamento, ma mantengono personale ed alimentazione. Non esiste una durata fissa: al migliorare della felicità i negozi riaprono gradualmente; se la situazione peggiora ne possono chiudere altri. Lo sciopero termina quando la felicità torna non negativa o non rimangono negozi coinvolti.
+
+### Mostro marino e condizioni meteorologiche
+
+Dal tick 400 il mostro marino può comparire con probabilità dell'1% per tentativo valido, con un intervallo minimo di 50 tick fra incontri e senza sovrapposizione con un incendio. Può attaccare le navi, facendo perdere una consegna non ancora pagata. Durante l'emergenza l'avanzamento può essere bloccato.
+
+La pioggia impedisce l'avvio casuale degli incendi; i temporali possono causare incendi tramite fulmini. Il congelamento del mare può provocare il naufragio di una nave da crociera in corso, con perdita di popolazione.
+
+## 12. Stadio, calcio e casinò
+
+Lo stadio si sblocca al tick 650. Costa 150.000 €, occupa nove celle e richiede cinque tick per completare la costruzione. È possibile avere un solo stadio, anche durante una ricostruzione.
+
+Una volta aperto, fornisce +3.000 felicità, +2.400 inquinamento e 150 € per tick. Le partite ufficiali seguono un calendario di sette giorni di gioco e danno un ricavo di 4.500 € per partita, indipendentemente dal risultato. Le amichevoli non generano il ricavo dei biglietti.
+
+Il casinò è disponibile dal tick 850, costa 250.000 €, consuma 300 unità di energia e ha una manutenzione di 500 € per tick. Quando alimentato produce un ricavo casuale fra 500 e 2.000 € per tick.
+
+Le partite ufficiali possono offrire scommesse attraverso il casinò. La puntata è sottratta dal budget, viene liquidata in base all'esito e alle quote, e può essere rimborsata se lo stadio diventa indisponibile prima della conclusione prevista. Le serate VIP effettive possono generare ulteriori 2.000 €. Le crociere richiedono un porto e un casinò alimentato.
+
+## 13. Altre scelte e salvataggio
+
+Al tick 500 viene presentata una scelta relativa alla loggia massonica. Occorre rispondere per proseguire e la scelta non può essere modificata. Accettando, la loggia può comparire automaticamente quando esistono spazio e condizioni di costruzione adeguati.
+
+Con **Save Game** si possono conservare costruzioni, budget, tick, politiche, prestiti, eventi attivi, assicurazioni, scorte di merci e ordini portuali, calendario calcistico e altre informazioni della simulazione. Riaprendo un salvataggio, i singoli movimenti dei veicoli e delle navi possono ripartire da una posizione ricostruita, anziché riprendere esattamente lo stesso fotogramma.
+
+## 14. Avvio del gioco
+
+Sono necessari JDK 17 e Apache Maven.
+
+Dalla cartella del file `pom.xml`:
 
 ```bash
 mvn clean javafx:run

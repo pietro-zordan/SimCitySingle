@@ -28,9 +28,9 @@ class InsuranceManagerTest
 
         assertEquals(8, grid.getNumberOfBanks());
         assertEquals(7, grid.getNumberOfPoweredBanks());
-        assertEquals(30, insurance.getBankDiscountPercentage());
-        assertEquals(1225, insurance.getTsunamiInsuranceCost());
-        assertEquals(1400, insurance.getNuclearFireProtectionCost());
+        assertEquals(35, insurance.getBankDiscountPercentage());
+        assertEquals(1138, insurance.getTsunamiInsuranceCost());
+        assertEquals(1300, insurance.getNuclearFireProtectionCost());
 
         // Tre banche perdono il collegamento: quattro alimentate e quattro spente.
         for (int c = 7; c <= 9; c++) grid.getCell(9, c).getConstruction().disconnectFromPowerPlant();
@@ -295,12 +295,13 @@ class InsuranceManagerTest
     {
         Grid grid = new Grid();
 
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 12; i++)
         {
-            grid.restoreConstruction(new Bank(), 5, i);
+            grid.restoreConstruction(new Bank(), 5 + i / 6, i % 6);
         }
 
-        grid.restoreConstruction(new PowerPlant(), 6, 3);
+        PowerPlant bankPlant = new PowerPlant();
+        grid.restoreConstruction(bankPlant, 7, 3);
         grid.rebuildConnectionsAfterLoad();
         NuclearPlant firstPlant = new NuclearPlant();
         NuclearPlant secondPlant = new NuclearPlant();
@@ -312,13 +313,26 @@ class InsuranceManagerTest
         InsuranceManager insuranceManager = new InsuranceManager(city, grid);
 
         assertEquals(2, insuranceManager.getNuclearPlantsNeedingFireProtectionCount());
-        assertEquals(30, insuranceManager.getBankDiscountPercentage());
-        assertEquals(2800, insuranceManager.getNuclearFireProtectionCost());
+        assertEquals(12, grid.getNumberOfPoweredBanks());
+        assertEquals(50, insuranceManager.getBankDiscountPercentage());
+        assertEquals(2000, insuranceManager.getNuclearFireProtectionCost());
+
+        // Dieci banche raggiungono il tetto, nove danno ancora il 45%.
+        for (int c = 0; c < 2; c++) grid.getCell(5, c).getConstruction().disconnectFromPowerPlant();
+        assertEquals(10, grid.getNumberOfPoweredBanks());
+        assertEquals(50, insuranceManager.getBankDiscountPercentage());
+        assertEquals(2000, insuranceManager.getNuclearFireProtectionCost());
+        grid.getCell(5, 2).getConstruction().disconnectFromPowerPlant();
+        assertEquals(9, grid.getNumberOfPoweredBanks());
+        assertEquals(45, insuranceManager.getBankDiscountPercentage());
+        assertEquals(2200, insuranceManager.getNuclearFireProtectionCost());
+        grid.getCell(5, 2).getConstruction().connectToPowerPlant(bankPlant);
+        assertEquals(50, insuranceManager.getBankDiscountPercentage());
 
         assertTrue(insuranceManager.buyNuclearFireProtection());
         assertTrue(firstPlant.isFireProtected());
         assertTrue(secondPlant.isFireProtected());
-        assertEquals(2200, city.getBudget());
+        assertEquals(3000, city.getBudget());
         assertFalse(insuranceManager.canBuyNuclearFireProtection());
     }
 

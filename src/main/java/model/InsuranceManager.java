@@ -13,7 +13,7 @@ import java.util.List;
 public class InsuranceManager
 {
     private static final double BANK_DISCOUNT = 0.05;
-    private static final double MAX_BANK_DISCOUNT = 0.30;
+    private static final double MAX_BANK_DISCOUNT = 0.50;
 
     private static final int PARK_COST = 60;
     private static final int RESIDENTIAL_COST = 80;

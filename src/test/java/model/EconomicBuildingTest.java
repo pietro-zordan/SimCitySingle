@@ -108,6 +108,46 @@ class EconomicBuildingTest {
         assertEquals(103, building.getMoneyProduction());
     }
 
+    @Test
+    void matureShopsAndIndustriesReceiveTemporaryPercentageBonus()
+    {
+        Commercial shop = new Commercial(Product.CLOTHING);
+        Industrial factory = new Industrial();
+        PowerPlant plant = new PowerPlant();
+        shop.connectToPowerPlant(plant);
+        factory.connectToPowerPlant(plant);
+
+        shop.setEconomyGrowthRate(shop.getMaxEconomyGrowthRate());
+        factory.setEconomyGrowthRate(factory.getMaxEconomyGrowthRate());
+        shop.updateOfOneTick();
+        factory.updateOfOneTick();
+        assertEquals(150, shop.getMoneyProduction());
+        assertEquals(595, factory.getMoneyProduction());
+
+        shop.applyEconomicBoost(0.5);
+        factory.applyEconomicBoost(0.5);
+        shop.updateOfOneTick();
+        factory.updateOfOneTick();
+        assertEquals(225, shop.getMoneyProduction());
+        assertEquals(892, factory.getMoneyProduction());
+        assertEquals(3.0, shop.getEconomyGrowthRate(), 0.0001);
+        assertEquals(3.5, factory.getEconomyGrowthRate(), 0.0001);
+
+        shop.setOnStrike(true);
+        assertEquals(0, shop.getMoneyProduction());
+        shop.setOnStrike(false);
+        assertEquals(225, shop.getMoneyProduction());
+        factory.assignWorkers(50);
+        assertEquals(446, factory.getMoneyProduction());
+
+        shop.removeEconomicBoost();
+        factory.removeEconomicBoost();
+        assertEquals(150, shop.getMoneyProduction());
+        assertEquals(298, factory.getMoneyProduction());
+        factory.assignWorkers(100);
+        assertEquals(595, factory.getMoneyProduction());
+    }
+
     // Verifica il rifiuto di un bonus economico non valido.
     @Test
     void testInvalidEconomicBoostThrowsException() {

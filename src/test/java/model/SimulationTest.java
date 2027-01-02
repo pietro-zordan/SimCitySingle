@@ -328,6 +328,28 @@ class SimulationTest {
         verify(event, times(1)).start();
     }
 
+    @Test
+    void randomEventUnlocksOnItsExactTick()
+    {
+        Simulation game = new Simulation(city, grid) {
+            @Override Event createRandomEvent() { return event; }
+        };
+        when(event.canBeChosen(anyInt())).thenAnswer(call -> call.getArgument(0, Integer.class) >= 2);
+        when(event.canStart()).thenReturn(true);
+
+        game.updateOfOneTick();
+        assertEquals(1, game.getCurrentTick());
+        assertFalse(game.isEventActive());
+        verify(event, never()).start();
+
+        game.updateOfOneTick();
+        assertEquals(2, game.getCurrentTick());
+        assertTrue(game.isEventActive());
+        verify(event).start();
+        verify(event).canBeChosen(1);
+        verify(event).canBeChosen(2);
+    }
+
     // Verifica che l'avanzamento del tick concluda l'evento quando raggiunge la durata prevista.
     @Test
     void testUpdateOfOneTick_WithActiveEvent_FinishesEvent() {

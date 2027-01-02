@@ -203,6 +203,39 @@ class StrikeTest
     }
 
     @Test
+    void strikeCanStartAutomaticallyDuringAnOrdinaryEvent()
+    {
+        City city = town(2, -5000);
+        Simulation simulation = new Simulation(city, grid) {
+            @Override Strike createStrike() {
+                Strike strike = org.mockito.Mockito.spy(new Strike(city, grid));
+                org.mockito.Mockito.doAnswer(call -> {
+                    strike.setProbability(0);
+                    return null;
+                }).when(strike).randomProbability();
+                return strike;
+            }
+            @Override Event createRandomEvent() { return null; }
+        };
+        EnergyCrisis crisis = new EnergyCrisis(city, grid) {
+            @Override public void randomProbability() { setProbability(34); }
+        };
+        simulation.startEvent(crisis);
+        assertFalse(simulation.isStrikeActive());
+
+        simulation.updateOfOneTick();
+
+        assertTrue(simulation.isStrikeActive());
+        assertTrue(simulation.hasOrdinaryEvent());
+        assertEquals(EventType.ENERGY_CRISIS, simulation.getActiveEventType());
+        assertEquals(1, simulation.saveConcurrentStrikeState().involved().size());
+
+        for (int i = 0; i < 4; i++) simulation.updateOfOneTick();
+        assertFalse(simulation.hasOrdinaryEvent());
+        assertTrue(simulation.isStrikeActive());
+    }
+
+    @Test
     void savingConcurrentEventsRestoresBothAndStrikeCanEndFirst(@TempDir Path temp) throws IOException
     {
         City city = town(3, -5000);

@@ -503,6 +503,12 @@ public class Simulation{
         };
     }
 
+    // Sorteggio separato: lo sciopero può iniziare anche con un evento ordinario attivo.
+    Strike createStrike()
+    {
+        return new Strike(city, grid);
+    }
+
     /* Aggiorna la città e l'evento attivo.
        Se non ci sono eventi, prova ad avviarne uno casuale e infine incrementa il tick. */
     public boolean updateOfOneTick()
@@ -570,7 +576,8 @@ public class Simulation{
         }
         */
 
-        if (!quietPeriod && activeEvent != null)
+        boolean ordinaryEventAtStart = activeEvent != null;
+        if (!quietPeriod && ordinaryEventAtStart)
         {
             activeEvent.updateOfOneTick();
             eventTicksPassed++;
@@ -596,10 +603,16 @@ public class Simulation{
                 startEventForTick(createRandomEvent(), currentTick + 1);
             }
             */
-            // Il rischio di sciopero dipende direttamente dalla felicità, senza un secondo sorteggio.
+        }
+
+        if (!quietPeriod)
+        {
+            // Il rischio di sciopero dipende direttamente dalla felicità, anche durante altri eventi.
             if (activeStrike == null && city.getGlobalHappiness() < 0)
-                startEventForTick(new Strike(city, grid), currentTick + 1);
-            if (activeEvent == null) startEventForTick(createRandomEvent(), currentTick + 1);
+                startEventForTick(createStrike(), currentTick + 1);
+            // Come prima, non estrarre un secondo evento ordinario nel turno in cui termina il primo.
+            if (!ordinaryEventAtStart && activeEvent == null)
+                startEventForTick(createRandomEvent(), currentTick + 1);
         }
 
         PerformanceMonitor.end("Tick: eventi", phaseStarted);
@@ -843,7 +856,7 @@ public class Simulation{
     /** Avvia un evento solo se il turno in cui agirebbe non è riservato. */
     private void startEventForTick(Event event, int eventTick)
     {
-        if (event == null || activeEvent != null || (event instanceof Strike && activeStrike != null)
+        if (event == null || (event instanceof Strike ? activeStrike != null : activeEvent != null)
                 || isUfoQuietPeriod(eventTick) || (raining && event instanceof Fire))
             return;
 
@@ -855,7 +868,7 @@ public class Simulation{
         }
         if (!event.canBeChosen(unlockTick))
         */
-        if (!event.canBeChosen(currentTick))
+        if (!event.canBeChosen(eventTick))
             return;
 
         event.randomProbability();

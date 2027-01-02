@@ -93,19 +93,15 @@ public abstract class EconomicBuilding extends Construction
     {
         if (canProduce())
         {
-            moneyProduction = Math.min((int) (getBaseMoneyProduction() * getEffectiveEconomyGrowthRate()),
+            int ordinaryProduction = Math.min((int) (getBaseMoneyProduction() * economyGrowthRate),
                     getMaxMoneyProduction());
+            // Il tetto limita la crescita ordinaria, non il bonus temporaneo del boom.
+            moneyProduction = (int) (ordinaryProduction * (1.0 + economicBoost));
         }
         else
         {
             moneyProduction = 0;
         }
-    }
-
-    // Calcola il tasso economico includendo il bonus senza superare il massimo.
-    private double getEffectiveEconomyGrowthRate()
-    {
-        return Math.min(economyGrowthRate + economicBoost, getMaxEconomyGrowthRate());
     }
 
     // Applica il bonus economico temporaneo ricevuto da un evento.
@@ -124,7 +120,9 @@ public abstract class EconomicBuilding extends Construction
     @Override
     public void removeEconomicBoost()
     {
+        if (economicBoost == 0) return;
         economicBoost = 0;
+        refreshProduction();
     }
 
 

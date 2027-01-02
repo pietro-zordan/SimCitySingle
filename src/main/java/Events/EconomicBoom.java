@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
 
-/* Aumenta temporaneamente la crescita economica degli edifici compatibili.
+/* Aumenta temporaneamente la produzione economica degli edifici compatibili.
    Il bonus dura 5 tick e viene scelto casualmente tra il 30% e l'80%. */
 public class EconomicBoom extends Event
 {
@@ -54,6 +54,7 @@ public class EconomicBoom extends Event
     public void end()
     {
         removeEconomicBoosts();
+        city.refreshStatistics();
     }
 
     /* Applica il bonus agli edifici compatibili
